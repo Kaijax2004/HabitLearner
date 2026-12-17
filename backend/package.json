@@ -1,0 +1,50 @@
+{
+  "author": "",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.4",
+    "cors": "^2.8.5",
+    "crypto-js": "^4.2.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.5",
+    "express-validator": "^7.0.1",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "moment": "^2.29.4",
+    "multer": "^1.4.5-lts.1",
+    "mysql2": "^3.6.5",
+    "nodemailer": "^6.10.1",
+    "sequelize": "^6.35.0"
+  },
+  "description": "HabitLearner 后端API服务",
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "keywords": [
+    "habit",
+    "learning",
+    "api"
+  ],
+  "license": "ISC",
+  "main": "server.js",
+  "name": "habitlearner-backend",
+  "scripts": {
+    "cleanup:icons": "node scripts/cleanupIcons.js",
+    "db:reset": "node -e \"require('./models').sequelize.sync({force: true}).then(() => process.exit(0))\"",
+    "db:sync": "node -e \"require('./models').sequelize.sync({force: false}).then(() => process.exit(0))\"",
+    "dev": "nodemon server.js",
+    "lint": "echo \"No linter configured\"",
+    "logs:clear": "rm -rf logs/*",
+    "pm2:logs": "pm2 logs habitlearner-backend",
+    "pm2:restart": "pm2 restart habitlearner-backend",
+    "pm2:start": "pm2 start ecosystem.config.js",
+    "pm2:stop": "pm2 stop habitlearner-backend",
+    "seed": "node scripts/seed.js",
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:icons": "node test-icon-api.js",
+    "test:storage": "node scripts/testObjectStorage.js"
+  },
+  "version": "1.0.0"
+}

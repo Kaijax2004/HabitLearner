@@ -1,0 +1,249 @@
+﻿const { WorkspaceAiProvider } = require('../models');
+const {
+  normalizeProviderDraft,
+  providerCatalog,
+  requestChatCompletion,
+  requestProviderModels,
+  resolveActiveProvider,
+  sanitizeProvider,
+  upsertProvider
+} = require('../utils/workspaceAiProviders');
+const { recordWorkspaceEvent } = require('../utils/workspaceOps');
+
+const redactPayload = (body = {}) => ({
+  ...body,
+  apiKey: body.apiKey ? '[REDACTED]' : undefined,
+  api_key: body.api_key ? '[REDACTED]' : undefined
+});
+
+const hasOwn = (source, key) => Object.prototype.hasOwnProperty.call(source || {}, key);
+
+const buildProviderDebug = (error = {}) => {
+  if (!error.requestDebug) return undefined;
+  return {
+    upstreamMessage: error.upstreamMessage || null,
+    statusCode: error.statusCode || error.status || null,
+    provider: error.requestDebug.provider,
+    protocol: error.requestDebug.protocol,
+    base_url: error.requestDebug.base_url,
+    endpointPath: error.requestDebug.endpointPath,
+    requestUrl: error.requestDebug.requestUrl,
+    model: error.requestDebug.model
+  };
+};
+
+const listProviders = async (req, res, next) => {
+  try {
+    const providers = await WorkspaceAiProvider.findAll({
+      where: { user_id: req.userId },
+      order: [['is_default', 'DESC'], ['updatedAt', 'DESC']]
+    });
+
+    const sanitizedProviders = providers.map(sanitizeProvider);
+    const defaultProvider = sanitizedProviders.find((provider) => provider.is_default && provider.status === 'active') || null;
+
+    res.json({
+      success: true,
+      data: {
+        providers: sanitizedProviders,
+        defaultProvider,
+        status: defaultProvider ? 'configured' : 'not_configured',
+        catalog: providerCatalog()
+      },
+      message: 'Mentor-X 模型引擎配置获取成功',
+      code: 200
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const saveProvider = async (req, res) => {
+  try {
+    const provider = await upsertProvider(req.userId, req.body);
+    await recordWorkspaceEvent({
+      userId: req.userId,
+      clientMutationId: req.body.clientMutationId,
+      eventType: req.body.id ? 'workspace.ai_provider.update' : 'workspace.ai_provider.create',
+      entityType: 'workspace_ai_provider',
+      entityId: provider.id,
+      action: req.body.id ? 'update' : 'create',
+      after: sanitizeProvider(provider),
+      payload: redactPayload(req.body),
+      riskLevel: 'medium'
+    });
+
+    res.status(req.body.id ? 200 : 201).json({
+      success: true,
+      data: sanitizeProvider(provider),
+      message: req.body.id ? '模型引擎配置已更新' : '模型引擎配置已创建',
+      code: req.body.id ? 200 : 201
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      success: false,
+      error: error.message || '保存模型引擎配置失败。',
+      code: error.code || error.statusCode || 500
+    });
+  }
+};
+
+const updateProvider = async (req, res, next) => {
+  req.body.id = req.params.id;
+  return saveProvider(req, res, next);
+};
+
+const deleteProvider = async (req, res, next) => {
+  try {
+    const provider = await WorkspaceAiProvider.findOne({ where: { id: req.params.id, user_id: req.userId } });
+    if (!provider) {
+      return res.status(404).json({ success: false, error: 'Mentor-X 模型引擎配置不存在。', code: 404 });
+    }
+
+    const before = sanitizeProvider(provider);
+    await provider.update({ status: 'disabled', is_default: false });
+    await recordWorkspaceEvent({
+      userId: req.userId,
+      eventType: 'workspace.ai_provider.disable',
+      entityType: 'workspace_ai_provider',
+      entityId: provider.id,
+      action: 'disable',
+      before,
+      after: sanitizeProvider(provider),
+      payload: {},
+      riskLevel: 'medium'
+    });
+
+    res.json({
+      success: true,
+      data: sanitizeProvider(provider),
+      message: '模型引擎配置已停用',
+      code: 200
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const testProvider = async (req, res) => {
+  const providerId = Number(req.params.id);
+  if (!Number.isInteger(providerId) || providerId <= 0) {
+    return res.status(404).json({ success: false, error: 'Mentor-X 模型引擎配置不存在。', code: 404 });
+  }
+
+  try {
+    const result = await requestChatCompletion({
+      userId: req.userId,
+      providerId,
+      messages: [
+        { role: 'system', content: '你是 HabitLearner 的 HabitLearner 模型引擎连通性测试助手。只用中文回复一句话。' },
+        { role: 'user', content: '请回复：连接正常。' }
+      ],
+      maxTokens: 80,
+      temperature: 0
+    });
+
+    await WorkspaceAiProvider.update({
+      last_tested_at: new Date(),
+      last_error: null
+    }, {
+      where: { id: providerId, user_id: req.userId }
+    });
+
+    res.json({
+      success: true,
+      data: {
+        provider: result.provider,
+        sample: result.content || '连接正常。'
+      },
+      message: '供应商连接正常',
+      code: 200
+    });
+  } catch (error) {
+    await WorkspaceAiProvider.update({
+      last_tested_at: new Date(),
+      last_error: error.message
+    }, {
+      where: { id: providerId, user_id: req.userId }
+    }).catch(() => {});
+
+    res.status(error.statusCode || 500).json({
+      success: false,
+      error: error.upstreamMessage || error.message || '供应商连接测试失败。',
+      code: error.code || error.statusCode || 500,
+      ...(error.upstreamMessage && error.message !== error.upstreamMessage ? { message: error.message } : {}),
+      data: buildProviderDebug(error)
+    });
+  }
+};
+
+const listProviderModels = async (req, res) => {
+  try {
+    let provider = null;
+    const providerId = Number(req.body.id || req.query.id || 0);
+
+    if (Number.isInteger(providerId) && providerId > 0) {
+      provider = await resolveActiveProvider(req.userId, providerId);
+      const body = req.body || {};
+      const shouldMergeDraft = [
+        'name',
+        'provider',
+        'protocol',
+        'upstreamProtocol',
+        'upstream_protocol',
+        'accessMode',
+        'access_mode',
+        'base_url',
+        'baseUrl',
+        'apiKey',
+        'api_key',
+        'config'
+      ].some((key) => hasOwn(body, key));
+
+      const draft = shouldMergeDraft ? normalizeProviderDraft(body) : null;
+      provider = {
+        ...provider,
+        name: draft?.name || provider.name,
+        provider: draft?.provider || provider.provider,
+        protocol: draft?.protocol || provider.protocol,
+        base_url: draft?.base_url || provider.base_url,
+        config: {
+          ...(provider.config || {}),
+          ...(draft?.config || {})
+        },
+        apiKey: draft?.apiKey || provider.apiKey
+      };
+    } else {
+      provider = normalizeProviderDraft(req.body || {});
+    }
+
+    const result = await requestProviderModels(provider);
+
+    res.json({
+      success: true,
+      data: {
+        provider: result.provider,
+        models: result.models
+      },
+      message: result.models.length ? '模型列表获取成功' : '上游未返回可用模型',
+      code: 200
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      success: false,
+      error: error.upstreamMessage || error.message || '获取模型列表失败。',
+      code: error.code || error.statusCode || 500,
+      ...(error.upstreamMessage && error.message !== error.upstreamMessage ? { message: error.message } : {}),
+      data: buildProviderDebug(error)
+    });
+  }
+};
+
+module.exports = {
+  deleteProvider,
+  listProviderModels,
+  listProviders,
+  saveProvider,
+  testProvider,
+  updateProvider
+};

@@ -1,0 +1,48 @@
+# ── 环境变量与密钥（只提交 .env.example，真实 .env 永不入库）──
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ── 依赖与构建产物 ──
+node_modules/
+dist/
+frontend/dist/
+.cache/
+.vite/
+
+# ── 数据库与本地数据 ──
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.sqlite-journal
+backend/data/
+
+# ── 上传与运行时文件 ──
+uploads/
+backend/uploads/
+backend/.pet-imports/
+*.log
+logs/
+backend/logs/
+pm2*.log
+
+# ── 部署包与压缩包（deploy-package 曾含泄露密钥，禁止入库）──
+deploy-package/
+deploy-package*.zip
+*.zip
+*.tar.gz
+
+# ── 系统与编辑器 ──
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
