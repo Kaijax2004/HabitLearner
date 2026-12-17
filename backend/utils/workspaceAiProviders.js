@@ -1,0 +1,757 @@
+const { WorkspaceAiProvider } = require('../models');
+const { encryptSecret, decryptSecret } = require('./secretBox');
+const { validatePublicHttpUrl, safeFetch } = require('./ssrf');
+// 所有上游请求走 safeFetch：发请求前 DNS 校验 + 重定向逐跳校验，防 SSRF/DNS rebinding
+const fetch = safeFetch;
+
+const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+const DEFAULT_TIMEOUT_MS = Math.max(Number(process.env.AI_PROVIDER_TIMEOUT_MS || 15000), 8000);
+const AI_NOT_CONFIGURED_CODE = 'AI_NOT_CONFIGURED';
+
+const PROVIDER_TYPES = [
+  { value: 'openai_compatible', label: '官方 API', description: '使用官方 API Key，作为 Mentor-X 的模型引擎。' },
+  { value: 'custom', label: '纯 API / 中转 API', description: '自定义 Base URL、模型和上游协议。' },
+  { value: 'agnes', label: 'Agnes 媒体供应商', description: '用户自行配置 Agnes Key 后，可用于生图和生视频。' }
+];
+
+const PROTOCOLS = [
+  { value: 'openai_responses', label: 'Responses API', endpointPath: '/responses' },
+  { value: 'openai_chat', label: 'Chat Completions', endpointPath: '/chat/completions' }
+];
+
+const MODEL_LIST_PATH = '/models';
+const CHAT_ENDPOINT_SUFFIX = '/chat/completions';
+const RESPONSES_ENDPOINT_SUFFIX = '/responses';
+
+const MODEL_PRESETS = {
+  openai_compatible: ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4o'],
+  custom: ['deepseek-chat', 'qwen-plus', 'glm-4-flash', 'custom-chat-model'],
+  agnes: ['agnes-2.0-flash', 'agnes-2.0-pro', 'agnes-3.0-flash']
+};
+
+const ACCESS_MODES = [
+  { value: 'official_api', label: '官方 API', description: '填写官方 API Key，默认 Base URL 为官方地址。' },
+  { value: 'pure_api', label: '纯 API / 中转 API', description: '填写中转或兼容供应商 Base URL 与 Key。' }
+];
+
+const CONFIG_PROFILES = [
+  {
+    value: 'official-openai-responses',
+    label: '官方 API / Responses API',
+    provider: 'openai_compatible',
+    protocol: 'openai_responses',
+    accessMode: 'official_api',
+    base_url: DEFAULT_OPENAI_BASE_URL,
+    endpointPath: '/responses',
+    authHeader: 'Authorization',
+    authPrefix: 'Bearer '
+  },
+  {
+    value: 'official-openai-chat',
+    label: '官方 API / Chat Completions',
+    provider: 'openai_compatible',
+    protocol: 'openai_chat',
+    accessMode: 'official_api',
+    base_url: DEFAULT_OPENAI_BASE_URL,
+    endpointPath: '/chat/completions',
+    authHeader: 'Authorization',
+    authPrefix: 'Bearer '
+  },
+  {
+    value: 'pure-api-chat',
+    label: '纯 API / Chat Completions',
+    provider: 'custom',
+    protocol: 'openai_chat',
+    accessMode: 'pure_api',
+    base_url: '',
+    endpointPath: '/chat/completions',
+    authHeader: 'Authorization',
+    authPrefix: 'Bearer '
+  },
+  {
+    value: 'pure-api-responses',
+    label: '纯 API / Responses API',
+    provider: 'custom',
+    protocol: 'openai_responses',
+    accessMode: 'pure_api',
+    base_url: '',
+    endpointPath: '/responses',
+    authHeader: 'Authorization',
+    authPrefix: 'Bearer '
+  }
+];
+
+const createAiNotConfiguredError = () => {
+  const error = new Error('尚未配置 Mentor-X 模型引擎。');
+  error.statusCode = 428;
+  error.code = AI_NOT_CONFIGURED_CODE;
+  return error;
+};
+
+const createProviderNotFoundError = () => {
+  const error = new Error('Mentor-X 模型引擎配置不存在或已停用。');
+  error.statusCode = 404;
+  error.code = 'AI_PROVIDER_NOT_FOUND';
+  return error;
+};
+
+const sanitizeProvider = (provider) => {
+  const json = typeof provider?.toJSON === 'function' ? provider.toJSON() : provider;
+  if (!json) return null;
+  return {
+    id: json.id,
+    name: json.name,
+    provider: json.provider,
+    protocol: json.protocol,
+    accessMode: json.config?.accessMode || json.config?.access_mode || (json.provider === 'openai_compatible' ? 'official_api' : 'pure_api'),
+    base_url: json.base_url,
+    model: json.model,
+    config: json.config || {},
+    is_default: Boolean(json.is_default),
+    status: json.status || 'active',
+    has_api_key: Boolean(json.encrypted_api_key || json.apiKey),
+    last_tested_at: json.last_tested_at || null,
+    last_error: json.last_error || '',
+    createdAt: json.createdAt,
+    updatedAt: json.updatedAt
+  };
+};
+
+const normalizeProtocol = (value) => {
+  if (value === 'openai_responses') return 'openai_responses';
+  return 'openai_chat';
+};
+
+const normalizeAccessMode = (body = {}, provider = 'custom') => {
+  const source = body.config && typeof body.config === 'object' ? body.config : {};
+  const value = body.accessMode || body.access_mode || source.accessMode || source.access_mode;
+  if (value === 'official_api' || value === 'pure_api') return value;
+  return provider === 'openai_compatible' ? 'official_api' : 'pure_api';
+};
+
+const normalizeProviderType = (body = {}) => {
+  if (['openai_compatible', 'custom', 'agnes'].includes(body.provider)) return body.provider;
+  const accessMode = body.accessMode || body.access_mode || body.config?.accessMode || body.config?.access_mode;
+  return accessMode === 'official_api' ? 'openai_compatible' : 'custom';
+};
+
+const normalizeConfig = (body = {}, provider = 'custom', protocol = 'openai_chat') => {
+  const source = body.config && typeof body.config === 'object' ? body.config : body;
+  const accessMode = normalizeAccessMode(body, provider);
+  const defaultProfile = accessMode === 'official_api'
+    ? (protocol === 'openai_responses' ? 'official-openai-responses' : 'official-openai-chat')
+    : (protocol === 'openai_responses' ? 'pure-api-responses' : 'pure-api-chat');
+  const endpointPath = String(body.endpointPath || body.endpoint_path || source.endpointPath || source.endpoint_path || (protocol === 'openai_responses' ? '/responses' : '/chat/completions')).trim() || '/chat/completions';
+  const authHeader = String(body.authHeader || body.auth_header || source.authHeader || source.auth_header || 'Authorization').trim() || 'Authorization';
+  const authPrefix = body.authPrefix ?? body.auth_prefix ?? source.authPrefix ?? source.auth_prefix ?? 'Bearer ';
+  const timeoutMs = Math.max(Number(body.timeoutMs || body.timeout_ms || source.timeoutMs || source.timeout_ms || DEFAULT_TIMEOUT_MS), 3000);
+  const responsePath = protocol === 'openai_responses'
+    ? 'output_text'
+    : 'choices.0.message.content';
+
+  return {
+    ...source,
+    accessMode,
+    profile: String(body.configProfile || body.config_profile || source.profile || defaultProfile).trim(),
+    endpointPath: endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`,
+    authHeader,
+    authPrefix: String(authPrefix),
+    responsePath: String(source.responsePath || source.response_path || responsePath),
+    timeoutMs,
+    modelsPath: String(body.modelsPath || body.models_path || source.modelsPath || source.models_path || MODEL_LIST_PATH).trim() || MODEL_LIST_PATH,
+    extraHeaders: source.extraHeaders && typeof source.extraHeaders === 'object' ? source.extraHeaders : {},
+    extraBody: source.extraBody && typeof source.extraBody === 'object' ? source.extraBody : {},
+    userAgent: String(body.userAgent || body.user_agent || source.userAgent || '').trim()
+  };
+};
+
+const normalizeProviderPayload = (body = {}) => {
+  const draft = normalizeProviderDraft(body);
+
+  return {
+    ...draft,
+    model: String(body.model || body.selectedModel || draft.model || body.defaultModel || '').trim().slice(0, 120)
+  };
+};
+
+const normalizeProviderDraft = (body = {}) => {
+  const provider = normalizeProviderType(body);
+  const protocol = normalizeProtocol(body.protocol || body.upstreamProtocol || body.upstream_protocol);
+  const config = normalizeConfig(body, provider, protocol);
+  const defaultName = provider === 'openai_compatible' ? '官方 API' : provider === 'agnes' ? 'Agnes 供应商' : '纯 API 供应商';
+  const baseUrl = body.base_url || body.baseUrl || (config.accessMode === 'official_api' ? DEFAULT_OPENAI_BASE_URL : '');
+
+  return {
+    name: String(body.name || defaultName).trim().slice(0, 100),
+    provider,
+    protocol,
+    base_url: removeKnownEndpointSuffix(baseUrl),
+    model: String(body.model || body.selectedModel || body.defaultModel || '').trim().slice(0, 120),
+    config,
+    is_default: Boolean(body.is_default ?? body.isDefault),
+    status: body.status === 'disabled' ? 'disabled' : 'active',
+    apiKey: String(body.apiKey || body.api_key || '').trim()
+  };
+};
+
+const hasOwn = (source, key) => Object.prototype.hasOwnProperty.call(source || {}, key);
+
+const removeKnownEndpointSuffix = (baseUrl = '') => {
+  const normalized = String(baseUrl || '').trim().replace(/\/+$/, '');
+  const lower = normalized.toLowerCase();
+
+  if (lower.endsWith(CHAT_ENDPOINT_SUFFIX)) {
+    return normalized.slice(0, -CHAT_ENDPOINT_SUFFIX.length).replace(/\/+$/, '');
+  }
+  if (lower.endsWith(RESPONSES_ENDPOINT_SUFFIX)) {
+    return normalized.slice(0, -RESPONSES_ENDPOINT_SUFFIX.length).replace(/\/+$/, '');
+  }
+
+  return normalized;
+};
+
+const buildEndpointUrl = (baseUrl = '', endpointPath = '') => {
+  const endpoint = String(endpointPath || '').trim();
+  const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const baseWithoutEndpoint = removeKnownEndpointSuffix(baseUrl);
+  return `${baseWithoutEndpoint}${normalizedEndpoint}`;
+};
+
+const sanitizeUrlForClient = (url = '') => String(url || '').replace(/([?&]key=)[^&]+/gi, '$1[REDACTED]');
+
+const buildRequestDebug = (request = {}, provider = {}) => ({
+  providerId: provider?.id || null,
+  provider: provider?.provider || '',
+  protocol: normalizeProtocol(provider?.protocol),
+  base_url: removeKnownEndpointSuffix(provider?.base_url || ''),
+  endpointPath: request.endpointPath || '',
+  requestUrl: sanitizeUrlForClient(request.url || ''),
+  model: provider?.model || ''
+});
+
+const attachRequestDebug = (error, request, provider) => {
+  if (error && typeof error === 'object') {
+    error.requestDebug = buildRequestDebug(request, provider);
+  }
+  return error;
+};
+
+const providerCatalog = () => ({
+  accessModes: ACCESS_MODES,
+  providerTypes: PROVIDER_TYPES,
+  protocols: PROTOCOLS,
+  modelPresets: MODEL_PRESETS,
+  configProfiles: CONFIG_PROFILES,
+  defaults: {
+    officialBaseUrl: DEFAULT_OPENAI_BASE_URL,
+    officialModel: MODEL_PRESETS.openai_compatible[0],
+    pureApiModel: MODEL_PRESETS.custom[0]
+  }
+});
+
+const resolveActiveProvider = async (userId, explicitProviderId = null) => {
+  if (!userId) throw createAiNotConfiguredError();
+
+  let providerRecord = null;
+  const normalizedProviderId = String(explicitProviderId || '').trim();
+
+  if (normalizedProviderId) {
+    const numericProviderId = Number(normalizedProviderId);
+    if (!Number.isInteger(numericProviderId) || numericProviderId <= 0) {
+      throw createProviderNotFoundError();
+    }
+    providerRecord = await WorkspaceAiProvider.findOne({
+      where: {
+        id: numericProviderId,
+        user_id: userId,
+        status: 'active'
+      }
+    });
+  }
+
+  if (!providerRecord) {
+    providerRecord = await WorkspaceAiProvider.findOne({
+      where: {
+        user_id: userId,
+        status: 'active',
+        is_default: true
+      },
+      order: [['updatedAt', 'DESC']]
+    });
+  }
+
+  if (!providerRecord) {
+    const activeProviders = await WorkspaceAiProvider.findAll({
+      where: {
+        user_id: userId,
+        status: 'active'
+      },
+      order: [['updatedAt', 'DESC']],
+      limit: 2
+    });
+
+    if (activeProviders.length === 1) {
+      providerRecord = activeProviders[0];
+    }
+  }
+
+  if (!providerRecord) throw createAiNotConfiguredError();
+
+  const plain = providerRecord.toJSON();
+  return {
+    id: plain.id,
+    name: plain.name,
+    provider: plain.provider,
+    protocol: normalizeProtocol(plain.protocol),
+    base_url: plain.base_url,
+    model: plain.model,
+    apiKey: decryptSecret(plain.encrypted_api_key),
+    config: normalizeConfig(plain.config || {}, plain.provider, plain.protocol),
+    is_default: plain.is_default,
+    status: plain.status
+  };
+};
+
+const readPath = (source, path) => String(path || '')
+  .split('.')
+  .filter(Boolean)
+  .reduce((value, key) => {
+    if (value === undefined || value === null) return undefined;
+    if (/^\d+$/.test(key)) return Array.isArray(value) ? value[Number(key)] : undefined;
+    return value[key];
+  }, source);
+
+const readJsonResponse = async (response) => {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { raw: text };
+  }
+};
+
+const readResponsesText = (data) => {
+  if (typeof data?.output_text === 'string') return data.output_text;
+  if (Array.isArray(data?.output)) {
+    return data.output.flatMap((item) => {
+      if (typeof item?.text === 'string') return item.text;
+      if (typeof item?.content === 'string') return item.content;
+      if (!Array.isArray(item?.content)) return [];
+      return item.content.map((part) => (
+        part?.text ||
+        part?.content ||
+        part?.value ||
+        part?.output_text ||
+        part?.input_text ||
+        ''
+      )).filter(Boolean);
+    }).join('\n').trim();
+  }
+  return '';
+};
+
+const readAnyProviderText = (data, request = {}) => {
+  const configured = readPath(data, request.responsePath);
+  if (typeof configured === 'string' && configured.trim()) return configured;
+  if (typeof data?.output_text === 'string' && data.output_text.trim()) return data.output_text;
+  if (typeof data?.text === 'string' && data.text.trim()) return data.text;
+  if (typeof data?.message === 'string' && data.message.trim()) return data.message;
+  if (typeof data?.content === 'string' && data.content.trim()) return data.content;
+  if (typeof data?.choices?.[0]?.message?.content === 'string') return data.choices[0].message.content;
+  if (typeof data?.choices?.[0]?.text === 'string') return data.choices[0].text;
+  return readResponsesText(data);
+};
+
+const looksUnreadable = (value = '') => {
+  const text = String(value || '');
+  if (!text) return false;
+  const replacementCount = (text.match(/\uFFFD/g) || []).length;
+  return replacementCount >= 3 || replacementCount / Math.max(text.length, 1) > 0.02;
+};
+
+const mapProviderError = (error, provider) => {
+  if (error?.code === AI_NOT_CONFIGURED_CODE) return error;
+
+  const message = String(error?.message || error || '').trim();
+  const statusCode = Number(error?.statusCode || error?.status || 0);
+  const mapped = new Error(message || 'Mentor-X 模型引擎暂时不可用，请稍后重试。');
+  mapped.statusCode = statusCode || 502;
+  mapped.code = error?.code || mapped.statusCode;
+  mapped.provider = sanitizeProvider(provider);
+  mapped.upstreamMessage = message;
+
+  if (/rate limit|too many requests|请求频繁|频繁/i.test(message)) {
+    mapped.message = 'Mentor-X 模型引擎请求过于频繁，请稍后再试，或切换到自己的 API Key。';
+    mapped.statusCode = statusCode || 429;
+  } else if (/quota|balance|billing|insufficient/i.test(message)) {
+    mapped.message = '当前 API Key 额度不足或账户不可用，请检查供应商余额与模型权限。';
+    mapped.statusCode = statusCode || 402;
+  } else if (/unauthorized|invalid api key|forbidden|401|403/i.test(message)) {
+    mapped.message = 'API Key 无效或无权访问该模型，请检查 Key、模型名和供应商权限。';
+    mapped.statusCode = statusCode || 401;
+  } else if (/timeout|aborted|timed out/i.test(message)) {
+    mapped.message = 'Mentor-X 模型引擎请求超时，请稍后重试，或切换更稳定的供应商。';
+    mapped.statusCode = statusCode || 504;
+  } else if (/fetch failed|network|ECONN|ENOTFOUND|socket/i.test(message)) {
+    mapped.message = 'Mentor-X 模型引擎暂时不可达，请检查后端网络、Base URL 或供应商状态。';
+    mapped.statusCode = statusCode || 502;
+  }
+
+  mapped.code = error?.code || mapped.statusCode;
+  return mapped;
+};
+
+const buildProviderRequest = (provider, messages, temperature, maxTokens) => {
+  const config = normalizeConfig(provider.config || {}, provider.provider, provider.protocol);
+  const isResponses = provider.protocol === 'openai_responses';
+  const body = isResponses
+    ? {
+        ...(config.extraBody || {}),
+        model: provider.model,
+        input: messages,
+        temperature,
+        max_output_tokens: maxTokens
+      }
+    : {
+        ...(config.extraBody || {}),
+        model: provider.model,
+        messages,
+        temperature,
+        max_tokens: maxTokens
+      };
+
+
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(config.extraHeaders || {})
+  };
+  if (config.userAgent) headers['User-Agent'] = config.userAgent;
+  headers[config.authHeader || 'Authorization'] = `${config.authPrefix ?? 'Bearer '}${provider.apiKey}`;
+
+  return {
+    url: buildEndpointUrl(provider.base_url, config.endpointPath || (isResponses ? RESPONSES_ENDPOINT_SUFFIX : CHAT_ENDPOINT_SUFFIX)),
+    endpointPath: config.endpointPath || (isResponses ? RESPONSES_ENDPOINT_SUFFIX : CHAT_ENDPOINT_SUFFIX),
+    headers,
+    body,
+    timeoutMs: config.timeoutMs || DEFAULT_TIMEOUT_MS,
+    responsePath: config.responsePath || (isResponses ? 'output_text' : 'choices.0.message.content')
+  };
+};
+
+const buildProviderModelRequest = (provider) => {
+  const config = normalizeConfig(provider.config || {}, provider.provider, provider.protocol);
+  const headers = {
+    Accept: 'application/json',
+    ...(config.extraHeaders || {})
+  };
+
+  if (config.userAgent) headers['User-Agent'] = config.userAgent;
+  headers[config.authHeader || 'Authorization'] = `${config.authPrefix ?? 'Bearer '}${provider.apiKey}`;
+
+  return {
+    url: buildEndpointUrl(provider.base_url, config.modelsPath || MODEL_LIST_PATH),
+    endpointPath: config.modelsPath || MODEL_LIST_PATH,
+    headers,
+    timeoutMs: config.timeoutMs || DEFAULT_TIMEOUT_MS
+  };
+};
+
+const normalizeModelList = (data) => {
+  const rawList = Array.isArray(data?.data)
+    ? data.data
+    : Array.isArray(data?.models)
+      ? data.models
+      : Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data)
+          ? data
+          : [];
+
+  return rawList.map((item) => {
+    if (typeof item === 'string') {
+      const id = String(item).trim();
+      return id ? { id, name: id, owned_by: '', created: null } : null;
+    }
+
+    const id = String(item?.id || item?.name || item?.model || item?.value || '').trim();
+    if (!id) return null;
+
+    return {
+      id,
+      name: String(item?.name || item?.display_name || item?.id || id).trim(),
+      owned_by: String(item?.owned_by || item?.owner || item?.provider || '').trim(),
+      created: item?.created || item?.createdAt || null
+    };
+  }).filter(Boolean);
+};
+
+const requestChatCompletion = async ({
+  userId,
+  providerId = null,
+  model = null,
+  messages = [],
+  temperature = 0.35,
+  maxTokens = 1000,
+  timeoutMs = null
+}) => {
+  const provider = await resolveActiveProvider(userId, providerId);
+  if (!provider.apiKey) {
+    const error = new Error('当前 Mentor-X 模型引擎未配置 API Key。');
+    error.statusCode = 503;
+    error.code = 'AI_PROVIDER_KEY_MISSING';
+    error.provider = sanitizeProvider(provider);
+    throw error;
+  }
+
+  const selectedModel = String(model || provider.model || '').trim();
+  if (!selectedModel) {
+    const error = new Error('当前 Mentor-X 模型引擎尚未选择模型。');
+    error.statusCode = 422;
+    error.code = 'AI_MODEL_NOT_CONFIGURED';
+    error.provider = sanitizeProvider(provider);
+    throw error;
+  }
+
+  const requestProvider = { ...provider, model: selectedModel };
+  const request = buildProviderRequest(requestProvider, messages, temperature, maxTokens);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs || request.timeoutMs || DEFAULT_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: JSON.stringify(request.body),
+      signal: controller.signal
+    });
+    const data = await readJsonResponse(response);
+    if (!response.ok) {
+      throw attachRequestDebug(mapProviderError({
+        message: data?.error?.message || data?.message || data?.raw || `AI 请求失败，状态码 ${response.status}`,
+        statusCode: response.status
+      }, requestProvider), request, requestProvider);
+    }
+
+    const content = readAnyProviderText(data, request);
+    if (!String(content || '').trim()) {
+      const emptyError = new Error('模型请求成功，但没有返回可用文本。请检查接口协议、模型名称和响应格式配置。');
+      emptyError.statusCode = 502;
+      emptyError.code = 'AI_EMPTY_RESPONSE';
+      emptyError.provider = sanitizeProvider(requestProvider);
+      throw attachRequestDebug(emptyError, request, requestProvider);
+    }
+    if (looksUnreadable(content)) {
+      const unreadableError = new Error('模型返回了不可读文本，请检查供应商编码、接口协议或响应格式配置。');
+      unreadableError.statusCode = 502;
+      unreadableError.code = 'AI_UNREADABLE_RESPONSE';
+      unreadableError.provider = sanitizeProvider(requestProvider);
+      throw attachRequestDebug(unreadableError, request, requestProvider);
+    }
+    return {
+      provider: sanitizeProvider(requestProvider),
+      content: String(content || '').trim(),
+      raw: data
+    };
+  } catch (error) {
+    if (error?.statusCode) throw error;
+    if (error?.name === 'AbortError') throw attachRequestDebug(mapProviderError('timeout', requestProvider), request, requestProvider);
+    throw attachRequestDebug(mapProviderError(error, requestProvider), request, requestProvider);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const requestProviderJson = async ({
+  userId,
+  providerId = null,
+  capability = 'text',
+  method = 'POST',
+  endpointPath = '',
+  query = {},
+  body = null,
+  timeoutMs = null
+}) => {
+  const provider = await resolveActiveProvider(userId, providerId);
+  if (!provider.apiKey) {
+    const error = new Error('当前 Mentor-X 模型引擎未配置 API Key。');
+    error.statusCode = 503;
+    error.code = 'AI_PROVIDER_KEY_MISSING';
+    error.provider = sanitizeProvider(provider);
+    throw error;
+  }
+  if (!provider.base_url) {
+    const error = new Error('Mentor-X 模型引擎 Base URL 不能为空。');
+    error.statusCode = 400;
+    error.code = 'AI_PROVIDER_BASE_URL_MISSING';
+    error.provider = sanitizeProvider(provider);
+    throw error;
+  }
+
+  const config = normalizeConfig(provider.config || {}, provider.provider, provider.protocol);
+  const defaultEndpoint = capability === 'image'
+    ? '/images/generations'
+    : capability === 'video'
+      ? '/videos'
+      : capability === 'video_status'
+        ? '/videos/status'
+        : (provider.protocol === 'openai_responses' ? RESPONSES_ENDPOINT_SUFFIX : CHAT_ENDPOINT_SUFFIX);
+  const configuredEndpoint = capability === 'image'
+    ? config.imageEndpointPath
+    : capability === 'video'
+      ? config.videoEndpointPath
+      : capability === 'video_status'
+        ? config.videoStatusEndpointPath
+        : null;
+  const nextEndpoint = String(endpointPath || configuredEndpoint || defaultEndpoint).trim() || defaultEndpoint;
+  const queryParams = Object.entries(query || {}).filter(([, value]) => value !== undefined && value !== null && value !== '');
+  const queryString = queryParams.length ? `?${new URLSearchParams(queryParams).toString()}` : '';
+  const request = {
+    url: `${buildEndpointUrl(provider.base_url, nextEndpoint)}${queryString}`,
+    endpointPath: nextEndpoint,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(config.extraHeaders || {})
+    },
+    body: body && typeof body === 'object' ? { ...(config.extraBody || {}), ...body } : body,
+    timeoutMs: timeoutMs || config.timeoutMs || DEFAULT_TIMEOUT_MS
+  };
+
+  if (config.userAgent) request.headers['User-Agent'] = config.userAgent;
+  request.headers[config.authHeader || 'Authorization'] = `${config.authPrefix ?? 'Bearer '}${provider.apiKey}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), request.timeoutMs);
+  try {
+    const response = await fetch(request.url, {
+      method,
+      headers: request.headers,
+      body: method === 'GET' || method === 'HEAD' ? undefined : JSON.stringify(request.body || {}),
+      signal: controller.signal
+    });
+    const data = await readJsonResponse(response);
+    if (!response.ok) {
+      throw attachRequestDebug(mapProviderError({
+        message: data?.error?.message || data?.message || data?.raw || `AI request failed (${response.status})`,
+        statusCode: response.status
+      }, provider), request, provider);
+    }
+    return {
+      provider: sanitizeProvider(provider),
+      data,
+      raw: data,
+      request: buildRequestDebug(request, provider)
+    };
+  } catch (error) {
+    if (error?.statusCode) throw error;
+    if (error?.name === 'AbortError') throw attachRequestDebug(mapProviderError('timeout', provider), request, provider);
+    throw attachRequestDebug(mapProviderError(error, provider), request, provider);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+const requestProviderModels = async (provider) => {
+  if (!provider?.apiKey) {
+    const error = new Error('当前 Mentor-X 模型引擎未配置 API Key。');
+    error.statusCode = 503;
+    error.code = 'AI_PROVIDER_KEY_MISSING';
+    error.provider = sanitizeProvider(provider);
+    throw error;
+  }
+
+  if (!provider?.base_url) {
+    const error = new Error('模型引擎 Base URL 不能为空。');
+    error.statusCode = 400;
+    error.code = 'AI_PROVIDER_BASE_URL_MISSING';
+    throw error;
+  }
+  validatePublicHttpUrl(provider.base_url);
+
+  const request = buildProviderModelRequest(provider);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), request.timeoutMs || DEFAULT_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(request.url, {
+      method: 'GET',
+      headers: request.headers,
+      signal: controller.signal
+    });
+    const data = await readJsonResponse(response);
+
+    if (!response.ok) {
+      throw attachRequestDebug(mapProviderError({
+        message: data?.error?.message || data?.message || data?.raw || `模型列表请求失败，状态码 ${response.status}`,
+        statusCode: response.status
+      }, provider), request, provider);
+    }
+
+    return {
+      provider: sanitizeProvider(provider),
+      models: normalizeModelList(data),
+      raw: data
+    };
+  } catch (error) {
+    if (error?.statusCode) throw error;
+    if (error?.name === 'AbortError') throw attachRequestDebug(mapProviderError('timeout', provider), request, provider);
+    throw attachRequestDebug(mapProviderError(error, provider), request, provider);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const upsertProvider = async (userId, body = {}) => {
+  const payload = normalizeProviderPayload(body);
+  if (!payload.base_url) {
+    const error = new Error('模型引擎 Base URL 不能为空。');
+    error.statusCode = 400;
+    throw error;
+  }
+  // SSRF：保存时先拦内网/元数据/非 http(s)（公网 http/https 均可）；请求前 safeFetch 再做 DNS 校验
+  validatePublicHttpUrl(payload.base_url);
+  if (payload.is_default) {
+    await WorkspaceAiProvider.update({ is_default: false }, { where: { user_id: userId } });
+  }
+
+  const values = {
+    user_id: userId,
+    name: payload.name,
+    provider: payload.provider,
+    protocol: payload.protocol,
+    base_url: payload.base_url,
+    model: payload.model,
+    config: payload.config,
+    is_default: payload.is_default,
+    status: payload.status
+  };
+  if (payload.apiKey) values.encrypted_api_key = encryptSecret(payload.apiKey);
+
+  if (body.id) {
+    const record = await WorkspaceAiProvider.findOne({ where: { id: body.id, user_id: userId } });
+    if (!record) {
+      const error = new Error('Mentor-X 模型引擎配置不存在。');
+      error.statusCode = 404;
+      throw error;
+    }
+    await record.update(values);
+    return record;
+  }
+
+  if (!values.encrypted_api_key) values.encrypted_api_key = null;
+  return WorkspaceAiProvider.create(values);
+};
+
+module.exports = {
+  AI_NOT_CONFIGURED_CODE,
+  DEFAULT_OPENAI_BASE_URL,
+  createAiNotConfiguredError,
+  providerCatalog,
+  requestChatCompletion,
+  requestProviderJson,
+  requestProviderModels,
+  resolveActiveProvider,
+  sanitizeProvider,
+  normalizeProviderDraft,
+  upsertProvider
+};
