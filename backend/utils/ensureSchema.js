@@ -290,7 +290,9 @@ const ensureAuthSchema = async (sequelize) => {
       await sequelize.query("UPDATE `users` SET `email_bound_at` = COALESCE(`email_bound_at`, `email_verified_at`, `createdAt`) WHERE `email` IS NOT NULL AND `email` <> ''");
       await sequelize.query("UPDATE `users` SET `username_locked_at` = COALESCE(`username_locked_at`, `profile_completed_at`) WHERE `username` IS NOT NULL AND `username` <> '' AND `profile_completed_at` IS NOT NULL");
       await sequelize.query("UPDATE `users` SET `email` = NULL, `email_bound_at` = NULL, `email_verified_at` = NULL WHERE `email` LIKE 'social+%@social.habitlearner.cn'");
-      await sequelize.query("UPDATE `users` SET `status` = 'pending_profile' WHERE (`profile_completed_at` IS NULL OR `privacy_policy_accepted_at` IS NULL) AND `status` = 'active'");
+      // 老账号修复:字段上线前已注册用户有 username 但时间戳为空,回填而非降级待补资料
+      await sequelize.query("UPDATE `users` SET `profile_completed_at` = COALESCE(`profile_completed_at`, `username_locked_at`, `createdAt`), `privacy_policy_accepted_at` = COALESCE(`privacy_policy_accepted_at`, `profile_completed_at`, `username_locked_at`, `createdAt`), `status` = 'active' WHERE `username` IS NOT NULL AND `username` <> '' AND `status` IN ('active','pending_profile')");
+      await sequelize.query("UPDATE `users` SET `status` = 'pending_profile' WHERE (`username` IS NULL OR `username` = '') AND `status` = 'active'");
     }
 
     await addColumnIfMissing(queryInterface, 'users', 'role', { type: DataTypes.ENUM('user','admin'), allowNull: false, defaultValue: 'user' }, userColumns);

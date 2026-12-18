@@ -82,6 +82,7 @@ const applyProfileSnapshot = (snapshot) => {
   if (!snapshot) return
 
   form.value.nickname = snapshot.nickname || form.value.nickname || ''
+  form.value.username = snapshot.username || form.value.username || ''
 }
 
 const submitProfile = async () => {
@@ -134,6 +135,18 @@ onMounted(async () => {
   const actionMessage = params.get('message')
 
   redirectTarget.value = route.query.redirect || redirect
+  // 解嵌套:/auth?redirect=/dashboard -> /dashboard;回调自身 -> /dashboard,防循环
+  for (let i = 0; i < 3; i += 1) {
+    const target = String(redirectTarget.value || '')
+    if (target.startsWith('/auth/social/callback')) { redirectTarget.value = '/dashboard'; break }
+    if (target.startsWith('/auth')) {
+      const inner = new URLSearchParams(target.split('?')[1] || '').get('redirect')
+      redirectTarget.value = inner && inner.startsWith('/') && !inner.startsWith('/auth') ? inner : '/dashboard'
+      continue
+    }
+    break
+  }
+  if (!String(redirectTarget.value).startsWith('/') || String(redirectTarget.value).startsWith('//')) redirectTarget.value = '/dashboard'
 
   if (error) {
     hasError.value = true
@@ -173,7 +186,7 @@ onMounted(async () => {
     }
   }
 
-  if (complete === '0' || profileTicket.value || !authStore.user?.profileComplete) {
+  if (profileTicket.value || (complete === '0' && !authStore.user?.username) || (!authStore.user?.profileComplete && !authStore.user?.username)) {
     needsProfileCompletion.value = true
     message.value = '请完善用户名、昵称并同意隐私政策后继续。'
     applyProfileSnapshot(authStore.user)

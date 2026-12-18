@@ -286,11 +286,12 @@ const readJuheResult = async (response, fallbackMessage) => {
   return data;
 };
 
+const isProfileComplete = (user) => Boolean(user?.username && (user.profileCompletedAt || user.privacyPolicyAcceptedAt || user.usernameLockedAt || user.status === 'active'));
 const buildUserPayload = (user, req = null) => {
   const avatarPath = user.avatar || '';
   const avatarUrls = req && avatarPath && !/^https?:\/\//i.test(avatarPath) ? buildAssetUrls(req, avatarPath) : null;
   const emailBound = hasBoundEmail(user);
-  const profileComplete = Boolean(user.profileCompletedAt && user.privacyPolicyAcceptedAt && user.username);
+  const profileComplete = isProfileComplete(user);
 
   return {
     id: user.id,
@@ -1397,7 +1398,7 @@ exports.handleJuheCallback = async (req, res, next) => {
       action: decodedState.action,
       bindUserId: decodedState.userId
     });
-    const profileComplete = Boolean(user.profileCompletedAt && user.privacyPolicyAcceptedAt && user.username);
+    const profileComplete = isProfileComplete(user);
     const token = profileComplete ? generateToken(user.id, user.tokenVersion) : '';
     const profileTicket = profileComplete ? '' : createSocialProfileTicket(user.id);
 

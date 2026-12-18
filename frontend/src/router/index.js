@@ -71,12 +71,13 @@ router.beforeEach(async (to, from) => {
     return { path: '/auth', query: { redirect: to.fullPath } }
   }
 
+  // 已有 username = 已完成注册(老账号可能缺时间戳字段),不再强制补资料,避免回调循环
   const needsProfileCompletion = authStore.isAuthenticated
     && authStore.user
     && !authStore.user.profileComplete
-    && !(authStore.user.profileCompletedAt && authStore.user.privacyPolicyAcceptedAt && authStore.user.username)
+    && !authStore.user.username
 
-  if (needsProfileCompletion && to.path !== '/auth/social/callback' && to.name !== 'NotFound' && to.name !== 'Welcome') {
+  if (needsProfileCompletion && !to.path.startsWith('/auth') && to.name !== 'NotFound' && to.name !== 'Welcome') {
     return { path: '/auth/social/callback', query: { redirect: to.fullPath } }
   }
 

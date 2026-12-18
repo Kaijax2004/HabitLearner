@@ -292,7 +292,7 @@ exports.exportData = async (req, res, next) => {
       format,
       dateRange,
       exportedAt: new Date().toISOString(),
-      version: '1.1.0'
+      version: '1.1.1'
     };
 
     const payload = {
