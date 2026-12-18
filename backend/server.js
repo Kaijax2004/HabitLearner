@@ -126,7 +126,7 @@ const healthCheck = async (req, res) => {
     res.json({ 
       status: 'ok', 
       timestamp: new Date().toISOString(),
-      version: process.env.npm_package_version || '1.1.2',
+      version: process.env.npm_package_version || '1.1.3',
       environment: process.env.NODE_ENV || 'development',
       database: 'connected'
     });

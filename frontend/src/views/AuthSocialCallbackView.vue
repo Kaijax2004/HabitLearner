@@ -118,6 +118,11 @@ const checkUsernameAvailability = async () => {
     usernameHint.value = '用户名必须为 6-20 位字母或数字。'
     return
   }
+  if (username.toLowerCase() === String(profileSnapshot.value?.username || authStore.user?.username || '').toLowerCase()) {
+    usernameAvailable.value = true
+    usernameHint.value = '这是你已有的用户名，可直接完成。'
+    return
+  }
   const response = await authAPI.checkUsername(username)
   usernameAvailable.value = Boolean(response?.success && response.data?.available)
   usernameHint.value = usernameAvailable.value ? '这个用户名可以使用。' : (response?.error || response?.message || '该用户名已被使用。')
@@ -154,7 +159,7 @@ onMounted(async () => {
     return
   }
 
-  if (ticket) {
+  if (ticket && !token) {
     authStore.clearAuthState()
     profileTicket.value = ticket
   }

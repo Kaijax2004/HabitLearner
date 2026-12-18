@@ -286,7 +286,8 @@ const readJuheResult = async (response, fallbackMessage) => {
   return data;
 };
 
-const isProfileComplete = (user) => Boolean(user?.username && (user.profileCompletedAt || user.privacyPolicyAcceptedAt || user.usernameLockedAt || user.status === 'active'));
+// 有 username 即已完成注册:老账号缺时间戳/status 未回填时也直接进工作台,不再发补资料 ticket
+const isProfileComplete = (user) => Boolean(user?.username);
 const buildUserPayload = (user, req = null) => {
   const avatarPath = user.avatar || '';
   const avatarUrls = req && avatarPath && !/^https?:\/\//i.test(avatarPath) ? buildAssetUrls(req, avatarPath) : null;
@@ -352,7 +353,9 @@ const buildProfilePayload = async (user, req = null) => {
   return payload;
 };
 
-const buildSocialIdentityPayload = (identity) => ({
+const buildSocialIdentityPayload = (identity, user = null) => ({
+  username: user?.username || null,
+  profileComplete: user ? isProfileComplete(user) : false,
   provider: identity.provider,
   nickname: identity.nickname || null,
   avatar: identity.avatar || null,
@@ -1412,7 +1415,7 @@ exports.handleJuheCallback = async (req, res, next) => {
       complete: profileComplete ? '1' : '0',
       action: decodedState.action || 'login',
       message: decodedState.action === 'bind' ? '第三方登录已绑定' : '',
-      profile: JSON.stringify(buildSocialIdentityPayload(identity))
+      profile: JSON.stringify(buildSocialIdentityPayload(identity, user))
     });
   } catch (err) {
     await recordLogin(req, null, normalizeProvider(req.query.type) || 'social', false, String(err.message || 'social_failed').slice(0, 80));
