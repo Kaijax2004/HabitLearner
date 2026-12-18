@@ -9,6 +9,7 @@ const {
   QuickCapture,
   ScheduleBlock,
   ReviewEntry,
+  ReviewCard,
   WorkspaceState,
   WorkspaceEvent,
   WorkspaceMemory,
@@ -515,7 +516,7 @@ exports.getToday = async (req, res, next) => {
     const todayKey = toDayKey();
     const shouldBypassCache = req.query.noCache === '1' || req.query.no_cache === '1' || req.query.force === '1';
     const loadToday = async () => {
-      const [habits, focus, plans, seventyTwoHours, captures, pendingCaptureCount, latestReviewEntry] = await Promise.all([
+      const [habits, focus, plans, seventyTwoHours, captures, pendingCaptureCount, latestReviewEntry, reviewDueCount] = await Promise.all([
         buildHabitSnapshot(req.userId, todayKey),
         buildFocusSnapshot(req.userId, todayKey),
         buildPlanSnapshot(req.userId, todayKey),
@@ -529,7 +530,8 @@ exports.getToday = async (req, res, next) => {
         ReviewEntry.findOne({
           where: { user_id: req.userId, review_date: todayKey, type: 'daily' },
           order: [['updatedAt', 'DESC']]
-        })
+        }),
+        ReviewCard.count({ where: { user_id: req.userId, next_review_date: { [Op.lte]: todayKey } } }).catch(() => 0)
       ]);
 
       const latestReview = hasReviewContent(latestReviewEntry) ? latestReviewEntry : null;
@@ -555,6 +557,18 @@ exports.getToday = async (req, res, next) => {
         captures: captures.map(serialize),
         latestReview: latestReview ? serialize(latestReview) : null,
         todayPriorities,
+        battleBoard: {
+          date: todayKey,
+          priorities: todayPriorities?.items || [],
+          focusMinutes: focus.focusMinutes || 0,
+          reviewDueCount,
+          pendingCaptureCount,
+          habitCompleted: habits.completed || 0,
+          habitTotal: habits.total || 0,
+          scheduleTotal: plans.scheduledTodayCount || 0,
+          scheduleCompleted: plans.completedScheduleCount || 0,
+          scheduleBlocks: plans.scheduleBlocks || []
+        },
         currentTruth
       };
     };

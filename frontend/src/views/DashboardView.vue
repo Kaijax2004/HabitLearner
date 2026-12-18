@@ -14,6 +14,17 @@
         @remove-priority="removeTodayPriority"
       />
 
+      <DashboardBattleBoard
+        :board="workspaceToday?.battleBoard || {}"
+        :updating-id="updatingScheduleId"
+        @open-focus="goToFocus()"
+        @open-review="goToReview"
+        @open-captures="goToCaptures"
+        @complete-block="(b) => changeScheduleStatus(b, 'completed')"
+        @postpone-block="postponeScheduleBlock"
+        @focus-block="(b) => goToFocus(b)"
+      />
+
       <FirstStepGuide
         v-if="shouldShowFirstStepGuide"
         :stats="firstStepStats"
@@ -99,6 +110,7 @@ import { confirmDialog } from '@/composables/useGlobalDialog'
 import { useWorkspaceAiStore } from '@/stores/workspaceAi'
 import AppLayout from '@/components/AppLayout.vue'
 import DashboardHero from '@/views/dashboard/DashboardHero.vue'
+import DashboardBattleBoard from '@/views/dashboard/DashboardBattleBoard.vue'
 import DashboardExecution from '@/views/dashboard/DashboardExecution.vue'
 import DashboardStatus from '@/views/dashboard/DashboardStatus.vue'
 import DashboardLoop from '@/views/dashboard/DashboardLoop.vue'
@@ -296,6 +308,17 @@ const changeScheduleStatus = async (item, status) => {
   success(status === 'completed' ? '今日任务已完成' : '任务状态已更新')
   window.dispatchEvent(new CustomEvent('habitlearner:stats-refresh')) // 成长轨迹即时同步
   await loadWorkspaceToday()
+}
+
+const postponeScheduleBlock = async (item) => {
+  if (!item?.id || updatingScheduleId.value) return
+  updatingScheduleId.value = item.id
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const response = await updateScheduleBlock(item.id, { scheduled_date: tomorrow, status: 'scheduled' })
+  updatingScheduleId.value = null
+  if (!response.success) { error('拖延失败', { description: response.error || '请稍后重试' }); return }
+  success('已拖到明天', { description: item.title })
+  await loadWorkspaceToday({ force: true })
 }
 
 const createClientMutationId = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
