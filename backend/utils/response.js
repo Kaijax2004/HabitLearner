@@ -18,6 +18,7 @@ const error = (res, message = 'error', code = 500, details = null) => {
   return res.status(code).json({
     success: false,
     error: message,
+    message,
     code,
     timestamp: new Date().toISOString(),
     ...(details && { details })

@@ -320,6 +320,19 @@ const normalizeSessionState = (session, now = new Date()) => {
 
 // 专注完成结算同步关联计划块：自然结束（normalize 结算）与手动完成都走这里，
 // 不再依赖前端弹窗/页面存活。仅 scheduled/in_progress -> completed，skipped 不覆盖，幂等。
+// 取消/删除专注时把关联块从 in_progress 还原为 scheduled，否则它永远卡在「进行中」
+const revertLinkedScheduleBlock = async (session) => {
+  if (!session?.schedule_block_id) return false;
+  try {
+    const block = await ScheduleBlock.findOne({ where: { id: session.schedule_block_id, user_id: session.user_id } });
+    if (!block || block.status !== 'in_progress') return false;
+    block.status = 'scheduled';
+    await block.save();
+    invalidateUserCache(session.user_id);
+    return true;
+  } catch { return false; }
+};
+
 const syncLinkedScheduleBlock = async (session) => {
   if (!session?.schedule_block_id || session.status !== 'completed') return false;
   try {
@@ -526,11 +539,16 @@ exports.createSession = async (req, res, next) => {
     if (Number.isInteger(linkedId) && linkedId > 0) {
       linkedBlock = await ScheduleBlock.findOne({ where: { id: linkedId, user_id: req.userId } });
       if (!linkedBlock) return badRequest(res, '关联的计划块不存在');
+      if (!['scheduled', 'in_progress'].includes(linkedBlock.status)) {
+        return badRequest(res, linkedBlock.status === 'completed'
+          ? '这个安排已经完成了，换一块还没做的来专注吧'
+          : '这个安排已被跳过，先把它恢复成待做再开始专注');
+      }
     }
 
     const session = await PomodoroSession.create({
       user_id: req.userId,
-      title,
+      title: (req.body.title ? title : (linkedBlock?.title || title)),
       schedule_block_id: linkedBlock ? linkedBlock.id : null,
       status: 'running',
       current_phase: 'focus',
@@ -719,6 +737,7 @@ exports.sessionAction = async (req, res, next) => {
       ));
       await session.save();
       if (action === 'complete') await syncLinkedScheduleBlock(session);
+      else await revertLinkedScheduleBlock(session);
       invalidateUserCache(req.userId);
       return success(res, serializeSession(session), action === 'complete' ? '已完成' : '已取消');
     }
@@ -740,7 +759,9 @@ exports.deleteSession = async (req, res, next) => {
       return notFound(res, '番茄钟记录不存在');
     }
 
+    const wasActive = ['running', 'paused'].includes(session.status);
     await session.destroy();
+    if (wasActive) await revertLinkedScheduleBlock(session);
     invalidateUserCache(req.userId);
     return success(res, { id: Number(id) }, '记录已删除');
   } catch (error) {

@@ -20,6 +20,7 @@ const { recordWorkspaceEvent } = require('../utils/workspaceOps');
 const { invalidateUserCache } = require('../utils/cache');
 const { loadBootstrapSnapshot } = require('../utils/bootstrapSnapshots');
 const { currentStreakOfHabit, effectiveFocusSeconds } = require('../utils/statsCore');
+const { nextAction } = require('../utils/loopHelpers');
 
 const DAY_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
@@ -1227,7 +1228,46 @@ exports.saveReview = async (req, res, next) => {
     }
     if (req.body.mood !== undefined) entry.mood = String(req.body.mood || '');
     if (req.body.summary_snapshot && typeof req.body.summary_snapshot === 'object') {
-      entry.summary_snapshot = req.body.summary_snapshot;
+      entry.summary_snapshot = { ...(entry.summary_snapshot || {}), ...req.body.summary_snapshot };
+    }
+
+    // 复盘回流计划：next_step 自动排进次日安排（同一块随编辑同步标题/日期，
+    // 清空则撤下），明天打开时间线直接能做，不只躺在复盘文本里
+    let nextStepBlock = null;
+    if (type === 'daily') {
+      const snapshot = { ...(entry.summary_snapshot || {}) };
+      const linkedId = Number(snapshot.nextStepBlockId) || null;
+      const linked = linkedId
+        ? await ScheduleBlock.findOne({ where: { id: linkedId, user_id: req.userId } }).catch(() => null)
+        : null;
+      const stepTitle = String(entry.next_step || '').trim().slice(0, 255);
+      const targetDate = addDays(reviewDate, 1);
+      if (stepTitle) {
+        if (linked && ['scheduled', 'in_progress'].includes(linked.status)) {
+          linked.title = stepTitle;
+          if (String(linked.scheduled_date).slice(0, 10) < toDayKey()) linked.scheduled_date = targetDate < toDayKey() ? toDayKey() : targetDate;
+          await linked.save().catch(() => {});
+          nextStepBlock = linked;
+        } else if (!linked) {
+          // 次日已有同名未完成块就复用，避免和晨间确认重复建
+          nextStepBlock = await ScheduleBlock.findOne({
+            where: { user_id: req.userId, title: stepTitle, scheduled_date: targetDate, status: { [Op.in]: ['scheduled', 'in_progress'] } }
+          }).catch(() => null);
+          if (!nextStepBlock) {
+            nextStepBlock = await ScheduleBlock.create({
+              user_id: req.userId, source_type: 'manual', title: stepTitle,
+              scheduled_date: targetDate < toDayKey() ? toDayKey() : targetDate,
+              start_time: '09:00', duration_minutes: 25, status: 'scheduled'
+            }).catch(() => null);
+          }
+        }
+        if (nextStepBlock) snapshot.nextStepBlockId = nextStepBlock.id;
+      } else if (linked && linked.status === 'scheduled') {
+        linked.status = 'skipped';
+        await linked.save().catch(() => {});
+        delete snapshot.nextStepBlockId;
+      }
+      entry.summary_snapshot = snapshot;
     }
 
     await entry.save();
@@ -1247,7 +1287,13 @@ exports.saveReview = async (req, res, next) => {
 
     res.status(created ? 201 : 200).json({
       success: true,
-      data: serialize(entry),
+      data: {
+        ...serialize(entry),
+        nextStepBlock: nextStepBlock ? { id: nextStepBlock.id, title: nextStepBlock.title, scheduled_date: String(nextStepBlock.scheduled_date).slice(0, 10), start_time: nextStepBlock.start_time } : null,
+        nextAction: String(entry.next_step || '').trim()
+          ? nextAction('morning', '明天第一步已排好', '/dashboard', `「${String(entry.next_step).trim().slice(0, 40)}」已排进 ${nextStepBlock ? String(nextStepBlock.scheduled_date).slice(0, 10) : '明天'}，明天打开就能做。`)
+          : nextAction('review', '补一句明天第一步', '/review', '写下明天先做什么，明早不用再想。')
+      },
       message: created ? '复盘已保存' : '复盘已更新',
       code: created ? 201 : 200
     });

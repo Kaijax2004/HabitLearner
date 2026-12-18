@@ -274,7 +274,7 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
 .dark .block-selector-search,
 .dark .block-selector-desc,
 .dark .block-selector-empty {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .block-selector-close,

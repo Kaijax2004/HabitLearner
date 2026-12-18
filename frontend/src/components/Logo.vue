@@ -30,7 +30,7 @@
       <span class="font-bold" :class="[textSizeClass, onDarkBackground ? 'text-white' : 'text-zinc-900 dark:text-white']">
         {{ brandName }}
       </span>
-      <span v-if="showSubtitle" class="text-xs font-medium" :class="onDarkBackground ? 'text-zinc-300' : 'text-zinc-500 dark:text-zinc-300'">
+      <span v-if="showSubtitle" class="text-xs font-medium" :class="onDarkBackground ? 'text-zinc-300' : 'text-muted-foreground dark:text-zinc-300'">
         {{ subtitle }}
       </span>
     </div>

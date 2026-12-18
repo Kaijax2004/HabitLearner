@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const { InterventionEvent, AiGenerationCache, Habit, ScheduleBlock, ReviewCard, ReviewEntry } = require('../models');
 const { resolveSupply, getQuota, dayKey } = require('../utils/aiSupply');
 const { scanUser } = require('../utils/residentScanner');
+const { nextAction } = require('../utils/loopHelpers');
 const ok = (res, data, message = '成功') => res.json({ success: true, data, message, code: 200 });
 
 // 过滤失效干预：习惯已删/计划块已删或已完成跳过/复习卡已清/复盘已写 的不再展示，
@@ -98,7 +99,13 @@ exports.listInterventions = async (req, res, next) => {
       }
     }
     const alive = dedupeAndCap(await pruneStale(req.userId, pending));
-    ok(res, { events: alive, supply: await resolveSupply(req.userId) });
+    ok(res, {
+      events: alive, supply: await resolveSupply(req.userId),
+      emptyState: alive.length ? null : { title: '现在没有需要处理的事', description: '到期、断连、未复盘都会在这里提醒你，没消息就是一切正常。' },
+      nextAction: alive.length
+        ? nextAction(alive[0].action || 'dashboard', alive[0].title, '/dashboard', alive[0].suggestion || '')
+        : nextAction('focus', '开始一块专注', '/focus', '趁状态好，推进今天最重要的一件事。')
+    }, alive.length ? `有 ${alive.length} 条待处理提醒` : '一切正常，没有提醒');
   } catch (e) { next(e); }
 };
 
@@ -110,7 +117,7 @@ exports.scanNow = async (req, res, next) => {
 exports.updateIntervention = async (req, res, next) => {
   try {
     const ev = await InterventionEvent.findOne({ where: { id: req.params.id, user_id: req.userId } });
-    if (!ev) return res.status(404).json({ success: false, error: '干预事件不存在', code: 404 });
+    if (!ev) return res.status(404).json({ success: false, error: '干预事件不存在', message: '这条提醒找不到了，可能已经处理过，刷新看看', code: 404 });
     const status = ['acked', 'dismissed', 'done'].includes(req.body.status) ? req.body.status : 'acked';
     ev.status = status; await ev.save();
     // 忽略聚合条 = 忽略其覆盖的全部单条习惯干预（知道了真生效，不逐条冒出来）

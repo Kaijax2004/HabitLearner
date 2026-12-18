@@ -13,6 +13,7 @@ const { storedFileUrl } = require('../utils/upload');
 const fetchCompat = require('../utils/fetchCompat');
 const { getRequestIp, resolveRequestLocation } = require('../utils/ipLocation');
 const objectStorage = require('../utils/objectStorage');
+const { ensureNewUserDefaults, WELCOME_NEXT_ACTION } = require('../utils/newUserDefaults');
 const { safeFetch } = require('../utils/ssrf');
 
 const VERIFY_CODE_TYPES = new Set(['password_change', 'password_reset', 'email_verify', 'email_login', 'email_bind', 'email_unbind', 'account_delete', 'other']);
@@ -66,13 +67,16 @@ const recordLogin = async (req, userId, provider, successFlag = true, reason = n
   } catch (_e) { /* 日志失败不阻塞登录 */ }
 };
 
-const ensureNotificationSettings = async (userId) => {
+const ensureNotificationSettings = async (userId, options = {}) => {
   if (!userId) return;
 
   await NotificationSettings.findOrCreate({
     where: { user_id: userId },
     defaults: { user_id: userId }
   });
+  // 新手默认数据/引导状态（幂等）：首登播种示例习惯+今日第一块，
+  // 老用户只补空状态不塞示例；失败不阻塞登录/注册
+  await ensureNewUserDefaults(userId, options).catch(() => null);
 };
 
 const isPlaceholderEmail = (email) => /^social\+.+@social\.habitlearner\.cn$/i.test(String(email || '').trim());
@@ -480,7 +484,7 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
       privacyPolicyAcceptedAt: null,
       status: 'pending_profile'
     });
-    await ensureNotificationSettings(user.id);
+    await ensureNotificationSettings(user.id, { seedStarter: true });
 
     identity = await UserSocialIdentity.create({
       user_id: user.id,
@@ -671,12 +675,13 @@ exports.register = async (req, res, next) => {
       existingByEmail.lastLoginProvider = 'email_register';
       existingByEmail.status = 'active';
       await existingByEmail.save();
-      await ensureNotificationSettings(existingByEmail.id);
+      await ensureNotificationSettings(existingByEmail.id, { seedStarter: true });
 
       const token = generateToken(existingByEmail.id, existingByEmail.tokenVersion);
       return success(res, {
         user: await buildProfilePayload(existingByEmail, req),
-        token
+        token,
+        nextAction: WELCOME_NEXT_ACTION
       }, '账户创建成功');
     }
 
@@ -697,13 +702,14 @@ exports.register = async (req, res, next) => {
       lastLoginProvider: 'email_register'
     });
 
-    await ensureNotificationSettings(user.id);
+    await ensureNotificationSettings(user.id, { seedStarter: true });
 
     const token = generateToken(user.id, user.tokenVersion);
     Logger.info('User registered successfully', { userId: user.id, email });
     return created(res, {
       user: await buildProfilePayload(user, req),
-      token
+      token,
+      nextAction: WELCOME_NEXT_ACTION
     }, '注册成功');
   } catch (err) {
     Logger.error('Registration error', { error: err.message, email: req.body.email });

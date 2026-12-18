@@ -23,7 +23,7 @@
             </div>
 
             <div class="text-center">
-              <p class="mb-2 text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">
+              <p class="mb-2 text-xs font-medium uppercase tracking-label-lg text-muted-foreground">
                 {{ reminder.source === 'snooze' ? '稍后提醒' : '习惯提醒' }}
               </p>
               <h3 class="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">
@@ -34,7 +34,7 @@
               </p>
             </div>
 
-            <div class="mt-5 flex items-center justify-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+            <div class="mt-5 flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>

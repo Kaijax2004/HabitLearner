@@ -69,16 +69,19 @@
         <p v-for="p in rescueItems" :key="p.blockId">{{ p.title }}：{{ p.from }} → <b>{{ p.to }}</b>（{{ p.reason }}）</p>
         <button class="killer-primary" :disabled="busy" @click="confirmRescue">确认执行救援</button>
       </div>
-      <p v-else-if="rescueChecked" class="killer-note">今天没有积压安排，状态很好。</p>
+      <EmptyState v-else-if="rescueChecked" compact mark="✓" title="今天没有积压安排" description="状态很好，不用救援。按今天的安排往前走，或者开始一块专注。" primary-label="开始一块专注" primary-to="/focus" />
     </div>
 
     <p v-if="msg" class="killer-msg">{{ msg }}</p>
+    <NextActionCard v-if="lastNext" :action="lastNext" class="killer-next" />
   </section>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { goalPlanPreview, goalPlanConfirm, importSchedulePreview, importScheduleConfirm, voicePreview, voiceConfirm, rescuePreview, rescueConfirm } from '@/api/workbench.js'
+import EmptyState from '@/components/EmptyState.vue'
+import NextActionCard from '@/components/NextActionCard.vue'
 
 const tabs = [
   { key: 'goal', label: '一句话生成计划' },
@@ -92,6 +95,7 @@ const planPreview = ref(null); const planSource = ref(''); const planDegraded = 
 const importText = ref(''); const importItems = ref([]); const importSelected = ref([]); const hasImage = ref(false)
 const transcript = ref(''); const voiceResult = ref(null); const listening = ref(false)
 const rescueItems = ref([]); const rescueChecked = ref(false)
+const lastNext = ref(null)
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
 const speechSupported = !!SpeechRecognition
 let recognition = null
@@ -102,11 +106,13 @@ const run = async (fn) => { busy.value = true; msg.value = ''; try { await fn() 
 
 const previewGoal = () => run(async () => {
   const r = unwrap(await goalPlanPreview({ goal: goal.value, days: days.value, minutesPerDay: minutes.value }))
-  planPreview.value = r.data.preview; planSource.value = r.data.source; planDegraded.value = r.data.degraded || ''; msg.value = r.message
+  planPreview.value = r.data.preview;
+  lastNext.value = r.data?.nextAction || null; planSource.value = r.data.source; planDegraded.value = r.data.degraded || ''; msg.value = r.message
 })
 const confirmGoal = () => run(async () => {
   const r = unwrap(await goalPlanConfirm(planPreview.value))
   msg.value = `${r.message}（计划#${r.data.planId}，时间块${r.data.scheduledBlocks}个）`
+  lastNext.value = r.data?.nextAction || null
   planPreview.value = null
   notifyScheduleChanged('goal-confirm')
 })
@@ -145,10 +151,12 @@ const confirmVoice = () => run(async () => {
 const previewRescue = () => run(async () => {
   const r = unwrap(await rescuePreview())
   rescueItems.value = r.data.proposals; rescueChecked.value = true; msg.value = r.message
+  lastNext.value = r.data?.nextAction || null
 })
 const confirmRescue = () => run(async () => {
   const r = unwrap(await rescueConfirm(rescueItems.value))
   msg.value = r.message; rescueItems.value = []
+  lastNext.value = r.data?.nextAction || null
   notifyScheduleChanged('rescue-confirm')
 })
 </script>
@@ -172,7 +180,7 @@ const confirmRescue = () => run(async () => {
 .killer-input { width: 100%; min-height: 2.75rem; padding: 0.625rem 0.875rem; border-radius: 0.75rem; border: 1px solid var(--workbench-border); background: var(--workbench-surface-muted); color: var(--workbench-text); font-size: 0.875rem; outline: none; transition: border-color var(--workbench-motion-duration) var(--workbench-ease), box-shadow var(--workbench-motion-duration) var(--workbench-ease); }
 .killer-input:focus, .killer-num:focus { border-color: rgb(var(--workbench-accent-rgb) / 0.55); box-shadow: 0 0 0 3px rgb(var(--workbench-accent-rgb) / 0.16); }
 .killer-input.grow { flex: 1; min-width: 200px; width: auto; }
-.killer-input::placeholder { color: var(--workbench-text-muted); opacity: 0.75; }
+.killer-input::placeholder { color: var(--workbench-text-muted); }
 .killer-num { width: 4.5rem; min-height: 2.75rem; padding: 0.5rem; border-radius: 0.75rem; border: 1px solid var(--workbench-border); background: var(--workbench-surface-muted); color: var(--workbench-text); outline: none; }
 .killer-primary { justify-self: start; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 999px; background: var(--workbench-text); color: var(--workbench-page); font-weight: 700; font-size: 0.875rem; border: none; cursor: pointer; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--workbench-glass-highlight) 62%, transparent); transition: transform var(--workbench-motion-duration) var(--workbench-ease), opacity var(--workbench-motion-duration) var(--workbench-ease); }
 .killer-row .killer-primary { margin-top: 0; }
@@ -186,6 +194,7 @@ const confirmRescue = () => run(async () => {
 .killer-file { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; border: 1px dashed rgb(var(--workbench-accent-rgb) / 0.45); color: var(--workbench-text-muted); cursor: pointer; font-size: 0.8125rem; font-weight: 600; }
 .killer-file:hover { color: var(--workbench-text); }
 .killer-note { font-size: 0.8125rem; color: var(--workbench-text-muted); }
+.killer-next { margin-top: 0.75rem; }
 .killer-msg { margin-top: 0.75rem; font-size: 0.8125rem; font-weight: 600; color: var(--workbench-accent); }
 /* 14px inputs trigger iOS focus zoom */
 @media (max-width: 767px) { .killer-input, .killer-num { font-size: 1rem; } }

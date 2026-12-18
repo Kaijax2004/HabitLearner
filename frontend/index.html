@@ -9,7 +9,8 @@
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="canonical" href="https://habitlearner.cn/" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#11100e" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f6f3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10100f" />
     <meta name="application-name" content="习知 HabitLearner" />
     <meta name="apple-mobile-web-app-title" content="习知" />
     <meta name="keywords" content="习知,HabitLearner,个人工作台,AI工作台,计划编辑器,习惯打卡,专注番茄钟,内容创作,复盘,知识管理" />
@@ -22,34 +23,111 @@
     <meta property="og:description" content="习知 HabitLearner 是面向创作者和知识工作者的 AI 个人工作台，把收集、计划编辑、习惯打卡、专注执行、内容创作和复盘轨道串成每天可推进的下一步。" />
     <meta property="og:image" content="https://habitlearner.cn/HabitLearner.png" />
     <meta property="og:image:alt" content="习知 HabitLearner 品牌标识" />
+    <meta property="og:image:width" content="2048" />
+    <meta property="og:image:height" content="2048" />
+    <meta property="og:image:type" content="image/png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="习知 HabitLearner｜AI 个人工作台" />
     <meta name="twitter:description" content="把灵感收集、计划编辑、习惯打卡、专注执行、内容创作和复盘轨道串成一个清爽的个人工作台。" />
     <meta name="twitter:image" content="https://habitlearner.cn/HabitLearner.png" />
+    <meta name="twitter:image:alt" content="习知 HabitLearner 品牌标识" />
+    <meta name="author" content="习知 HabitLearner" />
     <title>习知 HabitLearner｜AI 个人工作台、计划编辑器与习惯执行系统</title>
     <meta name="description" content="习知 HabitLearner 是面向创作者、知识工作者和自我管理者的 AI 个人工作台。把快速收集、Notion 式计划编辑、习惯打卡、专注番茄钟、内容创作、复盘和长期轨道串成清晰的每日下一步。" />
     <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "习知 HabitLearner",
-        "alternateName": "HabitLearner",
-        "url": "https://habitlearner.cn/",
-        "applicationCategory": "ProductivityApplication",
-        "operatingSystem": "Web",
-        "description": "习知 HabitLearner 是面向创作者、知识工作者和自我管理者的 AI 个人工作台，整合收集、计划编辑、习惯打卡、专注执行、内容创作、复盘和长期轨道。",
-        "image": "https://habitlearner.cn/HabitLearner.png",
-        "inLanguage": "zh-CN",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "CNY"
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": "习知 HabitLearner",
+      "alternateName": "HabitLearner",
+      "url": "https://habitlearner.cn/",
+      "inLanguage": "zh-CN"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "习知 HabitLearner",
+      "alternateName": "HabitLearner",
+      "url": "https://habitlearner.cn/",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "Web",
+      "description": "面向创作者、知识工作者和自我管理者的 AI 个人工作台：收集、计划编辑、习惯打卡、专注执行、复习卡、失控救援和复盘。",
+      "image": "https://habitlearner.cn/HabitLearner.png",
+      "inLanguage": "zh-CN",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "CNY"
+      },
+      "featureList": [
+        "一句话生成全套计划",
+        "失控救援",
+        "AI常驻 BYOK",
+        "Notion式计划编辑器",
+        "复习卡",
+        "成长周报"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "免费吗？需要先付费才能生成计划吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "注册后即可免费做新手问诊并生成 7 天计划。AI 生成效果取决于你配置的模型；未配置时走模板/规则兜底，同样能落库使用，页面会标注来源。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "我还没想清楚目标，能先看看吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。注册后问诊可跳过，也可以一键填入示例数据，先逛一圈再决定。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "计划崩了具体怎么「捞」？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "失控救援会扫描今天的积压安排，给出压缩成最小版或顺延明天的方案，你确认后才执行，不会擅自改你的计划。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "和我现在用的待办 / 打卡 App 冲突吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "不冲突。习知更像把计划、专注、收集、复习、复盘串起来的工作台；课表、会议通知等文本也能粘贴进来转成日程。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "数据会不会被拿去训练或分享？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "成长周报卡由你在本地浏览器生成图片，点下载/分享才离开设备；不点就不会发出去。具体隐私条款以注册页协议为准。"
+          }
         }
-      }
+      ]
+    }
+  ]
+}
     </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f7f6f3;font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;color:#18181b;padding:24px;text-align:center"><div style="font-size:26px;font-weight:700">习知 HabitLearner</div><div style="color:#52525b;font-size:15px">计划崩了，也能被捞回来</div><div style="color:#5c5952;font-size:13px">正在打开你的工作台，稍等一下…</div><div style="width:200px;height:6px;border-radius:99px;background:#e4e4e7;overflow:hidden"><div style="width:40%;height:100%;background:#18181b;border-radius:99px;animation:hlp 1.2s ease-in-out infinite alternate"></div></div><style>@keyframes hlp{from{transform:translateX(-60%)}to{transform:translateX(220%)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style></div></div>
+    <script>window.addEventListener('error',function(){setTimeout(function(){var a=document.getElementById('app');if(a&&a.textContent.indexOf('习知 HabitLearner')>-1&&!a.querySelector('a')){a.innerHTML='<main style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui"><h1>习知 HabitLearner</h1><p>页面加载遇到问题，请刷新重试。</p><p><a href="/welcome">了解习知</a> · <a href="/auth">免费开始</a></p></main>'}},4000)})</script>
+    <noscript>
+      <main>
+        <h1>习知 HabitLearner｜AI 个人工作台</h1>
+        <p>计划崩了，也能被捞回来。说一句目标，习知帮你排好未来 7 天；哪天失控了，一键把积压压缩成最小版或顺延明天。</p>
+        <p><a href="/welcome">了解习知</a> · <a href="/auth">免费开始</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

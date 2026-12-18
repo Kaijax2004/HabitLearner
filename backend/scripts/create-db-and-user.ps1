@@ -32,7 +32,7 @@ $dbPort = $dbConfig['PORT']
 # 如果配置不完整，使用默认值
 if (-not $dbName) { $dbName = "habitlearner_cn" }
 if (-not $dbUser) { $dbUser = "habitlearner_cn" }
-if (-not $dbPass) { $dbPass = "habitlearner_cn." }
+if (-not $dbPass) { $dbPass = $env:DB_PASSWORD }
 if (-not $dbHost) { $dbHost = "localhost" }
 if (-not $dbPort) { $dbPort = "3306" }
 
@@ -43,7 +43,7 @@ Write-Host "   主机: $dbHost"
 Write-Host "   端口: $dbPort"
 
 # 使用提供的root密码
-$rootPassPlain = "xie112624"
+$rootPassPlain = $env:DB_ROOT_PASSWORD
 Write-Host "✅ 已使用提供的root密码"
 
 # 创建SQL脚本

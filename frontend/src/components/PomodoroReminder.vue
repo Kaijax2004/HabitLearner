@@ -467,7 +467,7 @@ watch(timeLeft, (newTime) => {
 
 .particle {
   position: absolute;
-  background: #007AFF;
+  background: var(--workbench-accent);
   border-radius: 50%;
   animation: float 4s infinite ease-in-out;
 }
@@ -574,11 +574,11 @@ watch(timeLeft, (newTime) => {
   width: 100%;
   height: 100%;
   transform: rotate(-90deg);
-  color: #007AFF;
+  color: var(--workbench-accent);
 }
 
 .pomodoro-reminder--dark .timer-svg {
-  color: #60a5fa;
+  color: var(--workbench-accent);
 }
 
 .progress-ring {
@@ -655,7 +655,7 @@ watch(timeLeft, (newTime) => {
 }
 
 .control-btn--primary {
-  background: linear-gradient(135deg, #007AFF 0%, #0056b3 100%);
+  background: var(--workbench-accent);
   color: white;
   box-shadow: 0 8px 24px rgba(0, 122, 255, 0.3);
 }

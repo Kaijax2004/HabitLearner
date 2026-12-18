@@ -1,4 +1,21 @@
 User-agent: *
-Allow: /
+Allow: /$
+Allow: /welcome
+Allow: /auth$
+Disallow: /auth/social/
+Disallow: /dashboard
+Disallow: /plan
+Disallow: /workspace/
+Disallow: /focus
+Disallow: /captures
+Disallow: /review
+Disallow: /insights
+Disallow: /habit/
+Disallow: /profile
+Disallow: /admin/
+Disallow: /onboarding
+Disallow: /weekly-report
+Disallow: /guide
+Disallow: /feedback
 
 Sitemap: https://habitlearner.cn/sitemap.xml

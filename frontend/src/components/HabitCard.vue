@@ -38,13 +38,13 @@
 
         <div class="min-w-0 flex-1">
           <h3 class="truncate text-base font-semibold leading-snug text-zinc-900 dark:text-zinc-100">{{ habit.name }}</h3>
-          <p class="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{{ habit.category || '未分类' }}</p>
+          <p class="mt-0.5 truncate text-xs text-muted-foreground">{{ habit.category || '未分类' }}</p>
 
           <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span class="text-xs text-zinc-400 dark:text-zinc-500">连续</span>
+            <span class="text-xs text-muted-foreground">连续</span>
             <span class="text-sm font-medium text-primary-500">{{ habit.streak || 0 }}天</span>
 
-            <span class="text-xs text-zinc-400 dark:text-zinc-500">{{ progressScopeLabel }}</span>
+            <span class="text-xs text-muted-foreground">{{ progressScopeLabel }}</span>
             <span class="text-sm font-medium" :class="progressMeta.textClass">
               {{ progressCountText }}
             </span>
@@ -97,7 +97,7 @@
     </div>
 
     <div class="mt-3">
-      <div class="mb-1.5 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+      <div class="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
         <span>{{ progressLabel }}</span>
         <span :class="progressMeta.textClass">{{ progressStatusText }}</span>
       </div>
@@ -113,7 +113,7 @@
     <div v-if="!isEditMode && (todayProgress?.count || 0) > 0" class="mt-2 text-right">
       <button
         type="button"
-        class="-mr-2 inline-flex min-h-[2.75rem] items-center px-2 text-xs text-zinc-400 transition-colors hover:text-red-500 disabled:opacity-50 dark:text-zinc-500 dark:hover:text-red-400"
+        class="-mr-2 inline-flex min-h-[2.75rem] items-center px-2 text-xs text-muted-foreground transition-colors hover:text-red-500 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-red-400"
         :disabled="isLoading"
         @click.stop="handleUndoCheckIn"
       >
@@ -142,14 +142,14 @@
               <h3 class="text-lg font-medium text-zinc-900 dark:text-zinc-100">打卡留言</h3>
               <button
                 @click="closeCommentModal"
-                class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
+                class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
               >
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
-            <p class="text-sm text-zinc-500 dark:text-zinc-400">今天首次打卡，顺手记录一下当前感受。</p>
+            <p class="text-sm text-muted-foreground">今天首次打卡，顺手记录一下当前感受。</p>
           </div>
 
           <div class="space-y-4">
@@ -159,7 +159,7 @@
                 v-model="commentTitle"
                 type="text"
                 placeholder="给这次打卡起个标题"
-                class="min-h-[2.75rem] w-full rounded-apple border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 placeholder-zinc-500 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-100 dark:placeholder-zinc-400"
+                class="min-h-[2.75rem] w-full rounded-apple border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-100"
               />
             </div>
 
@@ -168,7 +168,7 @@
               <textarea
                 v-model="commentText"
                 placeholder="记录一下今天的感受、收获或想法"
-                class="h-24 w-full resize-none rounded-apple border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 placeholder-zinc-500 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-100 dark:placeholder-zinc-400"
+                class="h-24 w-full resize-none rounded-apple border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-zinc-600 dark:bg-zinc-700 dark:text-zinc-100"
               />
             </div>
           </div>
@@ -308,7 +308,7 @@ const progressMeta = computed(() => {
       }
     default:
       return {
-        textClass: 'text-zinc-500 dark:text-zinc-400',
+        textClass: 'text-muted-foreground',
         badgeClass: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
       }
   }

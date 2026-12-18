@@ -35,7 +35,7 @@ function request(method, path, body, token) {
   const ts = Date.now();
   const name = `Alice_${ts}`;
   const email = `alice_${ts}@example.com`;
-  const password = process.env.SMOKE_TEST_PASSWORD || 'example-password';
+  const password = 'Passw0rd!';
 
   const reg = await request('POST', '/api/auth/register', { name, email, password });
   console.log('register:', reg);

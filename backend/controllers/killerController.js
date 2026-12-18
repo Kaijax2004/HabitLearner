@@ -5,10 +5,11 @@ const { Habit, HabitCheckIn, Plan, PlanBlock, WorkspacePage, WorkspaceBlock, Sch
 const { generateJson } = require('../utils/aiSupply');
 const { focusMinutesOf } = require('../utils/statsCore');
 const { invalidateUserCache } = require('../utils/cache');
+const { isBacklogBlock, nextAction } = require('../utils/loopHelpers');
 
 const { dayKey, addDays, tzHour } = require('../utils/time'); // 统一 Asia/Shanghai
 const ok = (res, data, message = '成功') => res.json({ success: true, data, message, code: 200 });
-const bad = (res, message) => res.status(400).json({ success: false, error: message, code: 400 });
+const bad = (res, message) => res.status(400).json({ success: false, error: message, message, code: 400 });
 
 async function tryAiJson(userId, prompt, maxTokens = 1200) {
   const r = await generateJson(userId, { purpose: 'killer', prompt, maxTokens });
@@ -111,6 +112,23 @@ exports.goalPlanConfirm = async (req, res, next) => {
     const p = req.body.preview;
     if (!p?.goal) return bad(res, '缺少计划预览，请先生成');
     const today = dayKey();
+    // 防重复点确认/重试：同名计划今天已落库则直接返回已有，不再重复建时间块和复习卡
+    const existingPlan = await Plan.findOne({
+      where: { user_id: req.userId, title: String(p.goal).slice(0, 255), due_date: addDays(today, Number(p.totalDays) || 90) },
+      order: [['createdAt', 'DESC']]
+    }).catch(() => null);
+    if (existingPlan && dayKey(existingPlan.createdAt) >= addDays(today, -1)) {
+      const [habitCount, blockCount, cardCount] = await Promise.all([
+        Habit.count({ where: { user_id: req.userId } }).catch(() => 0),
+        ScheduleBlock.count({ where: { user_id: req.userId, plan_id: existingPlan.id } }).catch(() => 0),
+        ReviewCard.count({ where: { user_id: req.userId } }).catch(() => 0)
+      ]);
+      return ok(res, {
+        planId: existingPlan.id, alreadyCreated: true, habits: [], scheduledBlocks: blockCount,
+        dailyTotalMinutes: dailyTotal(normalizeDailyTemplate(p.dailyTemplate, p.minutesPerDay)), reviewCards: cardCount,
+        habitCount, nextAction: nextAction('morning', '去确认今天三件事', '/dashboard', '计划已经排好，今天先做第一块就行。')
+      }, '这个计划今天已经创建过了，没有重复建');
+    }
     const result = await Plan.sequelize.transaction(async (transaction) => {
       const plan = await Plan.create({ user_id: req.userId, title: String(p.goal).slice(0, 255), status: 'in_progress', priority: 'high', type: 'goal', due_date: addDays(today, Number(p.totalDays) || 90) }, { transaction });
       const page = await WorkspacePage.create({ user_id: req.userId, title: plan.title, source_plan_id: plan.id, properties: { status: plan.status, priority: plan.priority, type: plan.type, due_date: plan.due_date }, position: 1 }, { transaction });
@@ -146,7 +164,7 @@ exports.goalPlanConfirm = async (req, res, next) => {
       return { planId: plan.id, habits, scheduledBlocks: blocks.length, dailyTotalMinutes: dailyTotal(dailyTemplate), reviewCards: cards.length };
     });
     invalidateUserCache(req.userId);
-    ok(res, result, '计划已落库：习惯、未来7天时间块、复习卡就绪');
+    ok(res, { ...result, nextAction: nextAction('morning', '去确认今天三件事', '/dashboard', '习惯、未来 7 天时间块和复习卡都就绪，今天先做第一块。') }, '计划已落库：习惯、未来7天时间块、复习卡就绪');
   } catch (e) { next(e); }
 };
 
@@ -250,9 +268,12 @@ exports.reviewDraft = async (req, res, next) => {
     const doneHabitNames = habits.filter(h => checkIns.some(c => c.habit_id === h.id)).map(h => h.name);
     const missedHabits = habits.filter(h => !checkIns.some(c => c.habit_id === h.id)).map(h => h.name);
     const completedBlocks = await ScheduleBlock.findAll({ where: { user_id: req.userId, scheduled_date: today, status: 'completed' } });
-    const pendingBlocks = await ScheduleBlock.findAll({ where: { user_id: req.userId, scheduled_date: today, status: { [Op.in]: ['scheduled', 'in_progress'] } } });
+    const todayBlocks = await ScheduleBlock.findAll({ where: { user_id: req.userId, scheduled_date: { [Op.lte]: today }, status: { [Op.in]: ['scheduled', 'in_progress'] } }, order: [['scheduled_date', 'ASC'], ['start_time', 'ASC']] });
+    // 未完成只算真积压（过期/今天时间窗已过）；今天还没到的安排不是「没做完」
+    const pendingBlocks = todayBlocks.filter((b) => isBacklogBlock(b, today));
+    const upcomingBlocks = todayBlocks.filter((b) => String(b.scheduled_date).slice(0, 10) === today && !isBacklogBlock(b, today));
     const focusSessions = await PomodoroSession.findAll({ where: { user_id: req.userId, started_at: { [Op.gte]: new Date(today + 'T00:00:00+08:00') } } }).catch(() => []);
-    const facts = { doneHabits: doneHabitNames, missedHabits, completedBlocks: completedBlocks.map(b => b.title), pendingBlocks: pendingBlocks.map(b => b.title), focusMinutes: focusMinutesOf(focusSessions) };
+    const facts = { doneHabits: doneHabitNames, missedHabits, completedBlocks: completedBlocks.map(b => b.title), pendingBlocks: pendingBlocks.map(b => b.title), upcomingBlocks: upcomingBlocks.map(b => b.title), focusMinutes: focusMinutesOf(focusSessions) };
     const ai = await tryAiJson(req.userId, `根据今日真实数据写复盘草稿，只输出JSON {"completed":"","blocked":"","next_step":"","mood":""}，语气真实简短，不编造数据。数据：${JSON.stringify(facts)}`);
     const source = ai?.completed ? 'ai' : 'rule';
     const draft = source === 'ai' ? ai : {
@@ -261,7 +282,7 @@ exports.reviewDraft = async (req, res, next) => {
       next_step: pendingBlocks[0] ? `先推进「${pendingBlocks[0].title}」的最小版本（10分钟）` : (missedHabits[0] ? `重启习惯「${missedHabits[0]}」的2分钟版` : '保持节奏，排好明天三件事'),
       mood: ''
     };
-    ok(res, { draft, facts, source }, '复盘草稿已生成，改完再保存');
+    ok(res, { draft, facts, source, nextAction: nextAction('save_review', '改两句保存复盘', '/review', '保存后「明天第一步」会自动排进明天的安排。') }, '复盘草稿已生成，改完再保存');
   } catch (e) { next(e); }
 };
 
@@ -269,16 +290,18 @@ exports.reviewDraft = async (req, res, next) => {
 exports.rescuePreview = async (req, res, next) => {
   try {
     const today = dayKey();
-    const blocks = await ScheduleBlock.findAll({ where: { user_id: req.userId, status: { [Op.in]: ['scheduled', 'in_progress'] }, scheduled_date: { [Op.lte]: today } }, order: [['scheduled_date', 'ASC'], ['start_time', 'ASC']], limit: 20 });
-    if (!blocks.length) return ok(res, { proposals: [] }, '今天没有积压安排，状态很好');
+    const candidates = await ScheduleBlock.findAll({ where: { user_id: req.userId, status: { [Op.in]: ['scheduled', 'in_progress'] }, scheduled_date: { [Op.lte]: today } }, order: [['scheduled_date', 'ASC'], ['start_time', 'ASC']], limit: 100 });
+    // 只救援真积压：今天还没到的、正在专注的、未来日期的都不动（旧版把今晚的安排也顺延走）
+    const blocks = candidates.filter((b) => isBacklogBlock(b, today)).slice(0, 20);
+    if (!blocks.length) return ok(res, { proposals: [], nextAction: nextAction('focus', '状态很好，开始下一块专注', '/focus', '没有积压，按今天的安排往前走就行。') }, '今天没有积压安排，状态很好');
     const hour = tzHour();
     const proposals = blocks.map((b, i) => {
       const overdue = String(b.scheduled_date).slice(0, 10) < today;
       // 策略：前 2 条压缩成最小版今晚做，其余顺延明天；深夜全部顺延
-      if (i < 2 && hour < 22) return { blockId: b.id, title: b.title, action: 'compress', from: `${String(b.scheduled_date).slice(0, 10)} ${b.start_time || ''} ${b.duration_minutes}分钟`, to: `今天 ${Math.min(21, hour + 1 + i)}:00 · 最小版10分钟`, newDate: today, newStart: `${String(Math.min(21, hour + 1 + i)).padStart(2, '0')}:00`, newDuration: 10, reason: overdue ? '过期积压，先用最小版重启' : '压缩成最小版，做了就算数' };
+      if (i < 2 && hour < 21) return { blockId: b.id, title: b.title, action: 'compress', from: `${String(b.scheduled_date).slice(0, 10)} ${b.start_time || ''} ${b.duration_minutes}分钟`, to: `今天 ${Math.min(21, hour + 1 + i)}:00 · 最小版10分钟`, newDate: today, newStart: `${String(Math.min(21, hour + 1 + i)).padStart(2, '0')}:00`, newDuration: 10, reason: overdue ? '过期积压，先用最小版重启' : '压缩成最小版，做了就算数' };
       return { blockId: b.id, title: b.title, action: 'defer', from: `${String(b.scheduled_date).slice(0, 10)} ${b.start_time || ''} ${b.duration_minutes}分钟`, to: `明天 ${b.start_time || '20:00'} · ${Math.min(b.duration_minutes, 25)}分钟`, newDate: addDays(today, 1), newStart: b.start_time || '20:00', newDuration: Math.min(b.duration_minutes, 25), reason: '今天负荷已满，顺延并封顶25分钟' };
     });
-    ok(res, { proposals }, `发现 ${proposals.length} 条积压，已生成救援方案`);
+    ok(res, { proposals, nextAction: nextAction('rescue_confirm', '确认救援方案', '/dashboard', '确认后积压会压缩成最小版或顺延到明天，不会动你未来的安排。') }, `发现 ${proposals.length} 条积压，已生成救援方案`);
   } catch (e) { next(e); }
 };
 
@@ -286,11 +309,16 @@ exports.rescueConfirm = async (req, res, next) => {
   try {
     const proposals = (Array.isArray(req.body.proposals) ? req.body.proposals : []).filter(p => p?.blockId).slice(0, 20);
     if (!proposals.length) return bad(res, '没有可执行的救援方案');
-    let applied = 0;
+    let applied = 0; let skipped = 0;
+    const seenIds = new Set();
     for (const p of proposals) {
+      if (seenIds.has(Number(p.blockId))) { skipped += 1; continue; } // 同一块重复提交只算一次
+      seenIds.add(Number(p.blockId));
       const b = await ScheduleBlock.findOne({ where: { id: p.blockId, user_id: req.userId } });
-      if (!b || b.status === 'completed') continue;
-      b.scheduled_date = /^\d{4}-\d{2}-\d{2}$/.test(p.newDate || '') ? p.newDate : dayKey();
+      // 只救援真积压：未来安排、已完成/已跳过的不动；新日期不能排回过去再变积压
+      if (!b || !isBacklogBlock(b)) { skipped += 1; continue; }
+      const wanted = /^\d{4}-\d{2}-\d{2}$/.test(p.newDate || '') ? p.newDate : dayKey();
+      b.scheduled_date = wanted < dayKey() ? dayKey() : wanted;
       b.start_time = /^\d{2}:\d{2}$/.test(p.newStart || '') ? p.newStart : '20:00';
       b.duration_minutes = Math.min(240, Math.max(5, Number(p.newDuration) || 10));
       b.status = 'scheduled';
@@ -307,6 +335,6 @@ exports.rescueConfirm = async (req, res, next) => {
       } catch {}
     }
     invalidateUserCache(req.userId);
-    ok(res, { applied }, `救援完成：${applied} 条安排已重新排程`);
+    ok(res, { applied, skipped, nextAction: nextAction('focus', '开始救援后的第一块', '/focus', '先做 10 分钟最小版，做了就算重启成功。') }, applied ? `救援完成：${applied} 条安排已重新排程` : '没有需要救援的积压，安排保持不变');
   } catch (e) { next(e); }
 };

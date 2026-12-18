@@ -5,7 +5,7 @@
         <div class="flex items-center justify-between mb-8">
           <div>
             <h2 class="text-2xl font-bold text-zinc-950 dark:text-white">快捷键帮助</h2>
-            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">提升编辑效率的快捷键指南</p>
+            <p class="text-sm text-muted-foreground mt-1">提升编辑效率的快捷键指南</p>
           </div>
           <button @click="close" class="btn-control w-10 h-10 p-0 rounded-xl">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -26,7 +26,7 @@
               <div v-for="shortcut in basicShortcuts" :key="shortcut.action" class="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/50">
                 <div>
                   <div class="font-medium text-zinc-950 dark:text-white">{{ shortcut.action }}</div>
-                  <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ shortcut.description }}</div>
+                  <div class="text-xs text-muted-foreground">{{ shortcut.description }}</div>
                 </div>
                 <div class="flex items-center gap-1">
                   <kbd v-for="key in shortcut.keys" :key="key" class="px-2 py-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded text-xs font-mono text-zinc-700 dark:text-zinc-300">
@@ -48,7 +48,7 @@
               <div v-for="shortcut in blockShortcuts" :key="shortcut.action" class="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/50">
                 <div>
                   <div class="font-medium text-zinc-950 dark:text-white">{{ shortcut.action }}</div>
-                  <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ shortcut.description }}</div>
+                  <div class="text-xs text-muted-foreground">{{ shortcut.description }}</div>
                 </div>
                 <div class="flex items-center gap-1">
                   <kbd v-for="key in shortcut.keys" :key="key" class="px-2 py-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded text-xs font-mono text-zinc-700 dark:text-zinc-300">
@@ -70,7 +70,7 @@
               <div v-for="shortcut in formatShortcuts" :key="shortcut.action" class="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/50">
                 <div>
                   <div class="font-medium text-zinc-950 dark:text-white">{{ shortcut.action }}</div>
-                  <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ shortcut.description }}</div>
+                  <div class="text-xs text-muted-foreground">{{ shortcut.description }}</div>
                 </div>
                 <div class="flex items-center gap-1">
                   <kbd v-for="key in shortcut.keys" :key="key" class="px-2 py-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded text-xs font-mono text-zinc-700 dark:text-zinc-300">
@@ -92,7 +92,7 @@
               <div v-for="shortcut in navigationShortcuts" :key="shortcut.action" class="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/50">
                 <div>
                   <div class="font-medium text-zinc-950 dark:text-white">{{ shortcut.action }}</div>
-                  <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ shortcut.description }}</div>
+                  <div class="text-xs text-muted-foreground">{{ shortcut.description }}</div>
                 </div>
                 <div class="flex items-center gap-1">
                   <kbd v-for="key in shortcut.keys" :key="key" class="px-2 py-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded text-xs font-mono text-zinc-700 dark:text-zinc-300">
@@ -106,7 +106,7 @@
 
         <div class="mt-8 pt-6 border-t border-zinc-200 dark:border-zinc-800">
           <div class="flex items-center justify-between">
-            <div class="text-sm text-zinc-500 dark:text-zinc-400">
+            <div class="text-sm text-muted-foreground">
               提示：按 <kbd class="px-1 py-0.5 bg-zinc-100 dark:bg-zinc-800 rounded text-xs">?</kbd> 随时查看此帮助
             </div>
             <button @click="close" class="btn-primary px-4 py-2 text-sm">

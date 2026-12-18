@@ -225,7 +225,7 @@ const startServer = async () => {
     }
 
     startResidentScanner(); // AI 常驻·规则层定时扫描（零模型成本）
-    const server = app.listen(PORT, 'localhost', () => {
+    const server = app.listen(PORT, process.env.HOST || 'localhost', () => {
       Logger.info('Server started successfully', {
         port: PORT,
         environment: process.env.NODE_ENV || 'development',

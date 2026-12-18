@@ -12,7 +12,7 @@ const rootConfig = {
 const dbConfig = {
   database: 'habitlearner_cn',
   user: 'habitlearner_cn',
-  password: process.env.DB_PASSWORD || '',
+  password: process.env.DB_ROOT_PASSWORD || process.env.DB_PASSWORD || '',
   charset: 'utf8mb4'
 };
 

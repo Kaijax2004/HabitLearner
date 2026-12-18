@@ -7,9 +7,10 @@ const {
 } = require('../models');
 const { dayKey, todayKey, addDays, diffDays, isValidDayKey, weekRange, dayStartUtc, dayEndUtc } = require('../utils/time');
 const { streaksForCheckIns, effectiveFocusSeconds } = require('../utils/statsCore');
+const { isDueBlock, nextAction } = require('../utils/loopHelpers');
 
 const ok = (res, data, message = '成功') => res.json({ success: true, data, message, code: 200 });
-const bad = (res, message) => res.status(400).json({ success: false, error: message, code: 400 });
+const bad = (res, message) => res.status(400).json({ success: false, error: message, message, code: 400 });
 
 const QUOTES = [
   { text: '种一棵树最好的时间是十年前，其次是现在。', author: '非洲谚语' },
@@ -59,7 +60,8 @@ exports.getWeeklyReport = async (req, res, next) => {
       WorkspaceState.findOne({ where: { user_id: userId } })
     ]);
 
-    // 习惯坚持
+    // 习惯坚持（本周还没过完时分母只算已过的天数，不拿未来惩罚用户）
+    const expectedDays = Math.min(7, Math.max(1, diffDays(startDate, todayKey()) + 1));
     const perHabit = habits.map((habit) => {
       const rows = checkIns.filter((c) => c.habit_id === habit.id);
       const target = Math.max(1, Number(habit.target) || 1);
@@ -71,7 +73,8 @@ exports.getWeeklyReport = async (req, res, next) => {
         checkIns: rows.reduce((sum, c) => sum + Number(c.count || 0), 0),
         activeDays: new Set(rows.map((c) => String(c.date).slice(0, 10))).size,
         completedDays,
-        completionRate: Math.round((completedDays / 7) * 100),
+        expectedDays,
+        completionRate: Math.round((completedDays / expectedDays) * 100),
         streak: streaksForCheckIns(allCheckIns.filter((c) => c.habit_id === habit.id)).currentStreak
       };
     }).sort((a, b) => b.completedDays - a.completedDays || b.checkIns - a.checkIns);
@@ -90,11 +93,14 @@ exports.getWeeklyReport = async (req, res, next) => {
 
     // 完成块
     const completedBlocks = blocks.filter((b) => b.status === 'completed').length;
+    const dueBlocks = blocks.filter((b) => isDueBlock(b)).length;
     const schedule = {
-      totalBlocks: blocks.length,
+      totalBlocks: blocks.length, // 本周全部安排（含未来，兼容旧字段）
+      dueBlocks, // 已到期该做的（完成率分母）
+      upcomingBlocks: blocks.length - dueBlocks,
       completedBlocks,
       skippedBlocks: blocks.filter((b) => b.status === 'skipped').length,
-      completionRate: blocks.length ? Math.round((completedBlocks / blocks.length) * 100) : 0
+      completionRate: dueBlocks ? Math.round((completedBlocks / dueBlocks) * 100) : 0
     };
 
     // 救援次数（killer.rescueConfirm 写入的 rescueLog）
@@ -105,9 +111,18 @@ exports.getWeeklyReport = async (req, res, next) => {
       rescuedBlocks: weekRescues.reduce((sum, r) => sum + Number(r.applied || 0), 0)
     };
 
-    // 宠物（与 getGrowth 同口径：行为折算 + 主动喂养）
+    const contentReviews = reviews.filter((r) => [r.completed, r.blocked, r.next_step, r.mood].some((v) => String(v || '').trim()));
+    // 宠物（与 getGrowth 同口径：全量行为折算 + 主动喂养，旧版只算喂养导致两处等级不一致）
     const pet = state?.summary?.petGrowth || { xp: 0, feeds: 0, lastFeedDate: null };
-    const weekXpEarned = totalCheckIns * 10 + focus.focusMinutes + completedBlocks * 15 + reviews.length * 5;
+    const weekXpEarned = totalCheckIns * 10 + focus.focusMinutes + completedBlocks * 15 + contentReviews.length * 5;
+    const [allSessions, allCompletedBlocks, allReviewCount] = await Promise.all([
+      PomodoroSession.findAll({ where: { user_id: userId }, attributes: ['status', 'current_phase', 'total_focus_seconds', 'phase_started_at', 'phase_ends_at'] }).catch(() => []),
+      ScheduleBlock.count({ where: { user_id: userId, status: 'completed' } }).catch(() => completedBlocks),
+      ReviewEntry.count({ where: { user_id: userId } }).catch(() => contentReviews.length)
+    ]);
+    const allFocusMinutes = Math.round(allSessions.reduce((sum, x) => sum + effectiveFocusSeconds(x), 0) / 60);
+    const allCheckInTotal = allCheckIns.reduce((sum, c) => sum + (Number(c.count) || 0), 0);
+    const totalPetXp = allCheckInTotal * 10 + allFocusMinutes + allCompletedBlocks * 15 + allReviewCount * 5 + (pet.xp || 0);
 
     const quote = quoteForWeek(startDate);
     const headline = totalCheckIns || focus.focusMinutes || completedBlocks
@@ -129,18 +144,25 @@ exports.getWeeklyReport = async (req, res, next) => {
       focus,
       schedule,
       rescue,
-      reviews: { count: reviews.length },
+      reviews: { count: contentReviews.length },
       reviewCards: {
         total: cards.length,
         dueCount: cards.filter((c) => String(c.next_review_date).slice(0, 10) <= todayKey()).length
       },
       pet: {
-        xp: pet.xp || 0,
+        xp: totalPetXp,
         feeds: pet.feeds || 0,
         lastFeedDate: pet.lastFeedDate || null,
-        level: Math.floor((pet.xp || 0) / 100) + 1,
+        level: Math.floor(totalPetXp / 100) + 1,
+        levelProgress: totalPetXp % 100,
         weekXpEarned
       },
+      emptyState: (totalCheckIns || focus.focusMinutes || completedBlocks) ? null : {
+        title: '本周还没有记录', description: '不用补作业：今天打一次卡或专注 10 分钟，周报就会动起来。'
+      },
+      nextAction: (totalCheckIns || focus.focusMinutes || completedBlocks)
+        ? nextAction('review', '写一句下周第一步', '/review', '把周报变成行动：定下周最重要的一件事。')
+        : nextAction('check_habit', '今天先打一次卡', '/dashboard', '最小版本也算，先重启节奏。'),
       quote
     }, '成长周报已生成');
   } catch (e) { next(e); }
@@ -148,13 +170,13 @@ exports.getWeeklyReport = async (req, res, next) => {
 
 // ---------- 7 天启动营 ----------
 const ONBOARDING_DAYS = [
-  { day: 1, key: 'first_habit', title: '建第一个习惯并打卡', description: '选一个 2 分钟能做完的最小习惯，今天打第一次卡。', action: '/habits' },
+  { day: 1, key: 'first_habit', title: '建第一个习惯并打卡', description: '选一个 2 分钟能做完的最小习惯，今天打第一次卡。', action: '/habit/create' },
   { day: 2, key: 'morning_three', title: '晨间三件事', description: '早上确认今天最重要的三件事，排进时间块。', action: '/dashboard' },
-  { day: 3, key: 'focus_25', title: '完成一次专注', description: '用番茄钟专注一个时间块，哪怕只有 10 分钟。', action: '/pomodoro' },
+  { day: 3, key: 'focus_25', title: '完成一次专注', description: '用番茄钟专注一个时间块，哪怕只有 10 分钟。', action: '/focus' },
   { day: 4, key: 'capture_card', title: '收集并做一张复习卡', description: '把一条学习内容丢进收集箱，生成复习卡。', action: '/captures' },
   { day: 5, key: 'daily_review', title: '写一次晚间复盘', description: '3 分钟写下完成、卡点和明天第一步。', action: '/review' },
   { day: 6, key: 'rescue_or_plan', title: '整理积压或排明天', description: '用救援重排积压安排，或提前排好明天三件事。', action: '/dashboard' },
-  { day: 7, key: 'weekly_report', title: '看成长周报', description: '回顾这一周的坚持、专注和完成块，给自己定下周目标。', action: '/insights' }
+  { day: 7, key: 'weekly_report', title: '看成长周报', description: '回顾这一周的坚持、专注和完成块，给自己定下周目标。', action: '/weekly-report' }
 ];
 
 const loadState = async (userId) => {
@@ -188,7 +210,12 @@ const buildOnboarding = (state) => {
       completed: completedDays.includes(d.day),
       isToday: startedAt ? d.day === currentDay : d.day === 1
     })),
-    updatedAt: stored.updatedAt || null
+    updatedAt: stored.updatedAt || null,
+    nextAction: status === 'completed'
+      ? nextAction('weekly_report', '启动营毕业，去看成长周报', '/weekly-report', '7 天都走完了，看看这一周的变化。')
+      : status === 'not_started'
+        ? nextAction('onboarding_start', '开始 7 天启动营', '/onboarding', '每天一件小事，跟着走就行，不用自己想计划。')
+        : (() => { const d = ONBOARDING_DAYS[currentDay - 1]; return nextAction(d.key, `第 ${currentDay} 天：${d.title}`, d.action, d.description); })()
   };
 };
 

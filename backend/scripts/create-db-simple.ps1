@@ -3,7 +3,7 @@ Write-Host "===== 简单数据库创建脚本 ====="
 
 # 数据库配置
 $dbName = "habitlearner_cn"
-$rootPass = "xie112624"
+$rootPass = $env:DB_ROOT_PASSWORD
 
 Write-Host "正在创建数据库 $dbName..."
 

@@ -14,9 +14,9 @@
       <section class="quick-capture-panel">
         <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Quick Capture</p>
+            <p class="text-xs font-semibold uppercase tracking-label-lg text-muted-foreground">Quick Capture</p>
             <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">先收进来</h2>
-            <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">不急着整理完美，先把想法、任务或学习收获放入收集箱。</p>
+            <p class="mt-2 text-sm leading-6 text-muted-foreground">不急着整理完美，先把想法、任务或学习收获放入收集箱。</p>
           </div>
           <button class="quick-capture-close" type="button" @click="closePanel">关闭</button>
         </div>
@@ -42,7 +42,7 @@
         </div>
 
         <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-zinc-500 dark:text-zinc-400">快捷键：Ctrl + Shift + C 打开，Ctrl/⌘ + Enter 保存。</p>
+          <p class="text-xs text-muted-foreground">快捷键：Ctrl + Shift + C 打开，Ctrl/⌘ + Enter 保存。</p>
           <div class="flex gap-2">
             <button class="quick-capture-secondary" type="button" @click="goToCaptures">打开收集箱</button>
             <button class="quick-capture-primary" type="button" :disabled="isSubmitting" @click="submit">

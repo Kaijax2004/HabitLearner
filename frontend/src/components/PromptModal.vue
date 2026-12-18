@@ -19,7 +19,7 @@
             v-model="inputValue"
             type="text"
             :placeholder="placeholder"
-            class="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-950/15 dark:focus:ring-white/15 focus:border-zinc-500 transition-colors"
+            class="w-full px-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-zinc-950/15 dark:focus:ring-white/15 focus:border-zinc-500 transition-colors"
             @keydown.enter="handleConfirm"
             @keydown.escape="handleCancel"
           />

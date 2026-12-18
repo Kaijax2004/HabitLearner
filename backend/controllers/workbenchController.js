@@ -4,6 +4,7 @@ const { Habit, HabitCheckIn, QuickCapture, ReviewEntry, ScheduleBlock, PomodoroS
 const { streaksForCheckIns, checkInTotal, focusMinutesOf } = require('../utils/statsCore');
 const { invalidateUserCache } = require('../utils/cache');
 const { generateJson } = require('../utils/aiSupply');
+const { nextAction, parseBool } = require('../utils/loopHelpers');
 
 const { dayKey, addDays, tzHour } = require('../utils/time'); // 统一 Asia/Shanghai
 const ok = (res, data, message = '成功') => res.json({ success: true, data, message, code: 200 });
@@ -72,8 +73,26 @@ exports.getMorning = async (req, res, next) => {
   try {
     const today = dayKey(); const yesterday = addDays(today, -1);
     const candidates = [];
-    const yReview = await ReviewEntry.findOne({ where: { user_id: req.userId, review_date: yesterday, type: 'daily' }, order: [['updatedAt', 'DESC']] });
-    if (yReview?.next_step) candidates.push({ title: yReview.next_step.slice(0, 80), source: 'yesterday_review', reason: '昨日复盘的明天第一步' });
+    // 复盘回流：最近 3 天内最新一条带 next_step 的复盘都算（漏开一天/半夜写复盘不丢）；
+    // 今天白天刚写的复盘是给明天的，不在今晚又冒出来
+    const recentReviews = await ReviewEntry.findAll({
+      where: { user_id: req.userId, type: 'daily', review_date: { [Op.between]: [addDays(today, -3), today] } },
+      order: [['review_date', 'DESC'], ['updatedAt', 'DESC']]
+    }).catch(() => []);
+    const yReview = recentReviews.find((r) => String(r.next_step || '').trim()
+      && (String(r.review_date).slice(0, 10) < today || tzHour() < 12));
+    if (yReview?.next_step) {
+      // 保存复盘时已自动排次日块：块在未来就不用今早重复提议；块已过期则带 id 拉回今天
+      const linkedId = Number(yReview.summary_snapshot?.nextStepBlockId) || null;
+      const linked = linkedId ? await ScheduleBlock.findOne({ where: { id: linkedId, user_id: req.userId } }).catch(() => null) : null;
+      if (!linked || String(linked.scheduled_date).slice(0, 10) <= today) {
+        candidates.push({
+          title: yReview.next_step.slice(0, 80), source: 'yesterday_review',
+          reason: String(yReview.review_date).slice(0, 10) === yesterday ? '昨日复盘的明天第一步' : '最近一次复盘定的第一步',
+          ...(linked && ['scheduled', 'in_progress'].includes(linked.status) ? { scheduleBlockId: linked.id } : {})
+        });
+      }
+    }
     const pendingBlocks = await ScheduleBlock.findAll({ where: { user_id: req.userId, status: 'scheduled', scheduled_date: { [Op.lt]: today } }, order: [['scheduled_date', 'ASC']], limit: 3 }).catch(() => []);
     pendingBlocks.forEach(b => candidates.push({ title: b.title, source: 'overdue_block', reason: '过期未完成的安排', scheduleBlockId: b.id }));
     const habits = await Habit.findAll({ where: { user_id: req.userId } });
@@ -85,7 +104,26 @@ exports.getMorning = async (req, res, next) => {
     const captures = await QuickCapture.findAll({ where: { user_id: req.userId, status: 'pending' }, order: [['createdAt', 'DESC']], limit: 3 });
     captures.forEach(c => candidates.push({ title: String(c.content).slice(0, 60), source: 'capture', reason: '收集箱待处理', captureId: c.id }));
     const seen = new Set(); const uniq = candidates.filter(c => !seen.has(c.title) && seen.add(c.title)).slice(0, 3); // 晨间提议限 3 件
-    ok(res, { date: today, candidates: uniq, recommended: uniq, alerts: await coachAlerts(req.userId) });
+    const alerts = await coachAlerts(req.userId);
+    let emptyState = null;
+    if (!uniq.length) {
+      const [habitCount, blockCount, captureCount] = await Promise.all([
+        Habit.count({ where: { user_id: req.userId } }).catch(() => 0),
+        ScheduleBlock.count({ where: { user_id: req.userId } }).catch(() => 0),
+        QuickCapture.count({ where: { user_id: req.userId } }).catch(() => 0)
+      ]);
+      const isNewUser = habitCount === 0 && blockCount === 0 && captureCount === 0;
+      emptyState = isNewUser
+        ? { isNewUser: true, title: '欢迎来到习知，先做一件小事', description: '不用想完整计划：建一个 2 分钟能做完的习惯，或者直接确认下面这件小事排进今天。' }
+        : { isNewUser: false, title: '今天暂时没有待推进的安排', description: '积压清零、习惯都打卡了。可以排一件明天的事，或去收集箱整理一条想法。' };
+      if (isNewUser) uniq.push({ title: '写下今天最重要的一件事', source: 'starter', reason: '新手第一步，10 分钟就能做完' });
+    }
+    ok(res, {
+      date: today, candidates: uniq, recommended: uniq, alerts, emptyState,
+      nextAction: uniq.length
+        ? nextAction('confirm_morning', '确认今天三件事', '/dashboard', '选好后会排进今天的时间线，照着做就行。')
+        : nextAction('capture', '去收集箱记一条想法', '/captures', '想到什么先记下来，之后再整理成计划或复习卡。')
+    });
   } catch (e) { next(e); }
 };
 
@@ -102,9 +140,9 @@ exports.confirmMorning = async (req, res, next) => {
         seenKeys.add(key);
         return true;
       }).slice(0, 3); // 先去重再限 3 件
-    if (!items.length) return res.status(400).json({ success: false, error: '没有可确认的事项', code: 400 });
+    if (!items.length) return res.status(400).json({ success: false, error: '没有可确认的事项', message: '先选一件今天要做的事，再点确认', code: 400 });
     const blocks = [];
-    let reused = 0;
+    let reused = 0; let skipped = 0;
     let hour = Math.max(9, tzHour() + 1);
     // 防重复确认建块：今天已有同名未跳过块时直接复用（重复点确认/重试不产生副本）
     const existingToday = await ScheduleBlock.findAll({
@@ -115,6 +153,8 @@ exports.confirmMorning = async (req, res, next) => {
       if (item.scheduleBlockId) {
         const b = await ScheduleBlock.findOne({ where: { id: item.scheduleBlockId, user_id: req.userId } });
         if (b) {
+          // 只把过期/今天的未完成块拉到今天；未来安排不提前、已完成/跳过的不复活
+          if (!['scheduled', 'in_progress'].includes(b.status) || String(b.scheduled_date).slice(0, 10) > today) { skipped += 1; continue; }
           if (String(b.scheduled_date).slice(0, 10) !== today) { b.scheduled_date = today; await b.save(); }
           blocks.push(b); continue;
         }
@@ -122,7 +162,7 @@ exports.confirmMorning = async (req, res, next) => {
       const title = String(item.title).slice(0, 255);
       const existing = existingByTitle.get(title.trim());
       if (existing) { blocks.push(existing); reused += 1; continue; }
-      const created = await ScheduleBlock.create({ user_id: req.userId, source_type: 'manual', title, scheduled_date: today, start_time: `${String(Math.min(hour++, 21)).padStart(2, '0')}:00`, duration_minutes: 25, status: 'scheduled' });
+      const created = await ScheduleBlock.create({ user_id: req.userId, source_type: 'manual', title, scheduled_date: today, start_time: hour <= 21 ? `${String(hour++).padStart(2, '0')}:00` : null, duration_minutes: 25, status: 'scheduled' });
       existingByTitle.set(title.trim(), created);
       blocks.push(created);
     }
@@ -130,29 +170,33 @@ exports.confirmMorning = async (req, res, next) => {
     state.summary = { ...(state.summary || {}), todayPriorities: { date: today, items: blocks.map(b => ({ id: `schedule-${b.id}`, title: b.title, type: 'schedule_block', scheduleBlockId: b.id, status: b.status })), updatedAt: new Date().toISOString() } };
     await state.save();
     invalidateUserCache(req.userId);
-    ok(res, { blocks: blocks.map(b => ({ id: b.id, title: b.title, start_time: b.start_time })), reused }, reused ? '晨间三件事已在今天（未重复建块）' : '晨间三件事已排入今天');
+    if (!blocks.length) return res.status(400).json({ success: false, error: '没有可确认的事项', message: '选的安排已经完成或在未来日期，今天不用动它', code: 400 });
+    ok(res, {
+      blocks: blocks.map(b => ({ id: b.id, title: b.title, start_time: b.start_time })), reused, skipped,
+      nextAction: nextAction('focus', '开始第一块专注', '/focus', '不用等整点，现在开始 10 分钟也算数。')
+    }, reused ? '晨间三件事已在今天（未重复建块）' : '晨间三件事已排入今天');
   } catch (e) { next(e); }
 };
 
 exports.organizeCapture = async (req, res, next) => {
   try {
     const cap = await QuickCapture.findOne({ where: { id: req.params.id, user_id: req.userId } });
-    if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', code: 404 });
+    if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', message: '这条收集找不到了，可能已被删除，刷新看看', code: 404 });
     let result = await tryAiJson(req.userId, `把这条收集分类，只输出JSON {"category":"learning|task|habit|reflection|idea","destination":"review_card|plan|habit|review|archive","reason":"一句话"}。内容：${cap.content}`);
     const source = result?.destination ? 'ai' : 'rule';
     if (!result?.destination) result = ruleClassify(cap.content, cap.type);
     cap.metadata = { ...(cap.metadata || {}), organize: { ...result, source, at: new Date().toISOString() } };
     await cap.save();
-    ok(res, { captureId: cap.id, ...result, source });
+    ok(res, { captureId: cap.id, ...result, source, nextAction: result.destination === 'review_card' ? nextAction('review_card', '生成复习卡', '/captures', '生成后明天开始按遗忘曲线复习。') : result.destination === 'plan' ? nextAction('plan', '转成计划排期', '/plan', '给它排个时间，比躺在收集箱里更容易做完。') : nextAction('capture', '继续整理收集箱', '/captures', '一条一条来，整理完就清爽了。') });
   } catch (e) { next(e); }
 };
 
 exports.createReviewCard = async (req, res, next) => {
   try {
     const cap = await QuickCapture.findOne({ where: { id: req.params.id, user_id: req.userId } });
-    if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', code: 404 });
+    if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', message: '这条收集找不到了，可能已被删除，刷新看看', code: 404 });
     const existing = await ReviewCard.findOne({ where: { user_id: req.userId, capture_id: cap.id } });
-    if (existing) return ok(res, existing, '复习卡已存在');
+    if (existing) return ok(res, { ...existing.toJSON(), nextAction: nextAction('review_cards', '去看待复习的卡', '/dashboard', `这张卡下次复习是 ${String(existing.next_review_date).slice(0, 10)}。`) }, '复习卡已存在');
     let card = await tryAiJson(req.userId, `把学习内容做成复习卡，只输出JSON {"title":"标题","points":["要点1","要点2"],"question":"自测题","answer":"参考答案"}。内容：${cap.content}`);
     const source = card?.question ? 'ai' : 'rule';
     if (!card?.question) {
@@ -160,34 +204,69 @@ exports.createReviewCard = async (req, res, next) => {
       card = { title: sentences[0]?.slice(0, 40) || '学习复习卡', points: sentences.slice(0, 4), question: `复述要点：${sentences[0]?.slice(0, 60) || cap.content.slice(0, 60)}`, answer: cap.content.slice(0, 500) };
     }
     const created = await ReviewCard.create({ user_id: req.userId, capture_id: cap.id, title: String(card.title).slice(0, 255), points: card.points || [], question: card.question, answer: card.answer, next_review_date: addDays(dayKey(), 1) });
-    ok(res, { ...created.toJSON(), source }, '复习卡已生成，明天首次复习');
+    ok(res, { ...created.toJSON(), source, nextAction: nextAction('review_cards', '明天来复习这张卡', '/dashboard', '答对会自动拉长间隔，答错明天再来一次。') }, '复习卡已生成，明天首次复习');
   } catch (e) { next(e); }
 };
 
 exports.dueReviewCards = async (req, res, next) => {
   try {
     const cards = await ReviewCard.findAll({ where: { user_id: req.userId, next_review_date: { [Op.lte]: dayKey() } }, order: [['next_review_date', 'ASC']], limit: 20 });
-    const total = await ReviewCard.count({ where: { user_id: req.userId } });
-    ok(res, { cards, dueCount: cards.length, totalCount: total });
+    const [dueCount, total, nextCard] = await Promise.all([
+      ReviewCard.count({ where: { user_id: req.userId, next_review_date: { [Op.lte]: dayKey() } } }),
+      ReviewCard.count({ where: { user_id: req.userId } }),
+      ReviewCard.findOne({ where: { user_id: req.userId, next_review_date: { [Op.gt]: dayKey() } }, order: [['next_review_date', 'ASC']] }).catch(() => null)
+    ]);
+    ok(res, {
+      cards, dueCount, totalCount: total,
+      emptyState: dueCount ? null : {
+        title: total ? '今天没有到期的复习卡' : '还没有复习卡',
+        description: total ? (nextCard ? `下一张 ${String(nextCard.next_review_date).slice(0, 10)} 到期，今天可以安心做别的。` : '卡片都复习完了。') : '把一条学习内容放进收集箱，就能生成第一张复习卡。'
+      },
+      nextAction: dueCount
+        ? nextAction('review_cards', `复习到期的 ${dueCount} 张卡`, '/dashboard', '先自己回想再看答案，答对间隔自动拉长。')
+        : nextAction('capture', '去收集一条学习内容', '/captures', '记下来生成复习卡，明天开始复习。')
+    }, dueCount ? `有 ${dueCount} 张复习卡到期` : '今天没有到期的复习卡');
   } catch (e) { next(e); }
 };
 
 exports.answerReviewCard = async (req, res, next) => {
   try {
     const card = await ReviewCard.findOne({ where: { id: req.params.id, user_id: req.userId } });
-    if (!card) return res.status(404).json({ success: false, error: '复习卡不存在', code: 404 });
-    const correct = !!req.body.correct;
+    if (!card) return res.status(404).json({ success: false, error: '复习卡不存在', message: '这张复习卡找不到了，可能已被删除，刷新看看', code: 404 });
+    const correct = parseBool(req.body.correct, false);
+    // 没到期的卡不能提前刷：重复答会把间隔越拉越长、正确率失真
+    if (String(card.next_review_date).slice(0, 10) > dayKey()) {
+      return res.status(400).json({ success: false, error: '复习卡未到期', message: `这张卡 ${String(card.next_review_date).slice(0, 10)} 才到期，到期再复习效果最好`, code: 400 });
+    }
     card.review_count += 1; if (correct) card.correct_count += 1;
     // SM-2 简化：答对间隔 ×ease，答错重置 1 天
     card.interval_days = correct ? Math.max(1, Math.round(card.interval_days * card.ease)) : 1;
     card.ease = Math.max(1.3, Math.min(2.8, card.ease + (correct ? 0.1 : -0.2)));
     card.next_review_date = addDays(dayKey(), card.interval_days);
     await card.save();
-    ok(res, { ...card.toJSON(), accuracy: card.review_count ? Math.round(card.correct_count / card.review_count * 100) : 0 });
+    const remainingDue = await ReviewCard.count({ where: { user_id: req.userId, next_review_date: { [Op.lte]: dayKey() } } }).catch(() => 0);
+    ok(res, {
+      ...card.toJSON(), remainingDue,
+      accuracy: card.review_count ? Math.round(card.correct_count / card.review_count * 100) : 0,
+      nextAction: remainingDue
+        ? nextAction('review_cards', `继续复习剩下的 ${remainingDue} 张`, '/dashboard', '一口气清完，今天就不用惦记了。')
+        : nextAction('focus', '复习清零，去专注一块', '/focus', '或者写一句复盘收口今天。')
+    }, correct ? `记住了，下次 ${card.next_review_date} 再复习` : '没记住也没关系，明天再来一次');
   } catch (e) { next(e); }
 };
 
-exports.getCoach = async (req, res, next) => { try { ok(res, { alerts: await coachAlerts(req.userId) }); } catch (e) { next(e); } };
+exports.getCoach = async (req, res, next) => {
+  try {
+    const alerts = await coachAlerts(req.userId);
+    ok(res, {
+      alerts,
+      emptyState: alerts.length ? null : { title: '现在没有需要提醒的事', description: '习惯、复习、复盘都在轨道上。' },
+      nextAction: alerts.length
+        ? nextAction(alerts[0].action || 'dashboard', alerts[0].title, '/dashboard', alerts[0].suggestion || '')
+        : nextAction('focus', '开始一块专注', '/focus', '状态不错，趁现在推进最重要的一件事。')
+    }, alerts.length ? `有 ${alerts.length} 条提醒` : '一切正常，没有提醒');
+  } catch (e) { next(e); }
+};
 
 async function petGrowth(userId) {
   const [state] = await WorkspaceState.findOrCreate({ where: { user_id: userId }, defaults: { summary: {} } });
@@ -239,6 +318,13 @@ exports.getGrowth = async (req, res, next) => {
       focusMinutes, completedBlocks, reviews,
       reviewCards: cards.length, cardAccuracy: cardReviews ? Math.round(cardCorrect / cardReviews * 100) : null,
       pet: { ...pet, xp: totalXp, level: Math.floor(totalXp / 100) + 1, levelProgress: totalXp % 100 },
+      nextAction: habits.length === 0
+        ? nextAction('habit', '建第一个 2 分钟习惯', '/habit/create', '小到不可能失败的那种，比如每天复盘 3 分钟。')
+        : totalCheckIns === 0
+          ? nextAction('check_habit', '完成第一次打卡', '/dashboard', '做了最小版本就打卡，先让连续天数动起来。')
+          : focusMinutes === 0
+            ? nextAction('focus', '完成第一次专注', '/focus', '10 分钟也算，先体验一次结算同步。')
+            : nextAction('weekly_report', '看看成长周报', '/weekly-report', '回顾这周的坚持和专注，给下周定个小目标。'),
       generatedAt: new Date().toISOString()
     });
   } catch (e) { next(e); }

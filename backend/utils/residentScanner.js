@@ -3,6 +3,7 @@
 const { Op } = require('sequelize');
 const { User, Habit, HabitCheckIn, ScheduleBlock, ReviewEntry, ReviewCard, InterventionEvent } = require('../models');
 const { dayKey, inBatchWindow, tzHour } = require('./aiSupply');
+const { tzMinute } = require('./time');
 const crypto = require('crypto');
 
 const addDays = (key, n) => { const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d); };
@@ -28,13 +29,16 @@ async function scanUser(userId) {
   const push = async (ev) => { const r = await emit(userId, ev); if (r) created.push(r); };
 
   // 1. 到期/过期时间块
-  const overdue = await ScheduleBlock.findAll({ where: { user_id: userId, status: 'scheduled', scheduled_date: { [Op.lt]: today } }, order: [['scheduled_date', 'ASC']], limit: 5 }).catch(() => []);
-  if (overdue.length) await push({ type: 'block_overdue', key: 'all', title: `${overdue.length} 个安排已过期未完成`, suggestion: '一键失控救援：压缩、顺延或降级为最小版本', action: 'rescue', payload: { blockIds: overdue.map(b => b.id), titles: overdue.map(b => b.title) } });
+  const overdue = await ScheduleBlock.findAll({ where: { user_id: userId, status: { [Op.in]: ['scheduled', 'in_progress'] }, scheduled_date: { [Op.lt]: today } }, order: [['scheduled_date', 'ASC']], limit: 5 }).catch(() => []);
+  const overdueTotal = overdue.length
+    ? await ScheduleBlock.count({ where: { user_id: userId, status: { [Op.in]: ['scheduled', 'in_progress'] }, scheduled_date: { [Op.lt]: today } } }).catch(() => overdue.length)
+    : 0;
+  if (overdue.length) await push({ type: 'block_overdue', key: 'all', title: `${overdueTotal} 个安排已过期未完成`, suggestion: '一键失控救援：压缩、顺延或降级为最小版本', action: 'rescue', payload: { blockIds: overdue.map(b => b.id), titles: overdue.map(b => b.title) } });
   const dueToday = await ScheduleBlock.findAll({ where: { user_id: userId, status: 'scheduled', scheduled_date: today }, order: [['start_time', 'ASC']] }).catch(() => []);
   for (const b of dueToday) {
     if (!b.start_time) continue;
     const [h, m] = String(b.start_time).split(':').map(Number);
-    const diffMin = (h || 0) * 60 + (m || 0) - (tzHour(now) * 60 + now.getMinutes());
+    const diffMin = (h || 0) * 60 + (m || 0) - (tzHour(now) * 60 + tzMinute(now));
     if (diffMin <= 15 && diffMin >= -30) await push({ type: 'block_due', key: String(b.id), title: `「${b.title}」${diffMin > 0 ? `${diffMin} 分钟后开始` : '已到开始时间'}`, suggestion: '直接开始专注，标题和时长已备好', action: 'start_focus', payload: { scheduleBlockId: b.id, title: b.title, duration: b.duration_minutes || 25 } });
   }
 
@@ -68,7 +72,9 @@ async function scanUser(userId) {
 
   // 5. 攒批窗口事件：晨间计划 / 晚间总结（规则拼装，零成本；供给为 byok/managed 时前端可一键升级生成）
   if (inBatchWindow(now) && tzHour(now) < 12) {
-    const yReview = await ReviewEntry.findOne({ where: { user_id: userId, review_date: addDays(today, -1), type: 'daily' } }).catch(() => null);
+    // 与晨间提议同口径：最近 3 天最新一条带 next_step 的复盘
+    const recentReviews = await ReviewEntry.findAll({ where: { user_id: userId, type: 'daily', review_date: { [Op.between]: [addDays(today, -3), addDays(today, -1)] } }, order: [['review_date', 'DESC'], ['updatedAt', 'DESC']] }).catch(() => []);
+    const yReview = recentReviews.find((r) => String(r.next_step || '').trim()) || null;
     await push({ type: 'morning_plan', key: 'all', title: '晨间计划已备好', suggestion: yReview?.next_step ? `先做昨日定的第一步：${String(yReview.next_step).slice(0, 60)}` : '确认今日三件事，排入时间线', action: 'morning', payload: { nextStep: yReview?.next_step || null } });
   }
   if (inBatchWindow(now) && tzHour(now) >= 18) {
