@@ -250,4 +250,15 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
     grid-template-columns: 1fr;
   }
 }
+
+/* Notion 页眉：标题40px700/属性行hover/工具幽灵化 */
+.plan-title-input{font-size:40px;font-weight:700;letter-spacing:0;line-height:1.2}
+.plan-title-input::placeholder{color:var(--notion-faint)}
+.plan-property{grid-template-columns:120px minmax(0,1fr);padding:4px 6px;border-radius:6px}
+.plan-property:hover{background:var(--notion-hover)}
+.plan-property>span{font-size:14px;color:var(--notion-muted)}
+.plan-property select,.plan-property input{font-size:14px;border-radius:6px;padding:4px 6px}
+.plan-property select:hover,.plan-property input:hover{background:var(--notion-hover)}
+@media(max-width:640px){.plan-title-input{font-size:32px}}
+
 </style>

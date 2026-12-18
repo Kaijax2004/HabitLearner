@@ -1,6 +1,6 @@
 <template>
   <div class="auth-page relative min-h-screen overflow-hidden text-zinc-950 dark:text-white">
-    <div class="auth-grid pointer-events-none absolute inset-0 opacity-40 dark:opacity-25" />
+    <div class="auth-ambient" aria-hidden="true"><AmbientOrbit /></div>
 
     <nav class="auth-nav relative z-10 border-b border-zinc-200/80 bg-white/75 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/72">
       <div class="auth-nav-inner flex items-center justify-between px-5 sm:px-8">
@@ -36,40 +36,20 @@
     <main class="auth-layout relative z-10">
       <section class="auth-intro hidden lg:flex">
         <div class="auth-intro-content">
-          <div class="auth-brand-header auth-brand-header--lockup">
-            <p class="auth-brand-kicker">Personal Workbench</p>
-            <div class="auth-brand-lockup-frame">
-              <Logo variant="brand" size="5xl" class="brand-logo brand-logo--hero-lockup" />
-            </div>
-            <div class="auth-brand-copyblock">
-              <p class="auth-brand-tagline">知易行难，习以为常。</p>
-              <p class="auth-brand-manifesto">
-                习知把今天的真实状态、下一步行动和长期轨道放在同一张工作台上，让记录不只是保存，而是推动下一次行动。
-              </p>
-              <div class="auth-brand-axis" aria-label="习知品牌动作">
-                <span>
-                  <strong>知</strong>
-                  <small>看见真实</small>
-                </span>
-                <span>
-                  <strong>行</strong>
-                  <small>收束行动</small>
-                </span>
-                <span>
-                  <strong>习</strong>
-                  <small>沉淀轨道</small>
-                </span>
-              </div>
+          <div class="auth-brand-header">
+            <p class="auth-brand-kicker">超级 AI 个人工作台</p>
+            <h1 class="auth-brand-headline">计划崩了，<br>也能被捞回来。</h1>
+            <p class="auth-brand-manifesto">
+              说一句目标，习知排好未来 7 天；哪天失控，一键把积压救成最小版，而不是让它烂在列表里。
+            </p>
+            <div v-if="goalContext" class="auth-goal-card">
+              <p class="auth-goal-label">你的目标</p>
+              <p class="auth-goal-text">{{ goalContext }}</p>
+              <p class="auth-goal-note">注册后直接生成未来 7 天，先预览再落库。</p>
             </div>
           </div>
 
           <div class="auth-narrative-panel" aria-label="习知工作流">
-            <div class="auth-orbit-figure" aria-hidden="true">
-              <div class="auth-orbit-figure__ring"></div>
-              <div class="auth-orbit-figure__path"></div>
-              <div class="auth-orbit-figure__core"></div>
-            </div>
-
             <div class="auth-feature-stack">
               <div
                 v-for="feature in features"
@@ -101,6 +81,32 @@
             </div>
           </div>
 
+          <div v-if="goalContext" class="auth-goal-card auth-goal-card--mobile">
+            <p class="auth-goal-label">你的目标</p>
+            <p class="auth-goal-text">{{ goalContext }}</p>
+            <p class="auth-goal-note">注册后直接生成未来 7 天，先预览再落库。</p>
+          </div>
+
+          <div v-if="authMode !== 'reset'" class="auth-mode-segment" role="tablist" aria-label="登录或注册">
+            <span class="auth-mode-indicator" :class="{ register: authMode === 'register' }" aria-hidden="true"></span>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="authMode === 'login'"
+              class="auth-mode-option"
+              :class="{ active: authMode === 'login' }"
+              @click="authMode !== 'login' && switchAuthMode('login')"
+            >登录</button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="authMode === 'register'"
+              class="auth-mode-option"
+              :class="{ active: authMode === 'register' }"
+              @click="authMode !== 'register' && switchAuthMode('register')"
+            >注册</button>
+          </div>
+
           <div class="auth-entry-header mb-8">
             <p class="text-meta font-semibold uppercase tracking-label-lg text-muted-foreground">{{ authMeta.eyebrow }}</p>
             <h2 class="mt-3 text-[2rem] font-semibold tracking-tighter sm:text-[2.08rem]">{{ authMeta.title }}</h2>
@@ -122,6 +128,7 @@
 
           <div v-if="authMode === 'login'" class="auth-login-panel mt-7">
             <div class="auth-method-tabs grid grid-cols-2 border-b border-zinc-200 dark:border-zinc-800">
+              <span class="auth-method-indicator" :class="{ code: loginMethod === 'code' }" aria-hidden="true"></span>
               <button
                 type="button"
                 class="auth-method-tab border-b-2 px-2 pb-3 text-sm font-medium transition"
@@ -601,6 +608,7 @@ import { useToast } from '@/composables/useToast'
 import { useThemeStore } from '@/stores/theme'
 import Logo from '@/components/Logo.vue'
 import TermsConsent from '@/components/TermsConsent.vue'
+import AmbientOrbit from '@/components/welcome/AmbientOrbit.vue'
 import { markOnboardingComplete } from '@/api/index.js'
 
 const authStore = useAuthStore()
@@ -707,6 +715,12 @@ const onWxQrKeydown = (event) => {
 watch(wxQr, (value) => {
   document.body.style.overflow = value ? 'hidden' : ''
   if (value) nextTick(() => wxQrCloseRef.value?.focus())
+})
+
+// 官网带入的目标（仅展示上下文，注册后生成逻辑不变）
+const goalContext = computed(() => {
+  const goal = typeof route.query.goal === 'string' ? route.query.goal.trim() : ''
+  return goal ? goal.slice(0, 80) : ''
 })
 
 const authMeta = computed(() => {
@@ -2583,5 +2597,248 @@ onBeforeUnmount(() => {
     transition: none;
   }
 }
-</style>
 
+/* ===== Sharkode 标杆改版（视觉层覆盖，auth 逻辑不变） ===== */
+.auth-page {
+  --a-bg: #f7f2ea; --a-ink: #18181b; --a-muted: #5f5a52;
+  --a-line: rgba(24,24,27,.12); --a-gold: #7a5f3d; --a-card: rgba(255,255,255,.9);
+  background: var(--a-bg);
+  color: var(--a-ink);
+}
+.dark .auth-page {
+  --a-bg: #0c0c0e; --a-ink: #fafafa; --a-muted: #b8b4ac;
+  --a-line: rgba(255,255,255,.14); --a-gold: #c9a877; --a-card: rgba(255,255,255,.05);
+  background: var(--a-bg);
+  color: var(--a-ink);
+}
+.auth-page::before, .auth-page::after { display: none; }
+.auth-ambient { position: absolute; inset: 0; pointer-events: none; opacity: .8; }
+.auth-nav {
+  border-bottom: 1px solid var(--a-line);
+  background: color-mix(in srgb, var(--a-bg) 88%, transparent);
+  box-shadow: none;
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  animation: none;
+}
+.dark .auth-nav { background: color-mix(in srgb, var(--a-bg) 88%, transparent); box-shadow: none; animation: none; }
+.auth-nav-inner { height: 4.5rem; max-width: 1280px; }
+.auth-nav-brand {
+  padding: 0; border: 0; border-radius: 0; background: transparent;
+  box-shadow: none; backdrop-filter: none; animation: none;
+}
+.dark .auth-nav-brand { border: 0; background: transparent; box-shadow: none; animation: none; }
+.auth-theme-button { min-width: 44px; min-height: 44px; border-radius: 999px; box-shadow: none; }
+.auth-theme-button:hover { transform: none; }
+.auth-layout { max-width: 1280px; min-height: calc(100vh - 4.5rem); }
+.auth-intro { min-height: calc(100vh - 4.5rem); padding: clamp(3rem,6vw,5.5rem) clamp(2.5rem,5vw,5rem); }
+.auth-intro-content::before { display: none; }
+.auth-brand-kicker {
+  border-bottom: 0; padding-bottom: 0;
+  font-size: 12px; letter-spacing: .22em; color: var(--a-muted);
+}
+.auth-brand-headline {
+  margin: 0;
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
+  font-size: clamp(44px, 4.6vw, 68px);
+  font-weight: 600; line-height: 1.12; letter-spacing: -.03em;
+  color: var(--a-ink);
+}
+.auth-brand-manifesto { max-width: 30rem; font-size: 16px; line-height: 1.85; color: var(--a-muted); }
+.auth-goal-card {
+  max-width: 30rem;
+  margin-top: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--a-line);
+  border-radius: 18px;
+  background: var(--a-card);
+  box-shadow: 0 4px 8px rgba(41,37,32,.04), 0 14px 30px rgba(41,37,32,.07);
+}
+.auth-goal-label { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .18em; color: var(--a-gold); }
+.auth-goal-text {
+  margin: 8px 0 0;
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
+  font-size: 22px; line-height: 1.4; color: var(--a-ink); overflow-wrap: anywhere;
+}
+.auth-goal-note { margin: 8px 0 0; font-size: 13px; line-height: 1.7; color: var(--a-muted); }
+.auth-goal-card--mobile { margin-bottom: 22px; }
+@media (min-width: 1024px) { .auth-goal-card--mobile { display: none; } }
+.auth-narrative-panel { display: block; margin-top: clamp(2.5rem,5vw,4rem); width: min(30rem, 100%); max-width: 30rem; }
+.auth-feature-stack { display: grid; gap: 0; width: 100%; }
+.auth-feature-card > div { flex: 1; min-width: 0; }
+.auth-feature-card {
+  display: flex; gap: 20px; align-items: baseline;
+  padding: 20px 0; border: 0; border-top: 1px solid var(--a-line);
+  border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none;
+}
+.auth-feature-index {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12px; letter-spacing: .14em; color: var(--a-gold);
+}
+.auth-feature-card h2 {
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
+  font-size: 19px; font-weight: 600; letter-spacing: -.01em; color: var(--a-ink);
+}
+.auth-feature-card p { color: var(--a-muted); font-size: 14px; line-height: 1.8; }
+.auth-entry { min-height: calc(100vh - 4.5rem); }
+.auth-form-shell {
+  max-width: 30rem;
+  border: 1px solid var(--a-line);
+  border-radius: 24px;
+  background: var(--a-card);
+  padding: clamp(26px, 4vw, 38px);
+  box-shadow: 0 4px 8px rgba(41,37,32,.04), 0 20px 44px rgba(41,37,32,.09);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+}
+.auth-form-shell::before { display: none; }
+.auth-entry-header h2 {
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
+  font-size: clamp(1.75rem, 3vw, 2rem); line-height: 1.25;
+  font-weight: 600; letter-spacing: -.02em; color: var(--a-ink);
+}
+.auth-mode-segment, .auth-method-tabs {
+  position: relative;
+  display: grid; grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border: 1px solid var(--a-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a-ink) 5%, transparent);
+}
+.auth-mode-segment { margin-bottom: 26px; }
+.auth-mode-indicator, .auth-method-indicator {
+  position: absolute; top: 4px; bottom: 4px; left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: var(--a-card);
+  box-shadow: 0 2px 8px rgba(41,37,32,.12);
+  transition: transform 240ms cubic-bezier(.16,1,.3,1);
+  pointer-events: none;
+}
+.dark .auth-mode-indicator, .dark .auth-method-indicator { background: rgba(255,255,255,.14); }
+.auth-mode-indicator.register, .auth-method-indicator.code { transform: translateX(100%); }
+.auth-mode-option, .auth-method-tab {
+  position: relative; z-index: 1;
+  min-height: 44px; padding: 10px 8px;
+  border: 0 !important; border-radius: 999px;
+  background: transparent; cursor: pointer; font: inherit;
+  font-size: 14px; font-weight: 600; color: var(--a-muted);
+  transition: color 150ms ease;
+}
+.auth-mode-option.active, .auth-method-tab.border-zinc-950, .auth-method-tab.dark\:border-white {
+  color: var(--a-ink);
+}
+.auth-mode-option:focus-visible, .auth-method-tab:focus-visible {
+  outline: 2px solid var(--a-gold); outline-offset: 2px;
+}
+.field-label { font-size: 12px; letter-spacing: .14em; color: var(--a-muted); }
+.auth-input {
+  min-height: 52px;
+  border: 1px solid var(--a-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a-card) 92%, transparent);
+  padding: .85rem 1.25rem;
+  font-size: 16px;
+  color: var(--a-ink);
+  box-shadow: none;
+}
+.auth-input::placeholder { color: #6b665c; }
+.dark .auth-input::placeholder { color: #8f8a80; }
+.auth-input:focus {
+  border-color: var(--a-gold);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--a-gold) 35%, transparent);
+  background: var(--a-card);
+}
+.primary-button {
+  min-height: 52px; border-radius: 999px;
+  background: #18181b; color: #faf7f1;
+  font-size: 15px; font-weight: 700;
+  box-shadow: 0 12px 26px rgba(41,37,32,.16);
+}
+.dark .primary-button { background: #faf7f1; color: #18181b; }
+.primary-button:hover:not(:disabled) { transform: none; opacity: .9; background: #18181b; box-shadow: 0 12px 26px rgba(41,37,32,.16); }
+.dark .primary-button:hover:not(:disabled) { background: #faf7f1; }
+.primary-button:active:not(:disabled) { transform: scale(.99); }
+.primary-button:disabled { opacity: .45; }
+.secondary-button {
+  min-height: 52px; border-radius: 999px;
+  border: 1px solid var(--a-line); background: transparent; color: var(--a-ink);
+  font-size: 15px; font-weight: 600;
+}
+.primary-button:focus-visible, .secondary-button:focus-visible {
+  outline: 2px solid var(--a-gold); outline-offset: 2px;
+}
+.auth-social-section { margin-top: 26px; }
+.auth-social-button {
+  min-height: 52px; border-radius: 999px;
+  border: 1px solid var(--a-line);
+  background: color-mix(in srgb, var(--a-card) 92%, transparent);
+  box-shadow: none; color: var(--a-ink);
+}
+.auth-social-button:hover:not(:disabled) { transform: none; border-color: var(--a-gold); }
+.auth-social-button:focus-visible { outline: 2px solid var(--a-gold); outline-offset: 2px; }
+.auth-footer-switch { display: none; }
+.wx-qr-card {
+  border: 1px solid var(--a-line);
+  border-radius: 24px;
+  background: #fffdf9;
+  box-shadow: 0 28px 60px rgba(41,37,32,.24);
+}
+.dark .wx-qr-card { background: #17171a; color: #fafafa; }
+.wx-qr-head h3 {
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
+  font-size: 21px; font-weight: 600; letter-spacing: -.01em;
+}
+.wx-qr-close, .wx-qr-link {
+  min-height: 48px; border-radius: 999px;
+}
+.wx-qr-link--primary { background: #18181b; color: #faf7f1; }
+.dark .wx-qr-link--primary { background: #faf7f1; color: #18181b; }
+@keyframes auth-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes auth-panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.auth-intro-content > *, .auth-form-shell > * {
+  animation: auth-enter 550ms cubic-bezier(.16,1,.3,1) both;
+}
+.auth-intro-content > *:nth-child(2) { animation-delay: 80ms; }
+.auth-form-shell > *:nth-child(2) { animation-delay: 60ms; }
+.auth-form-shell > *:nth-child(3) { animation-delay: 120ms; }
+.auth-form-shell > *:nth-child(4) { animation-delay: 180ms; }
+.auth-form-shell > *:nth-child(n+5) { animation-delay: 240ms; }
+.auth-auth-form, .auth-login-panel { animation: auth-panel-in 320ms cubic-bezier(.16,1,.3,1) both; }
+@media (max-width: 1023px) {
+  .auth-layout { grid-template-columns: 1fr; }
+  .auth-entry { padding-top: 2rem; }
+}
+@media (max-width: 640px) {
+  .auth-form-shell { padding: 24px 20px; border-radius: 22px; }
+  .auth-entry { padding-inline: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-intro-content > *, .auth-form-shell > *,
+  .auth-auth-form, .auth-login-panel { animation: none; }
+  .auth-mode-indicator, .auth-method-indicator { transition: none; }
+}
+
+/* ===== 登录卡窄宽修复（2026-12-18） ===== */
+.auth-ambient { opacity: .35; mask-image: radial-gradient(ellipse 70% 60% at 18% 0%, #000 0%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse 70% 60% at 18% 0%, #000 0%, transparent 70%); }
+.auth-layout { grid-template-columns: minmax(0, 1fr) 440px; column-gap: clamp(2rem, 3.5vw, 3.5rem); padding-inline: clamp(1.5rem, 3vw, 2.5rem); box-sizing: border-box; }
+.auth-intro { padding-inline: 0; }
+.auth-entry { padding-inline: 0; justify-content: stretch; }
+.auth-form-shell { width: 100%; max-width: 440px; min-width: 0; box-sizing: border-box; margin-inline: auto; }
+.auth-mode-segment, .auth-method-tabs { height: 52px; box-sizing: border-box; }
+.auth-mode-option, .auth-method-tab { height: 42px; min-height: 42px; padding: 0 8px; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
+.auth-input { border-radius: 14px; padding-inline: 1rem; }
+.primary-button, .secondary-button, .auth-social-button { border-radius: 14px; }
+.auth-social-button { padding-inline: .75rem; gap: .5rem; }
+.auth-social-label { overflow: visible; text-overflow: clip; white-space: nowrap; }
+.auth-entry-header h2 { white-space: nowrap; }
+@media (max-width: 1023px) {
+  .auth-layout { grid-template-columns: 1fr; padding-inline: 1.25rem; }
+  .auth-form-shell { max-width: 440px; }
+}
+@media (max-width: 640px) {
+  .auth-layout { padding-inline: 1rem; }
+  .auth-entry-header h2 { white-space: normal; }
+}
+
+</style>

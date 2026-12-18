@@ -95,6 +95,8 @@
                 <p class="text-xs text-muted-foreground">批量操作只改变状态，不会自动转换内容。</p>
               </div>
               <div class="flex flex-wrap gap-2">
+                <button v-if="activeStatus === 'pending'" class="capture-secondary-button" type="button" :disabled="isBatchClassifying" @click="batchAiClassify">{{ isBatchClassifying ? 'AI分类中...' : 'AI批量分类' }}</button>
+                <button v-if="batchClassifyItems.length" class="capture-secondary-button" type="button" :disabled="isBatchClassifying" @click="confirmBatchClassify">确认分类 {{ batchClassifyItems.length }} 条</button>
                 <button v-if="activeStatus !== 'archived'" class="capture-danger-button" type="button" :disabled="isBatchUpdating" @click="batchArchive">批量归档</button>
                 <button v-if="activeStatus === 'archived'" class="capture-secondary-button" type="button" :disabled="isBatchUpdating" @click="batchRestore">恢复待处理</button>
                 <button class="capture-secondary-button" type="button" @click="clearSelection">取消选择</button>
@@ -288,7 +290,8 @@ import {
   deleteQuickCapture,
   linkQuickCapture,
   listQuickCaptures,
-  updateQuickCapture
+  updateQuickCapture,
+  runMascotAssistantAction
 } from '@/api/workspace.js'
 import { getHabits } from '@/api/habits.js'
 import { organizeCapture, createReviewCard } from '@/api/workbench.js'
@@ -733,6 +736,41 @@ const makeReviewCard = async (capture) => {
   cardResult[capture.id] = '生成中…'
   try { const r = await createReviewCard(capture.id); cardResult[capture.id] = r.data?.next_review_date ? `复习卡✓ ${r.data.next_review_date}` : '复习卡✓' }
   catch { cardResult[capture.id] = '生成失败' }
+}
+
+const isBatchClassifying = ref(false)
+const batchClassifyItems = ref([])
+const batchAiClassify = async () => {
+  const targets = captures.value.filter((c) => c.status === 'pending' && selectedIds.value.includes(c.id)).slice(0, 10)
+  if (!targets.length) return
+  isBatchClassifying.value = true
+  batchClassifyItems.value = []
+  try {
+    for (const capture of targets) {
+      const r = await organizeCapture(capture.id)
+      if (r?.success && r.data?.destination) {
+        organizeSuggestion[capture.id] = { destination: r.data.destination, reason: r.data.reason || '', source: r.data.source || 'rule' }
+        batchClassifyItems.value.push({ captureId: capture.id, destination: r.data.destination, title: String(capture.content || '').slice(0, 60) })
+      }
+    }
+    if (batchClassifyItems.value.length) success(`AI 已分类 ${batchClassifyItems.value.length} 条，确认后一次落库`)
+    else error('AI 分类没有给出建议')
+  } catch (e) {
+    error('AI 批量分类失败', { description: e?.message || '请稍后重试' })
+  } finally { isBatchClassifying.value = false }
+}
+const confirmBatchClassify = async () => {
+  if (!batchClassifyItems.value.length || isBatchClassifying.value) return
+  isBatchClassifying.value = true
+  try {
+    const r = await runMascotAssistantAction({ action: 'classify_captures', payload: { items: batchClassifyItems.value } })
+    if (!r?.success) throw new Error(r?.error || '批量分类落库失败')
+    success(r.message || '批量分类完成')
+    batchClassifyItems.value = []
+    await loadCaptures()
+  } catch (e) {
+    error('批量分类失败', { description: e?.message || '请稍后重试' })
+  } finally { isBatchClassifying.value = false }
 }
 
 onMounted(async () => {

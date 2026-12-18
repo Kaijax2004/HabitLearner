@@ -71,13 +71,27 @@ const ACTION_CAPABILITIES = [
     signals: ['active_decisions']
   },
   {
+    action: 'fill_plan_outline',
+    label: '一键填充到计划',
+    when: '用户要求制定计划/生成大纲/方案（如减脂、健身、学习计划），且信息足够产出大纲；或已生成大纲需要落到计划里。',
+    requiredPayload: ['title', 'blocks'],
+    optionalPayload: ['planId', 'summary', 'priority', 'type'],
+    signals: ['plan_context', 'active_decisions']
+  },
+  {
     action: 'create_habit',
     label: '创建习惯',
     when: '用户明确要创建可重复习惯，且已经给出习惯名。',
     requiredPayload: ['name'],
     optionalPayload: ['frequency', 'target', 'reminderEnabled'],
     signals: ['memory_pattern']
-  }
+  },
+  { action: 'create_review_cards', label: '生成复习卡', when: '用户要把计划块/学习内容变成复习卡，或复习错题要补强。', requiredPayload: ['cards'], optionalPayload: ['planBlockId', 'text'], signals: ['pending_plan_blocks'] },
+  { action: 'classify_captures', label: '批量分类收集箱', when: '收集箱有积压，用户要整理收集箱；items 必须用真实 capture id，destination 为 plan/habit/review_card/review/schedule/archive。', requiredPayload: ['items'], optionalPayload: [], signals: ['capture_backlog'] },
+  { action: 'rescue_habit', label: '习惯救援', when: '习惯断链/坚持不下去；strategy 为 minimum/reschedule/pause，habitId 必须真实。', requiredPayload: ['habitId', 'strategy'], optionalPayload: ['minimumText', 'reminderTime', 'target'], signals: ['memory_pattern'] },
+  { action: 'apply_review_adjustment', label: '应用复盘调整', when: '周复盘/日复盘后要调整下周：adjustments 含 add_block/schedule_block/habit_intensity/create_habit，并带 review 草稿。', requiredPayload: ['adjustments'], optionalPayload: ['review'], signals: ['review_missing'] },
+  { action: 'schedule_blocks', label: '批量排程', when: '多个待安排计划块要排到具体日期，items 用真实 planBlockId。', requiredPayload: ['items'], optionalPayload: [], signals: ['pending_plan_blocks'] },
+  { action: 'update_blocks', label: '批量改计划块', when: '用户要改计划块文字或标记完成，items 用真实 planBlockId。', requiredPayload: ['items'], optionalPayload: [], signals: ['pending_plan_blocks'] }
 ];
 
 const normalizeSignals = (signals = []) => (
@@ -241,6 +255,10 @@ const buildStructuredAssistantInstructions = () => [
   'start_focus_session 可以只给 title 和 durationMinutes；如果和某个日程/计划块有关，再带 scheduleBlockId 或 planBlockId。',
   'schedule_plan_block_today 默认只安排到今天，payload 可选 startTime(HH:mm) 和 durationMinutes。',
   'navigate 的 payload 只允许给站内路径，例如 /dashboard、/focus、/review、/profile/ai-providers。',
+  '用户要求制定计划/生成大纲/方案时：信息明显不足先在 reply 里追问关键信息且 actions 返回 []；信息足够或用户要求直接生成时，必须返回 fill_plan_outline 动作，把完整大纲放进 payload.blocks（数组，每项 {type:"heading|text|todo|callout",text:"...",level:2}，阶段用 heading、行动项用 todo，8 到 30 个块），payload.title 为计划名，payload.summary 一句话摘要；reply 只写简短说明和大纲要点，不要只把大纲写在 reply 里让用户自己复制。',
+  '当前计划上下文存在时 fill_plan_outline 不要编造 planId，后端会自动填充当前计划；没有当前计划时后端会新建计划。',
+  '收集箱积压时优先给 classify_captures 批量卡（一次确认全部分类），不要逐条建议。习惯断链给 rescue_habit（最小版优先）。复盘后给 apply_review_adjustment 把调整落库，不要只写建议。学习内容给 create_review_cards。多个块排程用 schedule_blocks。',
+  '计划生成强制流程：信息不足只追问缺失项（身高体重/目标周期/可投入时间等），信息足够必须产出 fill_plan_outline，不要自由发挥长文。',
   '如果用户只是问信息，可以 actions 返回 []。'
 ].join('\n');
 

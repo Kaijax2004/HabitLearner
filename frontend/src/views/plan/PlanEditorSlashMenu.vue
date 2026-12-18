@@ -109,4 +109,13 @@ watch(() => [props.commandMenu.highlight, props.commandMenu.show], async () => {
 .slash-empty { padding: 24px; text-align: center; font-size: 14px; color: rgb(113 113 122); }
 .slash-footer { padding: 8px 10px 4px; font-size: 11px; color: var(--workbench-text-muted); border-top: 1px solid rgba(228,228,231,.7); margin-top: 4px; }
 .dark .slash-footer { border-color: rgb(39 39 42); }
+
+/* Notion slash 菜单 */
+.slash-panel{border-radius:8px;box-shadow:rgba(15,15,15,.05) 0 0 0 1px,rgba(15,15,15,.1) 0 3px 6px,rgba(15,15,15,.2) 0 9px 24px;border-color:var(--notion-border)}
+.slash-item{border-radius:6px;padding:5px 8px}
+.slash-item:hover,.slash-item-active{background:var(--notion-hover)}
+.slash-item-icon{width:44px;height:44px;border-radius:6px;border-color:var(--notion-border)}
+.slash-search{border-radius:6px}
+.slash-search:focus{border-color:rgba(35,131,226,.6);box-shadow:0 0 0 2px rgba(35,131,226,.25)}
+
 </style>

@@ -359,8 +359,56 @@ const readAnyProviderText = (data, request = {}) => {
   if (typeof data?.message === 'string' && data.message.trim()) return data.message;
   if (typeof data?.content === 'string' && data.content.trim()) return data.content;
   if (typeof data?.choices?.[0]?.message?.content === 'string') return data.choices[0].message.content;
+  if (Array.isArray(data?.choices?.[0]?.message?.content)) {
+    return data.choices[0].message.content.map((part) => part?.text || part?.content || part?.value || '').filter(Boolean).join('\n').trim();
+  }
   if (typeof data?.choices?.[0]?.text === 'string') return data.choices[0].text;
   return readResponsesText(data);
+};
+
+
+// 推理模型（DeepSeek V4/R1、o 系列、QwQ 等）会先消耗 reasoning token，
+// 预算太小会出现「请求成功但正文为空」，统一抬到下限。
+const REASONING_MODEL_PATTERN = /(deepseek[-_/]?(r1|v4)|(^|[-_/])(o1|o3|o4)([-_/]|$)|qwq|reasoning|thinking|[-_/]r1([-_/]|$))/i;
+const REASONING_MIN_TOKENS = 1024;
+const isReasoningModel = (model = '') => REASONING_MODEL_PATTERN.test(String(model || ''));
+const effectiveMaxTokens = (model, maxTokens) => {
+  const requested = Number(maxTokens) || 1000;
+  return isReasoningModel(model) ? Math.max(requested, REASONING_MIN_TOKENS) : requested;
+};
+
+const protocolLabel = (protocol) => (protocol === 'openai_responses' ? 'Responses API' : 'Chat Completions');
+
+// 空响应诊断：区分协议不支持 / 推理吃满预算 / 被截断，给用户可执行的改法
+const diagnoseEmptyResponse = (data = {}) => {
+  const incompleteReason = data?.incomplete_details?.reason || '';
+  const finishReason = data?.choices?.[0]?.finish_reason || '';
+  const hasReasoningOnly = Boolean(
+    data?.choices?.[0]?.message?.reasoning_content ||
+    (Array.isArray(data?.output) && data.output.length && data.output.every((item) => item?.type === 'reasoning'))
+  );
+  const truncated = incompleteReason === 'max_output_tokens' || finishReason === 'length' || data?.status === 'incomplete';
+  return {
+    status: data?.status || null,
+    incompleteReason: incompleteReason || null,
+    finishReason: finishReason || null,
+    hasReasoningOnly,
+    truncated,
+    usage: data?.usage || null,
+    topLevelKeys: data && typeof data === 'object' ? Object.keys(data).slice(0, 12) : []
+  };
+};
+
+const buildEmptyResponseHint = (provider, diagnosis = {}) => {
+  const base = removeKnownEndpointSuffix(provider?.base_url || '');
+  const model = provider?.model || '当前模型';
+  if (diagnosis.truncated || diagnosis.hasReasoningOnly) {
+    return `模型「${model}」把输出预算用在了推理上，正文还没生成就被截断。已自动把推理模型预算下限抬到 ${REASONING_MIN_TOKENS} token；若仍为空，请换非推理模型或联系供应商确认该模型的最大输出限制。`;
+  }
+  if (provider?.protocol === 'openai_responses') {
+    return `模型「${model}」经 Responses API（${base}/responses）返回了空正文，该模型或中转大概率不支持 Responses API。请把「上游协议」改为 Chat Completions（Base URL 保持 ${base} 不变，端点会自动变为 /chat/completions），模型名保持不变，保存后重新测试。`;
+  }
+  return `模型「${model}」经 Chat Completions（${base}/chat/completions）返回了空正文。请依次检查：1) 模型名是否与供应商模型列表完全一致；2) Base URL 是否只填到 /v1；3) API Key 是否有该模型权限。若供应商要求 Responses API，再把「上游协议」切换为 Responses API 后重新测试。`;
 };
 
 const looksUnreadable = (value = '') => {
@@ -471,7 +519,7 @@ const normalizeModelList = (data) => {
   return rawList.map((item) => {
     if (typeof item === 'string') {
       const id = String(item).trim();
-      return id ? { id, name: id, owned_by: '', created: null } : null;
+      return id ? { id, name: id, owned_by: '', created: null, supports_responses: null, supports_chat: null } : null;
     }
 
     const id = String(item?.id || item?.name || item?.model || item?.value || '').trim();
@@ -481,10 +529,69 @@ const normalizeModelList = (data) => {
       id,
       name: String(item?.name || item?.display_name || item?.id || id).trim(),
       owned_by: String(item?.owned_by || item?.owner || item?.provider || '').trim(),
-      created: item?.created || item?.createdAt || null
+      created: item?.created || item?.createdAt || null,
+      supports_responses: typeof (item?.supports_responses ?? item?.supportsResponses ?? item?.capabilities?.responses) === 'boolean'
+        ? (item?.supports_responses ?? item?.supportsResponses ?? item?.capabilities?.responses) : null,
+      supports_chat: typeof (item?.supports_chat ?? item?.supportsChat ?? item?.capabilities?.chat) === 'boolean'
+        ? (item?.supports_chat ?? item?.supportsChat ?? item?.capabilities?.chat) : null
     };
   }).filter(Boolean);
 };
+
+const attemptChatCompletion = async (requestProvider, messages, temperature, maxTokens, timeoutMs) => {
+  const request = buildProviderRequest(requestProvider, messages, temperature, maxTokens);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs || request.timeoutMs || DEFAULT_TIMEOUT_MS);
+  try {
+    const response = await fetch(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: JSON.stringify(request.body),
+      signal: controller.signal
+    });
+    const data = await readJsonResponse(response);
+    if (!response.ok) {
+      const err = attachRequestDebug(mapProviderError({
+        message: data?.error?.message || data?.message || data?.raw || `AI 请求失败，状态码 ${response.status}`,
+        statusCode: response.status
+      }, requestProvider), request, requestProvider);
+      err.upstreamStatus = response.status;
+      throw err;
+    }
+    const content = readAnyProviderText(data, request);
+    if (!String(content || '').trim()) {
+      const diagnosis = diagnoseEmptyResponse(data);
+      const hint = buildEmptyResponseHint(requestProvider, diagnosis);
+      const emptyError = new Error(`模型请求成功，但没有返回可用文本。${hint}`);
+      emptyError.statusCode = 502;
+      emptyError.code = 'AI_EMPTY_RESPONSE';
+      emptyError.hint = hint;
+      emptyError.diagnosis = diagnosis;
+      emptyError.provider = sanitizeProvider(requestProvider);
+      throw attachRequestDebug(emptyError, request, requestProvider);
+    }
+    if (looksUnreadable(content)) {
+      const unreadableError = new Error('模型返回了不可读文本，请检查供应商编码、接口协议或响应格式配置。');
+      unreadableError.statusCode = 502;
+      unreadableError.code = 'AI_UNREADABLE_RESPONSE';
+      unreadableError.provider = sanitizeProvider(requestProvider);
+      throw attachRequestDebug(unreadableError, request, requestProvider);
+    }
+    return { provider: sanitizeProvider(requestProvider), content: String(content || '').trim(), raw: data };
+  } catch (error) {
+    if (error?.statusCode) throw error;
+    if (error?.name === 'AbortError') throw attachRequestDebug(mapProviderError('timeout', requestProvider), request, requestProvider);
+    throw attachRequestDebug(mapProviderError(error, requestProvider), request, requestProvider);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// Responses 空响应或协议类错误（400/404/405/422）时自动降级 Chat Completions 重试一次，
+// 让中转/模型不支持 Responses 的配置也能先跑通，同时把明确改法回传给用户。
+const shouldFallbackToChat = (error) => (
+  error?.code === 'AI_EMPTY_RESPONSE' || [400, 404, 405, 422].includes(Number(error?.upstreamStatus || 0))
+);
 
 const requestChatCompletion = async ({
   userId,
@@ -514,51 +621,36 @@ const requestChatCompletion = async ({
   }
 
   const requestProvider = { ...provider, model: selectedModel };
-  const request = buildProviderRequest(requestProvider, messages, temperature, maxTokens);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs || request.timeoutMs || DEFAULT_TIMEOUT_MS);
-
+  const budget = effectiveMaxTokens(selectedModel, maxTokens);
   try {
-    const response = await fetch(request.url, {
-      method: 'POST',
-      headers: request.headers,
-      body: JSON.stringify(request.body),
-      signal: controller.signal
-    });
-    const data = await readJsonResponse(response);
-    if (!response.ok) {
-      throw attachRequestDebug(mapProviderError({
-        message: data?.error?.message || data?.message || data?.raw || `AI 请求失败，状态码 ${response.status}`,
-        statusCode: response.status
-      }, requestProvider), request, requestProvider);
-    }
-
-    const content = readAnyProviderText(data, request);
-    if (!String(content || '').trim()) {
-      const emptyError = new Error('模型请求成功，但没有返回可用文本。请检查接口协议、模型名称和响应格式配置。');
-      emptyError.statusCode = 502;
-      emptyError.code = 'AI_EMPTY_RESPONSE';
-      emptyError.provider = sanitizeProvider(requestProvider);
-      throw attachRequestDebug(emptyError, request, requestProvider);
-    }
-    if (looksUnreadable(content)) {
-      const unreadableError = new Error('模型返回了不可读文本，请检查供应商编码、接口协议或响应格式配置。');
-      unreadableError.statusCode = 502;
-      unreadableError.code = 'AI_UNREADABLE_RESPONSE';
-      unreadableError.provider = sanitizeProvider(requestProvider);
-      throw attachRequestDebug(unreadableError, request, requestProvider);
-    }
-    return {
-      provider: sanitizeProvider(requestProvider),
-      content: String(content || '').trim(),
-      raw: data
-    };
+    return await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs);
   } catch (error) {
-    if (error?.statusCode) throw error;
-    if (error?.name === 'AbortError') throw attachRequestDebug(mapProviderError('timeout', requestProvider), request, requestProvider);
-    throw attachRequestDebug(mapProviderError(error, requestProvider), request, requestProvider);
-  } finally {
-    clearTimeout(timer);
+    if (requestProvider.protocol !== 'openai_responses' || !shouldFallbackToChat(error)) throw error;
+    const fallbackProvider = {
+      ...requestProvider,
+      protocol: 'openai_chat',
+      config: {
+        ...(requestProvider.config || {}),
+        endpointPath: CHAT_ENDPOINT_SUFFIX,
+        responsePath: 'choices.0.message.content'
+      }
+    };
+    try {
+      const result = await attemptChatCompletion(fallbackProvider, messages, temperature, budget, timeoutMs);
+      const hint = `检测到模型「${selectedModel}」经 Responses API 无可用返回，已自动改用 Chat Completions 并成功。请到 AI 设置把「上游协议」改为 Chat Completions 后保存（Base URL 与模型名不用改），避免每次请求多绕一次。`;
+      return {
+        ...result,
+        protocolFallback: { from: 'openai_responses', to: 'openai_chat', reason: error.code || `HTTP ${error.upstreamStatus}`, hint },
+        warning: hint
+      };
+    } catch (fallbackError) {
+      const base = removeKnownEndpointSuffix(requestProvider.base_url || '');
+      const hint = `已自动尝试两种协议均失败：Responses API（${base}/responses）与 Chat Completions（${base}/chat/completions）。请检查：1) 模型名「${selectedModel}」是否与供应商模型列表完全一致；2) Base URL 是否只填到 /v1；3) API Key 是否有该模型权限与余额。`;
+      fallbackError.message = `${fallbackError.message} ${hint}`;
+      fallbackError.hint = hint;
+      fallbackError.protocolFallback = { from: 'openai_responses', to: 'openai_chat', reason: error.code || `HTTP ${error.upstreamStatus}`, hint, failed: true };
+      throw fallbackError;
+    }
   }
 };
 
@@ -753,5 +845,6 @@ module.exports = {
   resolveActiveProvider,
   sanitizeProvider,
   normalizeProviderDraft,
-  upsertProvider
+  upsertProvider,
+  _internals: { readAnyProviderText, normalizeModelList, isReasoningModel, effectiveMaxTokens, diagnoseEmptyResponse, buildEmptyResponseHint, shouldFallbackToChat }
 };

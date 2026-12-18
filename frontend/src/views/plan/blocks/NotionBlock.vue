@@ -142,7 +142,7 @@ const listType = computed(() => model.value.listType || 'unordered')
 const plainText = computed(() => (props.blockType === 'list' ? items.value.join('\n') : String(model.value.text || '')))
 const headingClass = computed(() => (props.blockType === 'heading' ? `notion-h${Math.min(3, model.value.level || 1)}` : ''))
 const placeholder = computed(() => ({
-  text: "输入 '/' 打开命令菜单",
+  text: "按空格唤起 AI，输入 '/' 打开命令菜单",
   heading: { 1: '一级标题', 2: '二级标题', 3: '三级标题' }[Math.min(3, model.value.level || 1)],
   quote: '引用',
   callout: '重点提示'
@@ -408,6 +408,9 @@ const onKeydown = (event) => {
     }
     return // Ctrl+Z 等交给父级历史
   }
+
+  // Notion: 空块按空格唤起 AI
+  if (event.key === ' ' && !text.trim() && !hasSelection) { event.preventDefault(); emit('open-ai'); return }
 
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault()

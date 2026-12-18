@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-composer">
+  <div class="ai-composer" @keydown.escape.stop="$emit('close')" @keydown.ctrl.enter.prevent="acceptDefault" @keydown.meta.enter.prevent="acceptDefault">
     <div class="ai-composer-head">
       <div>
         <div class="ai-composer-title">AI 助手</div>
@@ -54,7 +54,10 @@
         <span>{{ result.source === 'provider' ? '已通过当前供应商生成' : 'AI 结果' }}</span>
         <span v-if="result.model">{{ result.model }}</span>
       </div>
-      <pre v-if="result.kind === 'text'" class="ai-composer-result-text">{{ result.text }}</pre>
+      <div v-if="result.kind === 'text'" class="ai-composer-diff">
+        <del v-if="originalText" class="ai-diff-del">{{ originalText }}</del>
+        <ins class="ai-diff-ins">{{ streamedText }}<span v-if="streaming" class="ai-stream-caret">▍</span></ins>
+      </div>
       <div v-else class="ai-composer-block-result">
         <div v-for="(block, index) in result.blocks || []" :key="`ai-block-${index}`" class="ai-composer-block-item">
           <span>{{ index + 1 }}</span>
@@ -64,7 +67,7 @@
       <div class="ai-composer-result-actions">
         <template v-if="result.kind === 'text'">
           <button type="button" class="ai-composer-primary" @click="$emit('apply', 'replace-selection')">
-            {{ context?.hasSelection ? '替换选中' : '替换当前块' }}
+            接受 {{ context?.hasSelection ? '替换选中' : '替换当前块' }} Ctrl+Enter
           </button>
           <button type="button" class="ai-composer-secondary" @click="$emit('apply', 'insert-cursor')">插入光标处</button>
           <button type="button" class="ai-composer-secondary" @click="$emit('apply', 'append-end')">追加到末尾</button>
@@ -72,13 +75,15 @@
         <button v-if="result.kind === 'blocks'" type="button" class="ai-composer-primary" @click="$emit('apply-blocks')">
           插入为新块
         </button>
+        <button type="button" class="ai-composer-secondary" :disabled="loading" @click="retry">重试</button>
+        <button type="button" class="ai-composer-secondary" @click="$emit('close')">丢弃 Esc</button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps({
   context: { type: Object, default: () => ({}) },
@@ -108,6 +113,27 @@ const contextPreview = computed(() => {
   const text = String(source || '').trim()
   return text ? (text.length > 100 ? `${text.slice(0, 100)}...` : text) : '暂无内容'
 })
+
+const originalText = computed(() => props.context?.hasSelection ? (props.context?.selectedText || '') : (props.context?.sourceText || ''))
+const streamedText = ref('')
+const streaming = ref(false)
+let streamTimer = null
+watch(() => props.result?.text, (text) => {
+  if (streamTimer) window.clearInterval(streamTimer)
+  const full = String(text || '')
+  if (!full) { streamedText.value = ''; streaming.value = false; return }
+  streaming.value = true
+  let i = 0
+  const step = Math.max(2, Math.ceil(full.length / 60))
+  streamTimer = window.setInterval(() => {
+    i = Math.min(full.length, i + step)
+    streamedText.value = full.slice(0, i)
+    if (i >= full.length) { window.clearInterval(streamTimer); streamTimer = null; streaming.value = false }
+  }, 16)
+}, { immediate: true })
+onBeforeUnmount(() => { if (streamTimer) window.clearInterval(streamTimer) })
+const retry = () => run()
+const acceptDefault = () => { if (!props.result) return; if (props.result.kind === 'blocks') emit('apply-blocks'); else emit('apply', 'replace-selection') }
 
 const model = computed({
   get: () => props.model,
@@ -436,4 +462,9 @@ const run = () => {
   background: rgb(39 39 42);
   color: rgb(244 244 245);
 }
+.ai-composer-diff{display:flex;flex-direction:column;gap:6px;white-space:pre-wrap;word-break:break-word}
+.ai-diff-del{color:#b91c1c;background:rgba(239,68,68,.12);text-decoration:line-through;border-radius:6px;padding:6px 8px}
+.ai-diff-ins{color:inherit;background:rgba(34,197,94,.14);text-decoration:none;border-radius:6px;padding:6px 8px}
+.ai-stream-caret{animation:ai-caret-blink 1s steps(1) infinite}
+@keyframes ai-caret-blink{50%{opacity:0}}
 </style>

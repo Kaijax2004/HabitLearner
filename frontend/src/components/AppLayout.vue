@@ -244,8 +244,8 @@ const authStore = useAuthStore()
 const { isSidebarCollapsed, toggleSidebar } = useSidebarState()
 
 const BRAND_NAME = '\u4e60\u77e5'
-const DEFAULT_SIDEBAR_WIDTH = 256
-const COLLAPSED_SIDEBAR_WIDTH = 84
+const DEFAULT_SIDEBAR_WIDTH = 240
+const COLLAPSED_SIDEBAR_WIDTH = 64
 
 const layoutVars = computed(() => ({
   '--app-sidebar-width': `${isSidebarCollapsed.value ? COLLAPSED_SIDEBAR_WIDTH : DEFAULT_SIDEBAR_WIDTH}px`
@@ -1068,5 +1068,38 @@ export default {
     transition: none;
   }
 }
+
+/* Notion 对标：侧边栏 #f7f7f5/240px/30px行/灰hover，顶栏45px */
+.app-sidebar-surface{background:var(--notion-sidebar)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;border-right:1px solid var(--notion-border)}
+.sidebar-brand-row{min-height:45px;padding:8px 12px!important;gap:8px}
+.sidebar-logo{height:28px!important;width:28px!important;border-radius:6px}
+.sidebar-brand-copy h1,.sidebar-brand-copy .title-primary{font-size:14px!important;font-weight:600;line-height:1.3}
+.sidebar-brand-copy p{font-size:12px;color:var(--notion-muted)}
+.sidebar-collapse-button{height:28px;width:28px;border:0;background:transparent;box-shadow:none;border-radius:6px}
+.sidebar-collapse-button:hover{background:var(--notion-hover)}
+.sidebar-nav{padding:8px!important}
+.sidebar-nav-group{margin-bottom:18px}
+.sidebar-nav-group-label{padding:0 8px;margin-bottom:2px;font-size:11px;font-weight:600;letter-spacing:.01em;color:var(--notion-faint);text-transform:none}
+.sidebar-nav-link{min-height:30px;padding:4px 8px!important;border:0!important;border-radius:6px!important;font-size:14px;font-weight:500;color:var(--notion-muted);transform:none!important;box-shadow:none!important}
+.sidebar-nav-link svg{width:18px;height:18px;margin-right:8px}
+.sidebar-nav-link:hover{background:var(--notion-hover);color:var(--notion-text)}
+.sidebar-nav-link.is-active{background:var(--notion-active);color:var(--notion-text);font-weight:600}
+.sidebar-nav-link::before{display:none}
+.app-topbar-surface{background:var(--workbench-page)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;border-bottom:0}
+.app-topbar-container{padding:0 16px!important}
+.app-topbar-container .flex{height:45px}
+.app-topbar-container h1{font-size:14px!important;font-weight:500}
+.mobile-icon-button{min-width:32px;height:32px;border:0;border-radius:6px;background:transparent;box-shadow:none;backdrop-filter:none}
+.mobile-icon-button:hover{background:var(--notion-hover)}
+.mobile-icon-button:active{transform:none}
+.mobile-brand-nav{background:var(--workbench-page)!important;backdrop-filter:none!important;box-shadow:none!important;border-bottom:1px solid var(--notion-border)}
+.mobile-bottom-nav-inner{border-radius:8px;box-shadow:var(--shadow-3);backdrop-filter:none;background:var(--workbench-surface)}
+.mobile-nav-item{border-radius:6px;min-height:48px}
+.mobile-nav-item.is-active{background:var(--notion-hover);color:var(--notion-text);box-shadow:none}
+.mobile-workspace-drawer{border-radius:12px 12px 0 0;backdrop-filter:none;background:var(--workbench-surface)}
+.mobile-workspace-link{border-radius:6px;background:transparent;box-shadow:none;min-height:72px}
+.mobile-workspace-link:hover{transform:none;background:var(--notion-hover)}
+.grid-pattern{display:none}
+
 </style>
 

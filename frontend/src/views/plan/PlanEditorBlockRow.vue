@@ -336,4 +336,16 @@ const onDrop = (event) => {
 .plan-row-dragging {
   opacity: 0.45;
 }
+
+/* Notion 块行：gutter +/⋮⋮ 24px灰hover，选中蓝底，拖放蓝线 */
+.plan-row{border-radius:4px}
+.plan-row-selected{background:rgba(35,131,226,.14)!important;box-shadow:none!important}
+.dark .plan-row-selected{background:rgba(35,131,226,.28)!important}
+.plan-row-select,.plan-row-handle{width:24px;height:24px;border-radius:6px;color:var(--notion-faint)}
+.plan-row-select:hover,.plan-row-handle:hover{background:var(--notion-hover)!important;color:var(--notion-muted)}
+.plan-row-drop-before::before,.plan-row-drop-after::after{background:var(--notion-blue)!important;height:3px;left:48px}
+.plan-row-drop-merge{background:rgba(35,131,226,.14)!important;box-shadow:inset 0 0 0 2px rgba(35,131,226,.5)!important}
+.plan-row-dragging{opacity:.5}
+@media(pointer:coarse){.plan-row-select,.plan-row-handle{opacity:1}}
+
 </style>

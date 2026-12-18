@@ -1,11 +1,41 @@
 const { Op } = require('sequelize');
 const { Plan, WorkspaceAiConversation } = require('../models');
+const { normalizeOutlineBlocks } = require('../utils/planOutline');
 
 const MAX_MESSAGES = 100;
 
 const normalizePlanId = (value) => {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+
+// 待确认动作随消息保存：所有 assistant_action 可回放，payload 限长防膨胀
+const ALLOWED_ACTIONS = new Set(['create_habit','create_plan','fill_plan_outline','create_capture','save_review','complete_today_schedule_block','schedule_plan_block_today','start_focus_session','create_review_cards','classify_captures','rescue_habit','apply_review_adjustment','schedule_blocks','update_blocks']);
+const normalizeMessageActions = (actions) => {
+  if (!Array.isArray(actions)) return undefined;
+  const normalized = actions
+    .filter((action) => action?.type === 'assistant_action' && ALLOWED_ACTIONS.has(action?.action))
+    .slice(0, 4)
+    .map((action) => {
+      const payload = action.payload && typeof action.payload === 'object' ? { ...action.payload } : {};
+      if (action.action === 'fill_plan_outline') {
+        payload.blocks = normalizeOutlineBlocks(payload.blocks);
+        if (!payload.blocks.length) return null;
+      }
+      if (JSON.stringify(payload).length > 12000) return null;
+      return {
+        type: 'assistant_action',
+        action: action.action,
+        label: String(action.label || '确认执行').slice(0, 24),
+        title: String(action.title || '').slice(0, 120),
+        reason: String(action.reason || '').slice(0, 220),
+        preview: Array.isArray(action.preview) ? action.preview.slice(0, 8).map((l) => String(l).slice(0, 120)) : [],
+        payload
+      };
+    })
+    .filter(Boolean);
+  return normalized.length ? normalized : undefined;
 };
 
 const normalizeMessages = (messages) => {
@@ -18,7 +48,8 @@ const normalizeMessages = (messages) => {
       content: String(message.content || '').trim().slice(0, 12000),
       createdAt: message.createdAt || new Date().toISOString(),
       model: message.model ? String(message.model).slice(0, 120) : null,
-      source: message.source ? String(message.source).slice(0, 40) : null
+      source: message.source ? String(message.source).slice(0, 40) : null,
+      actions: normalizeMessageActions(message.actions)
     }))
     .filter((message) => message.content)
     .slice(-MAX_MESSAGES);

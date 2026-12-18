@@ -411,6 +411,7 @@ import {
   listAiProviders,
   runWorkspaceAi,
   chatWithMascotAssistant,
+  runMascotAssistantAction,
   listAiConversations,
   getAiConversation,
   createAiConversation,
@@ -500,6 +501,7 @@ const aiPanel = ref({ show: false, tab: 'chat' })
 const aiChatMessages = ref([])
 const aiChatDraft = ref('')
 const aiChatLoading = ref(false)
+const aiChatActionLoading = ref(false)
 const aiConversations = ref([])
 const aiConversationId = ref('')
 const aiConversationLoading = ref(false)
@@ -1598,7 +1600,7 @@ const unscheduledEmptyText = computed(() => {
 
 const aiWorkspaceState = reactive({
   aiPanel,
-  aiChatMessages, aiChatDraft, aiChatLoading, aiSelectedModel, aiModelOptions,
+  aiChatMessages, aiChatDraft, aiChatLoading, aiChatActionLoading, aiSelectedModel, aiModelOptions,
   aiConversations, aiConversationId, aiConversationLoading, aiConversationSaving,
   aiConversationContextExpanded,
   aiMediaModelsLoading, aiMediaModelError,
@@ -2267,8 +2269,20 @@ const runAiWorkspaceChat = async () => {
         content: payload.reply || payload.answer || 'AI 暂时没有返回可用内容。',
         createdAt: new Date().toISOString(),
         model: payload.model || aiSelectedModel.value || null,
-        source: payload.source || 'provider'
+        source: payload.source || 'provider',
+        // 待确认动作（如大纲一键填充）挂在消息上，面板渲染确认按钮
+        actions: Array.isArray(payload.actionPlan?.actions) ? payload.actionPlan.actions : (payload.proposedActions || [])
       })
+      // 服务端已按确认意图直接落库：清掉旧填充卡防重复，刷新当前计划或跳新计划
+      if (payload.executedAction) {
+        aiChatMessages.value.forEach((item) => {
+          if (Array.isArray(item.actions)) item.actions = item.actions.filter((a) => a?.action !== 'fill_plan_outline')
+        })
+        showSuccess(payload.executedAction.message || '已填充到计划')
+        const targetPlanId = payload.executedAction.entity?.id
+        if (targetPlanId && String(targetPlanId) !== String(planId.value)) router.push(`/plan/${targetPlanId}`)
+        else await loadPlan()
+      }
       await saveAiConversation()
     } catch (error) {
       aiChatMessages.value.push({
@@ -2280,6 +2294,45 @@ const runAiWorkspaceChat = async () => {
       })
   } finally {
     aiChatLoading.value = false
+  }
+}
+
+// AI 聊天待确认动作执行：大纲填充确认后落库，当前计划直接刷新编辑器，新计划跳转过去
+const runAiChatAction = async (message, action) => {
+  if (!action?.action || aiChatActionLoading.value) return
+  const blockCount = Array.isArray(action.payload?.blocks) ? action.payload.blocks.length : 0
+  const confirmText = action.action === 'fill_plan_outline'
+    ? `确认把大纲的 ${blockCount} 个块填充到${action.payload?.planId ? '当前计划' : `新计划「${action.title || 'AI 生成计划'}」`}吗？`
+    : `确认执行「${action.label || action.title || '该动作'}」吗？`
+  if (!(await confirmDialog(confirmText))) return
+
+  aiChatActionLoading.value = true
+  try {
+    const response = await runMascotAssistantAction({
+      action: action.action,
+      payload: {
+        ...(action.payload || {}),
+        providerId: workspaceAiStore.hasExplicitSelection ? workspaceAiStore.normalizedSelectedProviderId : null
+      }
+    })
+    if (!response?.success) throw new Error(response?.error || response?.message || '动作执行失败')
+    const result = response.data || {}
+    // 执行后移除该动作按钮，避免重复填充
+    if (message && Array.isArray(message.actions)) {
+      message.actions = message.actions.filter((item) => item !== action)
+      void saveAiConversation()
+    }
+    showSuccess(result.message || '已填充到计划')
+    const targetPlanId = result.entity?.id
+    if (targetPlanId && String(targetPlanId) !== String(planId.value)) {
+      router.push(`/plan/${targetPlanId}`)
+    } else {
+      await loadPlan()
+    }
+  } catch (error) {
+    showError('填充失败', { description: error.message || '请稍后重试。' })
+  } finally {
+    aiChatActionLoading.value = false
   }
 }
 
@@ -4414,7 +4467,7 @@ const deleteCurrentPlan = async () => {
 
 const aiPanelActions = {
   closeAiPanel, openAiPanel,
-  runAiWorkspaceChat, resetAiWorkspaceChat, setChatPrompt,
+  runAiWorkspaceChat, runAiChatAction, resetAiWorkspaceChat, setChatPrompt,
   loadAiConversations, selectAiConversation, startNewAiConversation, deleteCurrentAiConversation,
   ensureAiMediaModelsLoaded, handleAiImageFiles, removeAiImageSource, runAiImage,
   pollAiImageStatus, formatAiVideoTimestamp, insertGeneratedImageBlock, loadAiImageHistory,
@@ -6030,4 +6083,25 @@ onBeforeUnmount(() => {
     animation: none;
   }
 }
+
+/* Notion 页面对标：无卡片边框/白底/760列/16px1.5正文/灰hover */
+.plan-editor-surface{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:24px 24px 30vh!important}
+.plan-editor-rail{border:0!important;border-radius:6px!important;background:transparent!important;padding:8px!important}
+.plan-outline-item{border-radius:6px;padding:4px 8px;font-size:14px}
+.plan-outline-item:hover{background:var(--notion-hover)}
+.plan-document{max-width:760px;margin-inline:auto;font-size:16px;line-height:1.5;color:var(--notion-text)}
+.plan-empty-state{color:var(--notion-faint);font-size:16px}
+.plan-row{border-radius:4px;padding:1px 0}
+.plan-row-active{background:transparent!important}
+.plan-row-selected{background:rgba(35,131,226,.14)!important;box-shadow:none!important}
+.dark .plan-row-selected{background:rgba(35,131,226,.28)!important}
+.inline-ai-toolbar{border-radius:8px!important;background:var(--workbench-surface)!important;box-shadow:var(--shadow-3)!important;border:1px solid var(--notion-border)}
+.inline-ai-toolbar-btn,.inline-ai-toolbar-primary,.inline-ai-chip,.inline-ai-close{border-radius:6px!important}
+.row-menu-item,.export-menu-item{border-radius:6px;padding:6px 8px;font-size:14px}
+.row-menu-item:hover,.export-menu-item:hover{background:var(--notion-hover)!important}
+.slash-panel{border-radius:8px!important;box-shadow:var(--shadow-3)!important}
+.plan-new-line{color:var(--notion-faint);font-size:16px;padding:3px 0 3px 64px}
+.plan-new-line:hover{color:var(--notion-muted)}
+@media(max-width:640px){.plan-editor-surface{padding:16px 16px 30vh!important}.plan-new-line{padding-left:0}}
+
 </style>

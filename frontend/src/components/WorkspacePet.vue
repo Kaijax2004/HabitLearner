@@ -38,8 +38,12 @@
           >
             <span class="workspace-pet-message-name">
               {{ message.role === 'user' ? ui.you : ui.name }}
+              <em v-if="message.sourceLabel" class="workspace-pet-source-label">{{ message.sourceLabel }}</em>
             </span>
             <p>{{ message.content }}</p>
+            <div v-if="message.citations?.length" class="workspace-pet-citations">
+              <button v-for="cite in message.citations" :key="cite.label" type="button" @click="router.push(cite.to)">{{ cite.label }}</button>
+            </div>
           </article>
         </div>
 
@@ -71,6 +75,9 @@
             >
               <span>{{ action.label || ui.goHandle }}</span>
               <strong>{{ action.title || action.payload?.to || ui.goHandle }}</strong>
+              <span v-if="actionPreviewLines(action).length" class="workspace-pet-outline-preview">
+                <i v-for="(line, index) in actionPreviewLines(action)" :key="index">{{ line }}</i>
+              </span>
               <small v-if="action.reason">{{ action.reason }}</small>
               <div v-if="getActionSignalLabels(action).length || action.confidence" class="workspace-pet-suggestion-meta">
                 <em v-for="signal in getActionSignalLabels(action)" :key="signal">{{ signal }}</em>
@@ -79,6 +86,23 @@
             </button>
           </div>
         </div>
+
+        <div v-if="lastAssistantText" class="workspace-pet-action-bar" aria-label="回复动作条">
+          <button type="button" :disabled="isAsking" @click="replyAction('fill')">填充计划</button>
+          <button type="button" :disabled="isAsking" @click="replyAction('habit')">建习惯</button>
+          <button type="button" :disabled="isAsking" @click="replyAction('cards')">生成复习卡</button>
+          <button type="button" :disabled="isAsking" @click="replyAction('capture')">存收集箱</button>
+        </div>
+
+        <form v-if="planFlow" class="workspace-pet-plan-flow" @submit.prevent="submitPlanFlow">
+          <p class="workspace-pet-flow-kicker">计划生成 · 第 {{ planFlow.step }}/{{ planFlow.totalSteps }} 步</p>
+          <p class="workspace-pet-flow-question">{{ planFlow.title }}</p>
+          <label v-for="field in planFlow.fields" :key="field.key" class="workspace-pet-plan-field">
+            <span>{{ field.label }}</span>
+            <input v-model="planFlowValues[field.key]" :placeholder="field.placeholder" />
+          </label>
+          <button type="submit" class="workspace-pet-send" :disabled="isAsking">生成可填充大纲</button>
+        </form>
 
         <div v-if="flowState" class="workspace-pet-flow">
           <p class="workspace-pet-flow-kicker">{{ ui.flowTitle }} · {{ flowKindLabels[flowState.kind] || flowState.kind }}</p>
@@ -120,7 +144,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { generatePlanOutlineAI } from '@/api/plans.js'
 import { chatWithMascotAssistant, listAiProviders, listWorkspacePets, runMascotAssistantAction } from '@/api/workspace.js'
 import { useWorkspaceAiStore } from '@/stores/workspaceAi.js'
@@ -149,6 +173,7 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const route = useRoute()
 const workspaceAiStore = useWorkspaceAiStore()
 const spriteUrl = `${import.meta.env.BASE_URL}assets/pet/baie/spritesheet.webp`
 const CELL_WIDTH = PET_SPRITE_GRID.cellWidth
@@ -377,6 +402,10 @@ const draft = ref('')
 const isAsking = ref(false)
 const lastActions = ref([])
 const lastSource = ref('')
+const lastAssistantText = ref('')
+const planFlow = ref(null)
+const planFlowValues = ref({})
+const lastPlanGoal = ref('')
 // 与“我的”页同一数据源：listAiProviders 的默认且启用 provider 决定配置状态，
 // 不再等第一次聊天返回才更新（此前初始为空会被误显示为未配置）。
 const providerStatus = ref('')
@@ -845,12 +874,20 @@ const generateOutlineForCreatedPlan = async () => {
       throw new Error(response?.error || response?.message || 'outline empty')
     }
 
-    const lines = blocks.slice(0, 5).map((block, index) => `${index + 1}. ${block.title || block.text || block.summary || '行动项'}`)
-    await startAssistantMessage(`大纲草稿已生成。先给你看核心骨架，是否写入计划正文下一步我再做确认：\n${summary ? `${summary}\n` : ''}${lines.join('\n')}`)
+    const lines = blocks.slice(0, 5).map((block, index) => `${index + 1}. ${block.title || block.text || block.content?.text || block.summary || '行动项'}`)
+    await startAssistantMessage(`大纲已生成，共 ${blocks.length} 个块。确认后一键填充到计划正文：\n${summary ? `${summary}\n` : ''}${lines.join('\n')}`)
     lastActions.value = [
       {
+        type: 'assistant_action',
+        action: 'fill_plan_outline',
+        label: '一键填充到计划',
+        title: plan.title,
+        reason: `确认后把 ${blocks.length} 个大纲块写入「${plan.title}」并打开计划。`,
+        payload: { planId: plan.planId, title: plan.title, summary, blocks }
+      },
+      {
         type: 'open_plan',
-        label: '打开计划',
+        label: '先打开计划',
         title: plan.title,
         payload: { to: `/plan/${plan.planId}` }
       }
@@ -1145,7 +1182,7 @@ const getAssistantPayload = (response) => response?.data?.data || response?.data
 
 const normalizeBackendSuggestions = (suggestions = []) => (
   Array.isArray(suggestions)
-    ? suggestions.slice(0, 3).map((item) => ({
+    ? suggestions.slice(0, 4).map((item) => ({
       type: item.type || 'navigate',
       action: item.action || '',
       label: item.label || ui.goHandle,
@@ -1155,6 +1192,7 @@ const normalizeBackendSuggestions = (suggestions = []) => (
         : { to: item.to || '' },
       flow: item.flow || '',
       reason: item.reason || '',
+      preview: Array.isArray(item.preview) ? item.preview : [],
       confidence: item.confidence || null,
       sourceSignals: Array.isArray(item.sourceSignals)
         ? item.sourceSignals
@@ -1197,6 +1235,46 @@ const getActionSignalLabels = (action = {}) => (
     : []
 )
 
+const outlinePreviewLines = (action = {}) => {
+  const blocks = Array.isArray(action.payload?.blocks) ? action.payload.blocks : []
+  if (!blocks.length) return []
+  const lines = blocks.slice(0, 6).map((block) => {
+    const text = block.text || block.title || block.content?.text || (Array.isArray(block.items) ? block.items.join('、') : '')
+    const prefix = block.type === 'heading' ? '▸ ' : block.type === 'todo' ? '☐ ' : '· '
+    return `${prefix}${String(text).slice(0, 42)}`
+  }).filter((line) => line.length > 2)
+  if (blocks.length > 6) lines.push(`…共 ${blocks.length} 个块，确认后填充`)
+  return lines
+}
+
+const actionPreviewLines = (action = {}) => (
+  Array.isArray(action.preview) && action.preview.length ? action.preview : outlinePreviewLines(action)
+)
+
+// 回复动作条：AI 没产卡时用户也能把回复直接变成数据
+const replyAction = async (kind) => {
+  const text = lastAssistantText.value.trim()
+  if (!text || isAsking.value) return
+  const firstLine = text.split('\n').map((l) => l.replace(/^[#>*\-\d.、\s]+/, '').trim()).find(Boolean) || 'AI 建议'
+  const map = {
+    fill: { action: 'fill_plan_outline', payload: { title: firstLine.slice(0, 60), outlineText: text } },
+    habit: { action: 'create_habit', payload: { name: firstLine.slice(0, 40), description: text.slice(0, 400) } },
+    cards: { action: 'create_review_cards', payload: { text } },
+    capture: { action: 'create_capture', payload: { content: text.slice(0, 1200), type: 'idea' } }
+  }
+  await runSuggestedBackendAction({ type: 'assistant_action', ...map[kind] })
+}
+
+const submitPlanFlow = async () => {
+  if (!planFlow.value || isAsking.value) return
+  const parts = planFlow.value.fields
+    .map((f) => `${f.label}：${String(planFlowValues.value[f.key] || '').trim()}`)
+    .filter((l) => !l.endsWith('：'))
+  planFlow.value = null
+  draft.value = `${lastPlanGoal.value || '制定计划'}。补充信息：${parts.join('；')}。请直接生成完整大纲并给出可一键填充的动作。`
+  await submitQuestion()
+}
+
 const formatConfidence = (value) => {
   const parsed = Number(value)
   if (!Number.isFinite(parsed) || parsed <= 0) return ''
@@ -1227,6 +1305,15 @@ const runSuggestedBackendAction = async (action) => {
     await startAssistantMessage(result.message || '动作已完成。')
     lastActions.value = normalizeBackendSuggestions(result.suggestions)
     sendState(result.actionState || 'done', 1300, ui.answered)
+    // 大纲填充落库后直接跳到计划编辑器，让用户立刻看到填充结果
+    if (action.action === 'fill_plan_outline') {
+      const target = result.suggestions?.find((item) => item.to)?.to
+        || (result.entity?.id ? `/plan/${result.entity.id}` : '')
+      if (target) {
+        closePanel()
+        router.push(target)
+      }
+    }
   } catch (error) {
     console.warn('Workspace pet action failed', error)
     await startAssistantMessage(`执行失败：${error.message || '接口暂时不可用'}。`)
@@ -1355,9 +1442,15 @@ const submitQuestion = async () => {
   await scrollMessagesToBottom()
 
   try {
+    const planIdMatch = String(route.path || '').match(/^\/plan\/(\d+)/)
     const response = await chatWithMascotAssistant({
       message: question,
-      providerId: workspaceAiStore.normalizedSelectedProviderId
+      providerId: workspaceAiStore.normalizedSelectedProviderId,
+      context: {
+        ...(planIdMatch ? { planId: Number(planIdMatch[1]) } : {}),
+        route: route.path,
+        pageTitle: document.title
+      }
     })
 
     if (!response?.success) {
@@ -1378,7 +1471,15 @@ const submitQuestion = async () => {
     const answer = payload.reply || payload.answer || payload.message || 'Mentor-X 没有返回可用内容。'
     lastSource.value = payload.source || 'configured'
     lastActions.value = normalizeAssistantActions(payload)
-    messages.value.push({ id: createMessageId(), role: 'assistant', content: answer })
+    lastAssistantText.value = answer
+    planFlow.value = payload.planFlow || null
+    if (planFlow.value) { lastPlanGoal.value = question; planFlowValues.value = {} }
+    if (payload.executedAction?.entity?.id) {
+      router.push(`/plan/${payload.executedAction.entity.id}`)
+    }
+    messages.value.push({ id: createMessageId(), role: 'assistant', content: answer,
+      sourceLabel: payload.sourceLabel || (payload.source === 'provider' ? '真AI' : '规则兜底'),
+      citations: Array.isArray(payload.citations) ? payload.citations : [] })
     sendState('waving', 1300, ui.answered)
   } catch (error) {
     console.warn('Workspace pet assistant failed', error)
@@ -1433,6 +1534,17 @@ const runProposedAction = (action) => {
   sendState('waving', 1100, ui.received)
 }
 
+
+// 全局唤起：Ctrl/Cmd+J 或 Alt+K，自动带当前页上下文（route 在 submitQuestion 注入）
+const handleGlobalAiShortcut = (event) => {
+  const hit = ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'j')
+    || (event.altKey && String(event.key).toLowerCase() === 'k')
+  if (!hit) return
+  event.preventDefault()
+  if (isPanelOpen.value) closePanel()
+  else openPanel()
+}
+
 const loadPetProfile = async () => {
   try {
     const response = await listWorkspacePets()
@@ -1480,12 +1592,14 @@ onMounted(() => {
     isVisualReady.value = true
     frameTimer = window.requestAnimationFrame(tick)
   })
+  window.addEventListener('keydown', handleGlobalAiShortcut)
   window.addEventListener('workspace-pet-state', handleExternalPetState)
   window.addEventListener(PET_SETTINGS_UPDATED_EVENT, handlePetSettingsUpdated)
 })
 
 onBeforeUnmount(() => {
   clearTimers()
+  window.removeEventListener('keydown', handleGlobalAiShortcut)
   window.removeEventListener('workspace-pet-state', handleExternalPetState)
   window.removeEventListener(PET_SETTINGS_UPDATED_EVENT, handlePetSettingsUpdated)
   window.removeEventListener('pointermove', handlePointerMove)
@@ -1837,6 +1951,26 @@ onBeforeUnmount(() => {
   line-height: 1.45;
 }
 
+.workspace-pet-outline-preview {
+  display: grid;
+  gap: 0.14rem;
+  margin: 0.18rem 0;
+  padding: 0.42rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(24, 24, 27, 0.04);
+}
+
+.workspace-pet-outline-preview i {
+  color: rgb(63, 63, 70);
+  font-size: 0.66rem;
+  font-style: normal;
+  font-weight: 620;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .workspace-pet-suggestion-meta {
   display: flex;
   flex-wrap: wrap;
@@ -2094,5 +2228,15 @@ onBeforeUnmount(() => {
     display: none;
   }
 }
+
+.workspace-pet-source-label { font-style: normal; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(24,24,27,.08); margin-left: 6px; }
+.workspace-pet-citations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.workspace-pet-citations button { font-size: 11px; border: 1px solid rgba(24,24,27,.16); background: transparent; border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.workspace-pet-action-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 2px; }
+.workspace-pet-action-bar button { font-size: 12px; font-weight: 600; border: 1px solid rgba(24,24,27,.2); background: rgba(255,255,255,.7); border-radius: 999px; padding: 5px 10px; cursor: pointer; }
+.workspace-pet-action-bar button:disabled { opacity: .5; }
+.workspace-pet-plan-flow { display: grid; gap: 8px; padding: 10px 0; }
+.workspace-pet-plan-field { display: grid; gap: 3px; font-size: 12px; font-weight: 600; }
+.workspace-pet-plan-field input { border: 1px solid rgba(24,24,27,.2); border-radius: 10px; padding: 7px 10px; font-size: 13px; background: rgba(255,255,255,.85); }
 </style>
 

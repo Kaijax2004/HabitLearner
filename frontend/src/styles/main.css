@@ -616,3 +616,68 @@
    选择器须与 preflight 同特异性（input::placeholder），裸 ::placeholder
    会被覆盖（实测 computed 仍为 rgb(161,161,170)）。 */
 input::placeholder, textarea::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
+
+/* ===== Notion 对标层（2026-12-18）：扁平/6px圆角/灰hover/蓝主按钮/细边框 ===== */
+:root{
+  --notion-text:#37352f; --notion-muted:rgba(55,53,47,.65); --notion-faint:rgba(55,53,47,.45);
+  --notion-hover:rgba(55,53,47,.08); --notion-active:rgba(55,53,47,.16);
+  --notion-border:rgba(55,53,47,.09); --notion-sidebar:#f7f7f5; --notion-blue:#2383e2; --notion-blue-hover:#0077d4;
+  --workbench-page:#fff; --workbench-surface:#fff; --workbench-surface-muted:rgba(55,53,47,.04);
+  --workbench-border:rgba(55,53,47,.09); --workbench-text:#37352f; --workbench-text-muted:rgba(55,53,47,.65);
+  --workbench-radius:6px; --workbench-backdrop-blur:0px; --workbench-content-gap:1.25rem;
+  --radius:.375rem; --shadow-1:none; --shadow-2:rgba(15,15,15,.05) 0 0 0 1px,rgba(15,15,15,.1) 0 3px 6px;
+  --shadow-3:rgba(15,15,15,.05) 0 0 0 1px,rgba(15,15,15,.1) 0 3px 6px,rgba(15,15,15,.2) 0 9px 24px;
+}
+html.dark{
+  --notion-text:rgba(255,255,255,.81); --notion-muted:rgba(255,255,255,.53); --notion-faint:rgba(255,255,255,.35);
+  --notion-hover:rgba(255,255,255,.055); --notion-active:rgba(255,255,255,.11);
+  --notion-border:rgba(255,255,255,.094); --notion-sidebar:#202020;
+  --workbench-page:#191919; --workbench-surface:#191919; --workbench-surface-muted:rgba(255,255,255,.04);
+  --workbench-border:rgba(255,255,255,.094); --workbench-text:rgba(255,255,255,.81); --workbench-text-muted:rgba(255,255,255,.53);
+}
+body{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,"PingFang SC","Microsoft YaHei",Arial,sans-serif;font-size:16px;color:var(--notion-text)}
+::selection{background:rgba(35,131,226,.28)}
+:focus-visible{outline:2px solid rgba(35,131,226,.6);outline-offset:1px}
+/* 去玻璃拟态：面板扁平白底细边框无模糊 */
+.surface-panel,.workbench-panel,.workbench-panel-muted,.card-apple,.app-card,.workspace-panel,.workspace-panel-soft,.surface-panel-strong,.surface-soft,.glass-effect{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:6px!important;
+  border-color:var(--notion-border)!important;box-shadow:none!important;background:var(--workbench-surface)}
+.workbench-panel:hover{border-color:var(--notion-border)}
+.app-shell::before{display:none}
+/* 按钮：Notion 32px/6px/14px500，主蓝次透明 */
+.btn-apple,.workbench-primary,.workbench-secondary,.btn-control{
+  min-height:32px;border-radius:6px!important;padding:0 12px;font-size:14px;font-weight:500;box-shadow:none!important;
+  transition:background 20ms ease-in,color 20ms ease-in}
+.btn-primary,.btn-brand,.workbench-primary{background:var(--notion-blue)!important;color:#fff!important;border:0}
+.btn-primary:hover,.btn-brand:hover,.workbench-primary:hover{background:var(--notion-blue-hover)!important;opacity:1}
+.btn-secondary,.btn-control,.workbench-secondary{background:transparent!important;color:var(--notion-text)!important;border:1px solid var(--notion-border)!important}
+.btn-secondary:hover,.btn-control:hover,.workbench-secondary:hover{background:var(--notion-hover)!important}
+.btn-ghost{background:transparent!important;color:var(--notion-muted)!important}
+.btn-ghost:hover{background:var(--notion-hover)!important;color:var(--notion-text)!important}
+.btn-danger{background:#e03e3e!important;color:#fff!important}
+button:active,.btn-apple:active{transform:none!important}
+button:disabled{opacity:.45}
+/* 表单：6px/细边框/蓝focus环 */
+.input-apple,.glass-option{border-radius:6px!important;border-color:rgba(55,53,47,.16)!important;min-height:32px;padding:6px 10px;font-size:14px;box-shadow:none!important;background:transparent}
+html.dark .input-apple{border-color:rgba(255,255,255,.16)!important}
+.input-apple:focus{border-color:rgba(35,131,226,.6)!important;box-shadow:0 0 0 2px rgba(35,131,226,.25)!important;outline:none}
+select,input[type="date"]{border-radius:6px}
+input[type="checkbox"]{width:16px;height:16px;accent-color:var(--notion-blue);cursor:pointer}
+/* 列表行 */
+.list-item-apple,.list-item-enhanced{border-radius:6px;padding:6px 8px;min-height:32px}
+.list-item-apple:hover,.list-item-enhanced:hover{background:var(--notion-hover)!important;border-color:transparent!important}
+/* 排版：Notion 页面标题/正文节奏 */
+.workspace-page-title{font-size:28px;font-weight:700;letter-spacing:0;line-height:1.25}
+.workspace-page-subtitle{font-size:14px;color:var(--notion-muted)}
+.workbench-heading{letter-spacing:0;font-weight:700}
+.workbench-eyebrow{letter-spacing:.02em;text-transform:none;font-size:12px;font-weight:600}
+/* 空状态/骨架/加载 */
+.empty-state{border:0;background:transparent;border-radius:6px;padding:32px 16px}
+.empty-state-icon{border:0;background:var(--notion-hover);border-radius:6px;width:36px;height:36px}
+.skeleton{border-radius:4px;background:var(--notion-hover)}
+/* 滚动条细 */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(55,53,47,.25);border:3px solid transparent;background-clip:content-box;border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:rgba(55,53,47,.4);border:3px solid transparent;background-clip:content-box}
+/* 动效：Notion 近乎瞬时 */
+.animate-fade-in,.animate-slide-up,.animate-scale-in,.animate-page-enter{animation-duration:120ms}

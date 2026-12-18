@@ -114,7 +114,7 @@ onUnmounted(() => {
 
 <style>
 .route-page-enter-active {
-  transition: opacity 120ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 80ms ease;
 }
 
 .route-page-leave-active {
@@ -122,8 +122,7 @@ onUnmounted(() => {
 }
 
 .route-page-enter-from {
-  opacity: 0.96;
-  transform: translateY(3px);
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

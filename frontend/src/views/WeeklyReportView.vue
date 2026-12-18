@@ -13,6 +13,16 @@
 <h1>这一周，你其实没白过。</h1>
 <p class="wp-lead"><!-- -->打卡、专注、完成块和复习正确率汇成一张卡。图片在本地生成，点下载才离开你的设备。</p>
 <WeeklyShareCard @state="onCardState" />
+<section class="wp-adjust">
+<h2>下周调整卡</h2>
+<p>写一句本周完成和下周最重要的一件事，确认后复盘与调整一起落库（下周一排程）。</p>
+<form @submit.prevent="applyAdjustment">
+<input v-model="completed" placeholder="本周完成了什么" />
+<input v-model="nextStep" placeholder="下周最重要的一件事" />
+<button type="submit" :disabled="applying || !nextStep.trim()">{{ applying ? '落库中...' : '确认应用调整' }}</button>
+</form>
+<p v-if="adjustMsg" class="wp-adjust-msg">{{ adjustMsg }}</p>
+</section>
 <section v-if="showDemo" class="wp-demo">
 <h2>卡片还是空的？</h2>
 <p>先一键填入示例数据逛逛工作台，或者去做新手问诊生成你的 7 天计划。</p>
@@ -30,6 +40,24 @@ import Logo from '@/components/Logo.vue'
 import WeeklyShareCard from '@/components/WeeklyShareCard.vue'
 import DemoDataButton from '@/components/DemoDataButton.vue'
 import { ref } from 'vue'
+import { runMascotAssistantAction } from '@/api/workspace.js'
+const completed = ref('')
+const nextStep = ref('')
+const applying = ref(false)
+const adjustMsg = ref('')
+const applyAdjustment = async () => {
+  applying.value = true
+  try {
+    const monday = new Date(); monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7))
+    const date = monday.toISOString().slice(0, 10)
+    const r = await runMascotAssistantAction({ action: 'apply_review_adjustment', payload: {
+      review: { type: 'weekly', completed: completed.value, nextStep: nextStep.value },
+      adjustments: [{ kind: 'add_block', title: nextStep.value, date, durationMinutes: 45 }]
+    } })
+    adjustMsg.value = r?.success ? (r.message || '调整已落库') : (r?.error || '落库失败')
+    if (r?.success) { completed.value = ''; nextStep.value = '' }
+  } catch (e) { adjustMsg.value = e?.message || '落库失败' } finally { applying.value = false }
+}
 
 // 周报真有数据时不再推示例数据；空/出错/未加载完才显示
 const showDemo = ref(true)
@@ -61,4 +89,11 @@ font-family: "Iowan Old Style", "Noto Serif SC", "Songti SC", serif;}
 .wp-demo-actions { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap;}
 .wp-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 22px; border-radius: 999px;
 border: 1px solid var(--wp-line); color: var(--wp-ink); font-weight: 700; text-decoration: none; font-size: 15px;}
+.wp-adjust { margin-top: 36px; display: grid; gap: 10px; }
+.wp-adjust h2 { font-size: 20px; margin: 0; }
+.wp-adjust p { color: var(--wp-muted); line-height: 1.8; margin: 0; }
+.wp-adjust form { display: grid; gap: 10px; }
+.wp-adjust input { border: 1px solid var(--wp-line); border-radius: 12px; padding: 12px 14px; font-size: 15px; background: transparent; color: var(--wp-ink); }
+.wp-adjust button { min-height: 44px; border-radius: 999px; border: 1px solid var(--wp-ink); background: var(--wp-ink); color: var(--wp-bg); font-weight: 700; cursor: pointer; }
+.wp-adjust button:disabled { opacity: .5; }
 </style>

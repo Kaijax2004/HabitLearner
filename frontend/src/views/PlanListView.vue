@@ -29,7 +29,7 @@
 
       <NextActionCard v-if="!planStore.isLoading && planNextAction" :action="planNextAction" />
 
-      <div class="flex items-center gap-2 overflow-x-auto rounded-apple-xl border border-zinc-200/80 bg-white/80 p-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950/70">
+      <div class="plan-view-tabs">
         <button :class="tabClass('list')" @click="view = 'list'">列表</button>
         <button :class="tabClass('board')" @click="view = 'board'">看板</button>
         <button :class="tabClass('calendar')" @click="view = 'calendar'">日历</button>
@@ -37,14 +37,14 @@
         <button :class="tabClass('archive')" @click="view = 'archive'">归档</button>
       </div>
 
-      <div class="workspace-toolbar rounded-apple-xl border border-zinc-200/80 bg-white/80 p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-950/70">
+      <div class="workspace-toolbar">
         <button
           v-for="option in typeFilters"
           :key="option.value"
-          class="min-h-[2.75rem] rounded-full border px-4 py-2 text-sm transition"
+          class="min-h-[32px] rounded-md px-2.5 py-1 text-sm transition"
           :class="selectedTypeFilter === option.value
-            ? 'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950'
-            : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white'"
+            ? 'bg-[var(--notion-active)] text-[var(--notion-text)] font-semibold'
+            : 'text-[var(--notion-muted)] hover:bg-[var(--notion-hover)] hover:text-[var(--notion-text)]'"
           @click="selectedTypeFilter = option.value"
         >
           {{ option.label }}
@@ -84,7 +84,7 @@
             <input type="checkbox" :checked="isAllSelected" class="checkbox" @change="toggleSelectAll" />
             <span class="text-sm text-zinc-600 dark:text-zinc-400">{{ isAllSelected ? '取消全选' : '全选' }}</span>
           </div>
-          <div v-for="plan in filteredActivePlans" :key="plan.id" class="flex flex-col gap-1 px-1 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div v-for="plan in filteredActivePlans" :key="plan.id" class="plan-row-item flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-start gap-3 min-w-0">
               <input v-model="selectedPlans" type="checkbox" :value="plan.id" class="checkbox mt-1" />
               <div class="min-w-0">
@@ -97,7 +97,7 @@
                 </div>
               </div>
             </div>
-            <div class="flex items-center justify-end gap-1">
+            <div class="plan-row-actions flex items-center justify-end gap-1">
               <router-link :to="`/plan/${plan.id}`" class="inline-flex min-h-[2.75rem] items-center px-2 text-sm font-semibold text-zinc-950 transition-colors hover:text-zinc-600 dark:text-white dark:hover:text-zinc-300">编辑</router-link>
               <button v-if="plan.status === 'completed'" class="inline-flex min-h-[2.75rem] items-center px-2 text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white" @click="archivePlan(plan)">归档</button>
               <button class="inline-flex min-h-[2.75rem] items-center px-2 text-sm text-muted-foreground hover:text-red-600" @click="deletePlan(plan)">删除</button>
@@ -121,7 +121,7 @@
           <div
             v-for="column in boardColumns"
             :key="column.key"
-            class="min-h-[160px] rounded-apple-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/50 md:min-h-[260px]"
+            class="min-h-[160px] rounded-md bg-[var(--notion-sidebar)] p-2 md:min-h-[260px]"
             @dragover.prevent
             @drop="onBoardDrop(column.key)"
           >
@@ -133,7 +133,7 @@
               <div
                 v-for="plan in plansByStatus[column.key]"
                 :key="plan.id"
-                class="cursor-move rounded-apple-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950/80"
+                class="cursor-grab rounded-md border border-[var(--notion-border)] bg-white p-3 shadow-[rgba(15,15,15,.05)_0_0_0_1px,rgba(15,15,15,.1)_0_2px_4px] hover:bg-[var(--notion-hover)] dark:bg-zinc-900"
                 draggable="true"
                 @dragstart="dragPlan = plan"
               >
@@ -161,14 +161,14 @@
           secondary-to="/onboarding"
         />
         <div v-else class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-          <div v-for="date in dates" :key="date.value" class="min-h-[80px] rounded-apple-xl border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/55 sm:min-h-[96px] sm:p-3">
+          <div v-for="date in dates" :key="date.value" class="min-h-[80px] rounded-md border border-[var(--notion-border)] p-2.5 sm:min-h-[96px] sm:p-3">
             <div class="mb-2 text-xs text-muted-foreground">{{ date.label }}</div>
             <div class="space-y-1">
               <router-link
                 v-for="plan in plansDueOn(date.value)"
                 :key="plan.id"
                 :to="`/plan/${plan.id}`"
-                class="block truncate rounded bg-primary-500 px-2 py-1.5 text-xs text-white"
+                class="block truncate rounded px-2 py-1 text-xs bg-[rgba(35,131,226,.14)] text-[var(--notion-text)] hover:bg-[rgba(35,131,226,.22)]"
               >
                 {{ plan.title }}
               </router-link>
@@ -446,7 +446,7 @@ const StatusBadge = defineComponent({
       completed: 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900',
       archived: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
     }
-    return () => h('span', { class: `inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${classes[props.status] || classes.not_started}` }, labels[props.status] || labels.not_started)
+    return () => h('span', { class: `inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${classes[props.status] || classes.not_started}` }, labels[props.status] || labels.not_started)
   }
 })
 
@@ -557,15 +557,15 @@ const scheduleDateStrip = computed(() => Array.from({ length: 7 }, (_, index) =>
   }
 }))
 
-const tabClass = (key) => `flex-1 min-h-[2.75rem] px-3 py-2.5 rounded-lg text-sm whitespace-nowrap ${view.value === key ? 'bg-zinc-950 text-white dark:bg-white dark:text-black' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'}`
+const tabClass = (key) => `plan-view-tab ${view.value === key ? 'is-active' : ''}`
 const priorityLabel = (priority) => ({ low: '低优先级', medium: '中优先级', high: '高优先级' }[priority] || '中优先级')
 const typeLabel = (plan) => {
   if (plan?.type === 'custom') return plan?.custom_type_name || '自定义'
   return ({ project: '项目', task: '任务', goal: '目标', custom: '自定义' }[plan?.type] || '项目')
 }
 const priorityClass = (priority) => ({
-  low: 'text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
-  medium: 'text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+  low: 'text-xs px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
+  medium: 'text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
   high: 'text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
 }[priority] || priorityClass('medium'))
 
@@ -1075,4 +1075,24 @@ onMounted(() => {
     font-size: 1rem;
   }
 }
+
+/* Notion 数据库视图对标：下划线页签/行hover/幽灵操作/看板灰列 */
+.plan-view-tabs{display:flex;gap:2px;border-bottom:1px solid var(--notion-border);overflow-x:auto}
+.plan-view-tab{min-height:32px;padding:6px 10px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:var(--notion-muted);cursor:pointer;white-space:nowrap;border-radius:6px 6px 0 0}
+.plan-view-tab:hover{background:var(--notion-hover);color:var(--notion-text)}
+.plan-view-tab.is-active{color:var(--notion-text);font-weight:600;border-bottom-color:var(--notion-text)}
+.plan-row-item{border-radius:6px;padding:6px 8px!important;transition:background 20ms ease-in}
+.plan-row-item:hover{background:var(--notion-hover)}
+.plan-row-item .plan-row-actions{opacity:0;transition:opacity 100ms}
+.plan-row-item:hover .plan-row-actions,.plan-row-item:focus-within .plan-row-actions{opacity:1}
+@media(pointer:coarse){.plan-row-item .plan-row-actions{opacity:1}}
+.plan-row-item .checkbox{opacity:0}
+.plan-row-item:hover .checkbox,.plan-row-item .checkbox:checked{opacity:1}
+.schedule-date-card{border-radius:6px;background:transparent;box-shadow:none;min-height:64px}
+.schedule-date-card:hover{transform:none;background:var(--notion-hover);border-color:var(--notion-border)}
+.schedule-date-card-active{background:var(--notion-active);border-color:transparent;color:var(--notion-text);box-shadow:none}
+.schedule-date-card-active strong{color:var(--notion-text)}
+.schedule-refresh-button,.schedule-action-button,.schedule-action-link{border-radius:6px!important;box-shadow:none!important}
+.checkbox{width:16px;height:16px;accent-color:var(--notion-blue)}
+
 </style>

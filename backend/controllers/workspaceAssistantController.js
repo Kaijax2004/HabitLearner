@@ -16,6 +16,20 @@ const { buildMentorXKernel, enrichMentorXActionPlan } = require('../utils/mentor
 const { recordWorkspaceEvent } = require('../utils/workspaceOps');
 const { currentStreakOfHabit, focusMinutesOf } = require('../utils/statsCore');
 const { findConversation, normalizeMessages, normalizeContext } = require('./workspaceAiConversationController');
+const { executeAssistantAction } = require('./workspacePetAssistantController');
+const {
+  normalizeOutlineBlocks,
+  parseOutlineText,
+  looksLikeOutline,
+  isPlanOutlineIntent,
+  isConfirmFillIntent,
+  deriveOutlineTitle
+} = require('../utils/planOutline');
+const {
+  ACTION_LABELS: PROTOCOL_LABELS, normalizeCards, normalizeClassifyItems, normalizeRescue,
+  normalizeReviewAdjustment, normalizeScheduleBlocks, normalizeUpdateBlocks,
+  buildPreview, planFlowFields, buildCitations
+} = require('../utils/aiActionProtocol');
 
 const WORKSPACE_AI_TIMEOUT_MS = Math.max(
   Number(process.env.WORKSPACE_AI_TIMEOUT_MS || 45000),
@@ -62,11 +76,18 @@ const getBlockTitle = (block) => {
 const ASSISTANT_BACKEND_ACTIONS = new Set([
   'create_habit',
   'create_plan',
+  'fill_plan_outline',
   'create_capture',
   'save_review',
   'complete_today_schedule_block',
   'schedule_plan_block_today',
-  'start_focus_session'
+  'start_focus_session',
+  'create_review_cards',
+  'classify_captures',
+  'rescue_habit',
+  'apply_review_adjustment',
+  'schedule_blocks',
+  'update_blocks'
 ]);
 const ASSISTANT_CLIENT_TYPES = new Set(['assistant_action', 'start_flow', 'navigate', 'open_quick_capture']);
 const ASSISTANT_FLOWS = new Set(['habit', 'plan', 'capture', 'review']);
@@ -77,11 +98,13 @@ const REVIEW_TYPES = new Set(['daily', 'weekly']);
 const ACTION_LABELS = {
   create_habit: '创建习惯',
   create_plan: '创建计划',
+  fill_plan_outline: '一键填充到计划',
   create_capture: '加入收集',
   save_review: '保存复盘',
   complete_today_schedule_block: '完成今日块',
   schedule_plan_block_today: '安排到今天',
-  start_focus_session: '开始专注'
+  start_focus_session: '开始专注',
+  ...PROTOCOL_LABELS
 };
 
 const safeObject = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
@@ -145,7 +168,8 @@ const buildContextIndex = (context = {}) => {
       .filter((item) => !['completed', 'skipped'].includes(item.status))
       .map((item) => [Number(item.id), item])),
     pendingBlocks: new Map(pendingBlocks.map((item) => [Number(item.id), item])),
-    captures: new Map(captures.map((item) => [Number(item.id), item]))
+    captures: new Map(captures.map((item) => [Number(item.id), item])),
+    habits: new Map((Array.isArray(context.habits?.items) ? context.habits.items : []).map((item) => [Number(item.id), item]))
   };
 };
 
@@ -155,7 +179,7 @@ const normalizeAssistantActionType = (value) => {
   return ASSISTANT_CLIENT_TYPES.has(type) ? type : '';
 };
 
-const normalizeAssistantAction = (item = {}, contextIndex) => {
+const normalizeAssistantAction = (item = {}, contextIndex, planContext = null) => {
   const source = safeObject(item);
   const type = normalizeAssistantActionType(source.type || source.kind);
   const payload = safeObject(source.payload);
@@ -331,6 +355,35 @@ const normalizeAssistantAction = (item = {}, contextIndex) => {
     };
   }
 
+  if (action === 'fill_plan_outline') {
+    let blocks = normalizeOutlineBlocks(payload.blocks || payload.outline || payload.sections);
+    if (!blocks.length && payload.outlineText) blocks = parseOutlineText(payload.outlineText);
+    if (!blocks.length) return null;
+    // 编辑器内聊天默认填充当前计划；无当前计划则新建（需标题，缺省用首个标题块）
+    const planId = parsePositiveId(payload.planId || payload.plan_id) || planContext?.planId || null;
+    const title = trimText(payload.title || source.title, 120)
+      || (planId ? trimText(planContext?.planTitle, 120) : '')
+      || deriveOutlineTitle('', blocks);
+    return {
+      type: 'assistant_action',
+      action,
+      label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title,
+      payload: {
+        ...(planId ? { planId } : {}),
+        title,
+        summary: trimText(payload.summary, 500),
+        priority: ['low', 'medium', 'high'].includes(payload.priority) ? payload.priority : 'medium',
+        type: ['project', 'task', 'goal', 'custom'].includes(payload.type) ? payload.type : 'goal',
+        blocks
+      },
+      preview: buildPreview('fill_plan_outline', { blocks }),
+      reason: reason || `大纲共 ${blocks.length} 个块，确认后${planId ? '追加到当前计划' : '新建计划并填充'}。`,
+      confidence,
+      sourceSignals
+    };
+  }
+
   if (action === 'save_review') {
     const completed = trimText(payload.completed, 1200);
     const blocked = trimText(payload.blocked, 1200);
@@ -357,10 +410,60 @@ const normalizeAssistantAction = (item = {}, contextIndex) => {
     };
   }
 
+  if (action === 'create_review_cards') {
+    const cards = normalizeCards(payload.cards);
+    const planBlockId = parsePositiveId(payload.planBlockId || payload.plan_block_id);
+    const block = planBlockId ? contextIndex.pendingBlocks.get(planBlockId) : null;
+    if (!cards.length && !block && !trimText(payload.text, 100)) return null;
+    const nextPayload = { cards, ...(block ? { planBlockId: block.id } : {}), ...(payload.text ? { text: trimText(payload.text, 3000) } : {}) };
+    return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title: cards[0]?.title || block?.title || '生成复习卡', payload: nextPayload,
+      preview: buildPreview(action, nextPayload), reason, confidence, sourceSignals };
+  }
+  if (action === 'classify_captures') {
+    const items = normalizeClassifyItems(payload.items, contextIndex.captures);
+    if (!items.length) return null;
+    const nextPayload = { items };
+    return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title: `批量分类 ${items.length} 条收集`, payload: nextPayload,
+      preview: buildPreview(action, nextPayload), reason, confidence, sourceSignals };
+  }
+  if (action === 'rescue_habit') {
+    const norm = normalizeRescue(payload, contextIndex.habits);
+    if (!norm) return null;
+    const habit = contextIndex.habits.get(norm.habitId);
+    return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title: habit?.name || '习惯救援', payload: norm,
+      preview: buildPreview(action, norm), reason, confidence, sourceSignals };
+  }
+  if (action === 'apply_review_adjustment') {
+    const norm = normalizeReviewAdjustment(payload);
+    if (!norm) return null;
+    return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title: '应用复盘调整', payload: norm,
+      preview: buildPreview(action, norm), reason, confidence, sourceSignals };
+  }
+  if (action === 'schedule_blocks') {
+    const items = normalizeScheduleBlocks(payload.items, contextIndex.pendingBlocks);
+    if (!items.length) return null;
+    const nextPayload = { items };
+    return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title: `批量排程 ${items.length} 块`, payload: nextPayload,
+      preview: buildPreview(action, nextPayload), reason, confidence, sourceSignals };
+  }
+  if (action === 'update_blocks') {
+    const items = normalizeUpdateBlocks(payload.items, contextIndex.pendingBlocks);
+    if (!items.length) return null;
+    const nextPayload = { items };
+    return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title: `批量改 ${items.length} 块`, payload: nextPayload,
+      preview: buildPreview(action, nextPayload), reason, confidence, sourceSignals };
+  }
+
   return null;
 };
 
-const normalizeAssistantActionPlan = (parsed, context = {}) => {
+const normalizeAssistantActionPlan = (parsed, context = {}, planContext = null) => {
   const contextIndex = buildContextIndex(context);
   const sourceActions = Array.isArray(parsed?.actions)
     ? parsed.actions
@@ -371,7 +474,7 @@ const normalizeAssistantActionPlan = (parsed, context = {}) => {
   const seen = new Set();
 
   for (const sourceAction of sourceActions.slice(0, 6)) {
-    const normalized = normalizeAssistantAction(sourceAction, contextIndex);
+    const normalized = normalizeAssistantAction(sourceAction, contextIndex, planContext);
     if (!normalized) continue;
     const key = [
       normalized.type,
@@ -438,7 +541,7 @@ const buildAssistantContext = async (userId) => {
     habits: {
       total: habits.length,
       completed: todayCheckIns.length,
-      items: habits.slice(0, 8).map((habit) => ({ id: habit.id, name: habit.name, streak: currentStreakOfHabit(habit) }))
+      items: habits.slice(0, 12).map((habit) => ({ id: habit.id, name: habit.name, streak: currentStreakOfHabit(habit), frequency: habit.frequency, target: habit.target, reminderEnabled: habit.reminderEnabled, reminderTime: habit.reminderTime, lastCompleted: habit.lastCompleted }))
     },
     plans: {
       active: plans.length,
@@ -473,7 +576,7 @@ const buildAssistantContext = async (userId) => {
     },
     captures: {
       pending: pendingCaptures.length,
-      items: pendingCaptures.slice(0, 5).map((item) => ({ id: item.id, type: item.type, content: trimText(item.content, 160) }))
+      items: pendingCaptures.slice(0, 12).map((item) => ({ id: item.id, type: item.type, content: trimText(item.content, 160) }))
     },
     review: latestReview ? { completed: Boolean(latestReview.completed), next_step: latestReview.next_step || '' } : null,
     memories: memories.map((memory) => ({
@@ -495,6 +598,17 @@ const buildAssistantContext = async (userId) => {
       review_at: decision.review_at
     }))
   };
+};
+
+// 历史里最近一张待确认填充卡（用户说「确认填入」时直接执行它，不再问模型）
+const findPendingFillAction = (conversation) => {
+  const messages = Array.isArray(conversation?.messages) ? conversation.messages : [];
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const actions = Array.isArray(messages[i]?.actions) ? messages[i].actions : [];
+    const fill = actions.find((a) => a?.action === 'fill_plan_outline' && a?.payload?.blocks?.length);
+    if (fill) return fill;
+  }
+  return null;
 };
 
 exports.chat = async (req, res, next) => {
@@ -531,6 +645,49 @@ exports.chat = async (req, res, next) => {
         }))
       : [];
 
+    // 确认意图直落库：用户已确认，就执行历史待确认填充卡，绝不只回「确认后填充」文本
+    const confirmFill = isConfirmFillIntent(message);
+    if (confirmFill) {
+      const pendingFill = findPendingFillAction(conversation);
+      if (pendingFill) {
+        const payload = { ...pendingFill.payload };
+        if (!payload.planId && planContext?.planId) payload.planId = planContext.planId;
+        const result = await executeAssistantAction(req.userId, 'fill_plan_outline', payload);
+        const reply = result.message || '已填充到计划。';
+        if (conversation) {
+          const stripped = (Array.isArray(conversation.messages) ? conversation.messages : []).map((item) => ({
+            ...item,
+            actions: Array.isArray(item.actions)
+              ? item.actions.filter((a) => a?.action !== 'fill_plan_outline')
+              : item.actions
+          }));
+          await conversation.update({
+            messages: normalizeMessages([
+              ...stripped,
+              { id: `user-${Date.now()}`, role: 'user', content: message, createdAt: new Date().toISOString(), model },
+              { id: `assistant-${Date.now() + 1}`, role: 'assistant', content: reply, createdAt: new Date().toISOString(), model, source: 'executed' }
+            ]),
+            last_message_at: new Date()
+          });
+        }
+        await safeRecordEvent({
+          userId: req.userId, eventType: 'mentor_x.action_executed', entityType: 'mentor_x',
+          action: 'fill_plan_outline', payload: { via: 'confirm_intent', planId: result.entity?.id || payload.planId || null }
+        });
+        return res.json({
+          success: true,
+          data: {
+            reply, source: 'executed', model,
+            actionPlan: { version: 1, source: 'confirm_executed', reply, actions: [] },
+            proposedActions: [], planFlow: null,
+            executedAction: { action: 'fill_plan_outline', ...result },
+            conversationId: conversation?.id || conversationId
+          },
+          message: reply, code: 200
+        });
+      }
+    }
+
     try {
       const remote = await requestChatCompletion({
         userId: req.userId,
@@ -550,27 +707,82 @@ exports.chat = async (req, res, next) => {
               `真实工作台上下文：${JSON.stringify(context).slice(0, 12000)}`,
               planContext
                 ? `当前计划上下文：${JSON.stringify(planContext).slice(0, 9000)}`
+                : '',
+              confirmFill
+                ? '用户已确认填充：必须基于对话历史立刻返回 fill_plan_outline 动作（payload.blocks 完整大纲 8-30 块），禁止只回文本、禁止再说「确认后填充」、禁止追问。系统会直接执行落库。'
                 : ''
             ].filter(Boolean).join('\n\n')
           }
         ],
-        maxTokens: 900,
+        // 大纲类请求要输出结构化 blocks，900 token 容易截断 JSON 导致动作丢失
+        maxTokens: (isPlanOutlineIntent(message) || confirmFill) ? 2200 : 900,
         temperature: 0.28,
         timeoutMs: WORKSPACE_AI_TIMEOUT_MS
       });
       const parsedEnvelope = parseAssistantJson(remote.content);
       const normalizedActionPlan = parsedEnvelope
-        ? normalizeAssistantActionPlan(parsedEnvelope, context)
+        ? normalizeAssistantActionPlan(parsedEnvelope, context, planContext)
         : {
             version: 1,
             source: 'ai_unstructured',
-            reply: trimText(remote.content, 1000),
+            reply: trimText(remote.content, 4000),
             actions: [],
             rejectedCount: 0,
             parseError: true
           };
+      // 兜底闭环：用户要计划大纲、模型只回了文本大纲（没给结构化动作）时，
+      // 把文本解析成块并合成一键填充动作，避免大纲只能看不能填。
+      const hasFillAction = normalizedActionPlan.actions.some((action) => action.action === 'fill_plan_outline');
+      if (!hasFillAction && isPlanOutlineIntent(message)) {
+        const outlineSource = parsedEnvelope?.reply || remote.content;
+        if (looksLikeOutline(outlineSource)) {
+          const blocks = parseOutlineText(outlineSource);
+          if (blocks.length >= 3) {
+            const title = planContext?.planTitle || deriveOutlineTitle(message, blocks);
+            normalizedActionPlan.actions = [
+              {
+                type: 'assistant_action',
+                action: 'fill_plan_outline',
+                label: '一键填充到计划',
+                title,
+                payload: {
+                  ...(planContext?.planId ? { planId: planContext.planId } : {}),
+                  title,
+                  summary: '',
+                  priority: 'medium',
+                  type: 'goal',
+                  blocks
+                },
+                reason: `已把回复里的大纲整理成 ${blocks.length} 个块，确认后${planContext?.planId ? '追加到当前计划' : '新建计划并填充'}。`,
+                confidence: 0.8,
+                sourceSignals: planContext?.planId ? ['plan_context'] : []
+              },
+              ...normalizedActionPlan.actions
+            ].slice(0, 4);
+          }
+        }
+      }
       const actionPlan = enrichMentorXActionPlan(normalizedActionPlan, mentorXKernel);
-      const assistantReply = actionPlan.reply || trimText(remote.content, 1000) || '我已经看过当前工作台，但这次没有整理出可确认动作。';
+      // 确认轮模型刚产出的填充卡也直接执行，不让用户再点一次确认
+      let executedAction = null;
+      if (confirmFill) {
+        const fillAction = actionPlan.actions.find((a) => a.action === 'fill_plan_outline');
+        if (fillAction) {
+          const result = await executeAssistantAction(req.userId, 'fill_plan_outline', fillAction.payload);
+          executedAction = { action: 'fill_plan_outline', ...result };
+          actionPlan.actions = actionPlan.actions.filter((a) => a !== fillAction);
+          actionPlan.reply = result.message || '已填充到计划。';
+        }
+      }
+      // 计划生成强制流程：要大纲但没产出填充卡（多半在追问）→ 给表单式追问，前端填完拼回对话
+      const needsPlanInfo = !confirmFill && isPlanOutlineIntent(message)
+        && !actionPlan.actions.some((a) => a.action === 'fill_plan_outline');
+      const planFlow = needsPlanInfo
+        ? { kind: 'plan_intake', step: 1, totalSteps: 3, title: '先补齐关键信息，再生成可填充大纲', fields: planFlowFields(message) }
+        : null;
+      const citations = buildCitations(context);
+      const sourceLabel = `真AI · ${remote.model || model || '已配置模型'}`;
+      const assistantReply = executedAction?.message || actionPlan.reply || trimText(remote.content, 4000) || '我已经看过当前工作台，但这次没有整理出可确认动作。';
 
       await safeRecordEvent({
         userId: req.userId,
@@ -632,7 +844,9 @@ exports.chat = async (req, res, next) => {
             content: assistantReply,
             createdAt: new Date().toISOString(),
             model: remote.model || model,
-            source: 'provider'
+            source: 'provider',
+            // 待确认动作随对话保存，刷新/重开对话后仍可一键填充
+            actions: actionPlan.actions
           }
         ]);
         const currentTitle = String(conversation.title || '').trim();
@@ -672,6 +886,10 @@ exports.chat = async (req, res, next) => {
           workflowSignals: mentorXKernel.workflowSignals,
           actionPlan,
           proposedActions: actionPlan.actions,
+          planFlow,
+          executedAction,
+          citations,
+          sourceLabel,
           model: remote.provider?.model || model,
           conversationId: conversation?.id || conversationId
         },

@@ -102,6 +102,23 @@
               >
                 <div class="ai-chat-message-role">{{ message.role === 'user' ? '你' : 'AI' }}</div>
                 <div class="ai-chat-message-content">{{ message.content }}</div>
+                <div v-if="message.actions?.length" class="ai-chat-actions">
+                  <button
+                    v-for="(action, actionIndex) in message.actions"
+                    :key="`${action.action || action.type}-${actionIndex}`"
+                    type="button"
+                    class="ai-chat-action"
+                    :disabled="aiChatActionLoading"
+                    @click="runAiChatAction(message, action)"
+                  >
+                    <span>{{ action.label || '一键填充到计划' }}</span>
+                    <strong>{{ action.title }}</strong>
+                    <span v-if="outlinePreviewLines(action).length" class="ai-chat-outline-preview">
+                      <i v-for="(line, lineIndex) in outlinePreviewLines(action)" :key="lineIndex">{{ line }}</i>
+                    </span>
+                    <small v-if="action.reason">{{ action.reason }}</small>
+                  </button>
+                </div>
                 <div v-if="message.createdAt || message.model" class="ai-chat-message-meta">
                   <span v-if="message.createdAt">{{ formatConversationTime(message.createdAt) }}</span>
                   <span v-if="message.model">{{ message.model }}</span>
@@ -524,6 +541,7 @@ const aiPanel = stateRef('aiPanel', { show: false, tab: 'outline' })
 const aiChatMessages = stateRef('aiChatMessages', [])
 const aiChatDraft = stateRef('aiChatDraft', '')
 const aiChatLoading = stateRef('aiChatLoading', false)
+const aiChatActionLoading = stateRef('aiChatActionLoading', false)
 const aiConversations = stateRef('aiConversations', [])
 const aiConversationId = stateRef('aiConversationId', '')
 const aiConversationLoading = stateRef('aiConversationLoading', false)
@@ -578,6 +596,18 @@ const aiVideoDeletingTaskId = stateRef('aiVideoDeletingTaskId', '')
 const closeAiPanel = actionRef('closeAiPanel')
 const openAiPanel = actionRef('openAiPanel')
 const runAiWorkspaceChat = actionRef('runAiWorkspaceChat')
+const runAiChatAction = (message, action) => props.actions?.runAiChatAction?.(message, action)
+const outlinePreviewLines = (action = {}) => {
+  const blocks = Array.isArray(action.payload?.blocks) ? action.payload.blocks : []
+  if (!blocks.length) return []
+  const lines = blocks.slice(0, 6).map((block) => {
+    const text = block.text || block.title || block.content?.text || (Array.isArray(block.items) ? block.items.join('、') : '')
+    const prefix = block.type === 'heading' ? '▸ ' : block.type === 'todo' ? '☐ ' : '· '
+    return `${prefix}${String(text).slice(0, 42)}`
+  }).filter((line) => line.length > 2)
+  if (blocks.length > 6) lines.push(`…共 ${blocks.length} 个块，确认后填充`)
+  return lines
+}
 const resetAiWorkspaceChat = actionRef('resetAiWorkspaceChat')
 const setChatPrompt = actionRef('setChatPrompt')
 const loadAiConversations = actionRef('loadAiConversations')
@@ -1092,6 +1122,75 @@ const formatConversationTime = (value) => {
   white-space: pre-wrap;
   font-size: 0.82rem;
   line-height: 1.7;
+}
+
+.ai-chat-actions {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+
+.ai-chat-action {
+  display: grid;
+  gap: 0.18rem;
+  width: 100%;
+  border: 1px solid var(--workbench-border, rgba(24, 24, 27, 0.14));
+  border-radius: 14px;
+  padding: 0.6rem 0.7rem;
+  background: var(--workbench-surface, rgba(255, 255, 255, 0.6));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.ai-chat-action:hover:not(:disabled) {
+  border-color: rgba(24, 24, 27, 0.35);
+  transform: translateY(-1px);
+}
+
+.ai-chat-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.ai-chat-action span {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  opacity: 0.62;
+}
+
+.ai-chat-action strong {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.ai-chat-action small {
+  font-size: 0.66rem;
+  line-height: 1.5;
+  opacity: 0.66;
+}
+
+.ai-chat-outline-preview {
+  display: grid;
+  gap: 0.14rem;
+  margin: 0.18rem 0;
+  padding: 0.42rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(24, 24, 27, 0.04);
+  letter-spacing: normal !important;
+  opacity: 1 !important;
+}
+
+.ai-chat-outline-preview i {
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 620;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ai-chat-message-meta {
