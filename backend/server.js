@@ -45,7 +45,11 @@ const allowedOrigins = [
   'https://habitlearner.cn',
   'https://www.habitlearner.cn',
   'http://habitlearner.cn',
-  'http://www.habitlearner.cn'
+  'http://www.habitlearner.cn',
+  // Capacitor 手机端 WebView 来源
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost'
 ];
 
 // 添加环境变量中的额外域名
@@ -65,7 +69,7 @@ const corsOptions = {
     if (allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
       callback(null, true);
     } else {
-      callback(new Error('CORS not allowed'));
+      callback(null, false); // 不抛错，避免非白名单来源变成 500
     }
   },
   credentials: true,
@@ -126,7 +130,7 @@ const healthCheck = async (req, res) => {
     res.json({ 
       status: 'ok', 
       timestamp: new Date().toISOString(),
-      version: process.env.npm_package_version || '1.1.6',
+      version: process.env.npm_package_version || '1.1.7',
       environment: process.env.NODE_ENV || 'development',
       database: 'connected'
     });
