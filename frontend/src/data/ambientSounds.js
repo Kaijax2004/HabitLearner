@@ -15,7 +15,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "噪音",
         "categoryTitleEn": "Noise",
         "icon": "NO",
-        "src": "/ambient/moodist/noise/brown-noise.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/noise/brown-noise.wav",
         "defaultVolume": 56,
         "description": "噪音 ? Brown Noise",
         "fileType": "wav"
@@ -28,7 +28,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "噪音",
         "categoryTitleEn": "Noise",
         "icon": "NO",
-        "src": "/ambient/moodist/noise/pink-noise.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/noise/pink-noise.wav",
         "defaultVolume": 56,
         "description": "噪音 ? Pink Noise",
         "fileType": "wav"
@@ -41,7 +41,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "噪音",
         "categoryTitleEn": "Noise",
         "icon": "NO",
-        "src": "/ambient/moodist/noise/white-noise.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/noise/white-noise.wav",
         "defaultVolume": 56,
         "description": "噪音 ? White Noise",
         "fileType": "wav"
@@ -64,7 +64,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/heavy-rain.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/heavy-rain.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Heavy Rain",
         "fileType": "mp3"
@@ -77,7 +77,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/light-rain.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/light-rain.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Light Rain",
         "fileType": "mp3"
@@ -90,7 +90,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/rain-on-car-roof.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/rain-on-car-roof.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Rain On Car Roof",
         "fileType": "mp3"
@@ -103,7 +103,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/rain-on-leaves.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/rain-on-leaves.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Rain On Leaves",
         "fileType": "mp3"
@@ -116,7 +116,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/rain-on-tent.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/rain-on-tent.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Rain On Tent",
         "fileType": "mp3"
@@ -129,7 +129,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/rain-on-umbrella.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/rain-on-umbrella.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Rain On Umbrella",
         "fileType": "mp3"
@@ -142,7 +142,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/rain-on-window.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/rain-on-window.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Rain On Window",
         "fileType": "mp3"
@@ -155,7 +155,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "雨声",
         "categoryTitleEn": "Rain",
         "icon": "RA",
-        "src": "/ambient/moodist/rain/thunder.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/rain/thunder.mp3",
         "defaultVolume": 60,
         "description": "雨声 ? Thunder",
         "fileType": "mp3"
@@ -178,7 +178,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/campfire.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/campfire.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Campfire",
         "fileType": "mp3"
@@ -191,7 +191,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/droplets.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/droplets.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Droplets",
         "fileType": "mp3"
@@ -204,7 +204,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/howling-wind.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/howling-wind.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Howling Wind",
         "fileType": "mp3"
@@ -217,7 +217,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/jungle.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/jungle.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Jungle",
         "fileType": "mp3"
@@ -230,7 +230,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/river.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/river.mp3",
         "defaultVolume": 54,
         "description": "自然 ? River",
         "fileType": "mp3"
@@ -243,7 +243,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/walk-in-snow.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/walk-in-snow.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Walk In Snow",
         "fileType": "mp3"
@@ -256,7 +256,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/walk-on-gravel.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/walk-on-gravel.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Walk On Gravel",
         "fileType": "mp3"
@@ -269,7 +269,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/walk-on-leaves.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/walk-on-leaves.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Walk On Leaves",
         "fileType": "mp3"
@@ -282,7 +282,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/waterfall.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/waterfall.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Waterfall",
         "fileType": "mp3"
@@ -295,7 +295,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/waves.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/waves.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Waves",
         "fileType": "mp3"
@@ -308,7 +308,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/wind.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/wind.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Wind",
         "fileType": "mp3"
@@ -321,7 +321,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "自然",
         "categoryTitleEn": "Nature",
         "icon": "NT",
-        "src": "/ambient/moodist/nature/wind-in-trees.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/nature/wind-in-trees.mp3",
         "defaultVolume": 54,
         "description": "自然 ? Wind In Trees",
         "fileType": "mp3"
@@ -344,7 +344,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/beehive.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/beehive.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Beehive",
         "fileType": "mp3"
@@ -357,7 +357,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/birds.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/birds.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Birds",
         "fileType": "mp3"
@@ -370,7 +370,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/cat-purring.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/cat-purring.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Cat Purring",
         "fileType": "mp3"
@@ -383,7 +383,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/chickens.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/chickens.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Chickens",
         "fileType": "mp3"
@@ -396,7 +396,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/cows.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/cows.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Cows",
         "fileType": "mp3"
@@ -409,7 +409,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/crickets.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/crickets.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Crickets",
         "fileType": "mp3"
@@ -422,7 +422,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/crows.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/crows.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Crows",
         "fileType": "mp3"
@@ -435,7 +435,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/dog-barking.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/dog-barking.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Dog Barking",
         "fileType": "mp3"
@@ -448,7 +448,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/frog.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/frog.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Frog",
         "fileType": "mp3"
@@ -461,7 +461,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/horse-gallop.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/horse-gallop.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Horse Gallop",
         "fileType": "mp3"
@@ -474,7 +474,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/owl.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/owl.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Owl",
         "fileType": "mp3"
@@ -487,7 +487,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/seagulls.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/seagulls.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Seagulls",
         "fileType": "mp3"
@@ -500,7 +500,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/sheep.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/sheep.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Sheep",
         "fileType": "mp3"
@@ -513,7 +513,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/whale.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/whale.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Whale",
         "fileType": "mp3"
@@ -526,7 +526,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/wolf.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/wolf.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Wolf",
         "fileType": "mp3"
@@ -539,7 +539,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "动物",
         "categoryTitleEn": "Animals",
         "icon": "AN",
-        "src": "/ambient/moodist/animals/woodpecker.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/animals/woodpecker.mp3",
         "defaultVolume": 46,
         "description": "动物 ? Woodpecker",
         "fileType": "mp3"
@@ -562,7 +562,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "城市",
         "categoryTitleEn": "Urban",
         "icon": "UR",
-        "src": "/ambient/moodist/urban/ambulance-siren.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/urban/ambulance-siren.mp3",
         "defaultVolume": 50,
         "description": "城市 ? Ambulance Siren",
         "fileType": "mp3"
@@ -575,7 +575,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "城市",
         "categoryTitleEn": "Urban",
         "icon": "UR",
-        "src": "/ambient/moodist/urban/busy-street.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/urban/busy-street.mp3",
         "defaultVolume": 50,
         "description": "城市 ? Busy Street",
         "fileType": "mp3"
@@ -588,7 +588,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "城市",
         "categoryTitleEn": "Urban",
         "icon": "UR",
-        "src": "/ambient/moodist/urban/crowd.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/urban/crowd.mp3",
         "defaultVolume": 50,
         "description": "城市 ? Crowd",
         "fileType": "mp3"
@@ -601,7 +601,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "城市",
         "categoryTitleEn": "Urban",
         "icon": "UR",
-        "src": "/ambient/moodist/urban/fireworks.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/urban/fireworks.mp3",
         "defaultVolume": 50,
         "description": "城市 ? Fireworks",
         "fileType": "mp3"
@@ -614,7 +614,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "城市",
         "categoryTitleEn": "Urban",
         "icon": "UR",
-        "src": "/ambient/moodist/urban/highway.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/urban/highway.mp3",
         "defaultVolume": 50,
         "description": "城市 ? Highway",
         "fileType": "mp3"
@@ -627,7 +627,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "城市",
         "categoryTitleEn": "Urban",
         "icon": "UR",
-        "src": "/ambient/moodist/urban/road.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/urban/road.mp3",
         "defaultVolume": 50,
         "description": "城市 ? Road",
         "fileType": "mp3"
@@ -640,7 +640,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "城市",
         "categoryTitleEn": "Urban",
         "icon": "UR",
-        "src": "/ambient/moodist/urban/traffic.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/urban/traffic.mp3",
         "defaultVolume": 50,
         "description": "城市 ? Traffic",
         "fileType": "mp3"
@@ -663,7 +663,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/airport.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/airport.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Airport",
         "fileType": "mp3"
@@ -676,7 +676,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/cafe.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/cafe.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Cafe",
         "fileType": "mp3"
@@ -689,7 +689,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/carousel.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/carousel.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Carousel",
         "fileType": "mp3"
@@ -702,7 +702,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/church.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/church.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Church",
         "fileType": "mp3"
@@ -715,7 +715,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/construction-site.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/construction-site.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Construction Site",
         "fileType": "mp3"
@@ -728,7 +728,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/crowded-bar.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/crowded-bar.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Crowded Bar",
         "fileType": "mp3"
@@ -741,7 +741,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/laboratory.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/laboratory.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Laboratory",
         "fileType": "mp3"
@@ -754,7 +754,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/laundry-room.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/laundry-room.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Laundry Room",
         "fileType": "mp3"
@@ -767,7 +767,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/library.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/library.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Library",
         "fileType": "mp3"
@@ -780,7 +780,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/night-village.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/night-village.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Night Village",
         "fileType": "mp3"
@@ -793,7 +793,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/office.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/office.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Office",
         "fileType": "mp3"
@@ -806,7 +806,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/restaurant.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/restaurant.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Restaurant",
         "fileType": "mp3"
@@ -819,7 +819,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/subway-station.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/subway-station.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Subway Station",
         "fileType": "mp3"
@@ -832,7 +832,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/supermarket.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/supermarket.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Supermarket",
         "fileType": "mp3"
@@ -845,7 +845,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/temple.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/temple.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Temple",
         "fileType": "mp3"
@@ -858,7 +858,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "场景",
         "categoryTitleEn": "Places",
         "icon": "PL",
-        "src": "/ambient/moodist/places/underwater.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/places/underwater.mp3",
         "defaultVolume": 50,
         "description": "场景 ? Underwater",
         "fileType": "mp3"
@@ -881,7 +881,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "交通",
         "categoryTitleEn": "Transport",
         "icon": "TR",
-        "src": "/ambient/moodist/transport/airplane.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/transport/airplane.mp3",
         "defaultVolume": 48,
         "description": "交通 ? Airplane",
         "fileType": "mp3"
@@ -894,7 +894,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "交通",
         "categoryTitleEn": "Transport",
         "icon": "TR",
-        "src": "/ambient/moodist/transport/inside-a-train.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/transport/inside-a-train.mp3",
         "defaultVolume": 48,
         "description": "交通 ? Inside A Train",
         "fileType": "mp3"
@@ -907,7 +907,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "交通",
         "categoryTitleEn": "Transport",
         "icon": "TR",
-        "src": "/ambient/moodist/transport/rowing-boat.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/transport/rowing-boat.mp3",
         "defaultVolume": 48,
         "description": "交通 ? Rowing Boat",
         "fileType": "mp3"
@@ -920,7 +920,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "交通",
         "categoryTitleEn": "Transport",
         "icon": "TR",
-        "src": "/ambient/moodist/transport/sailboat.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/transport/sailboat.mp3",
         "defaultVolume": 48,
         "description": "交通 ? Sailboat",
         "fileType": "mp3"
@@ -933,7 +933,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "交通",
         "categoryTitleEn": "Transport",
         "icon": "TR",
-        "src": "/ambient/moodist/transport/submarine.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/transport/submarine.mp3",
         "defaultVolume": 48,
         "description": "交通 ? Submarine",
         "fileType": "mp3"
@@ -946,7 +946,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "交通",
         "categoryTitleEn": "Transport",
         "icon": "TR",
-        "src": "/ambient/moodist/transport/train.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/transport/train.mp3",
         "defaultVolume": 48,
         "description": "交通 ? Train",
         "fileType": "mp3"
@@ -969,7 +969,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/boiling-water.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/boiling-water.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Boiling Water",
         "fileType": "mp3"
@@ -982,7 +982,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/bubbles.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/bubbles.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Bubbles",
         "fileType": "mp3"
@@ -995,7 +995,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/ceiling-fan.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/ceiling-fan.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Ceiling Fan",
         "fileType": "mp3"
@@ -1008,7 +1008,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/clock.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/clock.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Clock",
         "fileType": "mp3"
@@ -1021,7 +1021,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/dryer.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/dryer.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Dryer",
         "fileType": "mp3"
@@ -1034,7 +1034,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/keyboard.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/keyboard.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Keyboard",
         "fileType": "mp3"
@@ -1047,7 +1047,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/morse-code.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/morse-code.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Morse Code",
         "fileType": "mp3"
@@ -1060,7 +1060,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/paper.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/paper.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Paper",
         "fileType": "mp3"
@@ -1073,7 +1073,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/singing-bowl.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/singing-bowl.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Singing Bowl",
         "fileType": "mp3"
@@ -1086,7 +1086,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/slide-projector.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/slide-projector.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Slide Projector",
         "fileType": "mp3"
@@ -1099,7 +1099,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/tuning-radio.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/tuning-radio.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Tuning Radio",
         "fileType": "mp3"
@@ -1112,7 +1112,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/typewriter.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/typewriter.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Typewriter",
         "fileType": "mp3"
@@ -1125,7 +1125,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/vinyl-effect.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/vinyl-effect.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Vinyl Effect",
         "fileType": "mp3"
@@ -1138,7 +1138,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/washing-machine.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/washing-machine.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Washing Machine",
         "fileType": "mp3"
@@ -1151,7 +1151,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/wind-chimes.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/wind-chimes.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Wind Chimes",
         "fileType": "mp3"
@@ -1164,7 +1164,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "物件",
         "categoryTitleEn": "Things",
         "icon": "TH",
-        "src": "/ambient/moodist/things/windshield-wipers.mp3",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/windshield-wipers.mp3",
         "defaultVolume": 44,
         "description": "物件 ? Windshield Wipers",
         "fileType": "mp3"
@@ -1187,7 +1187,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "双耳节拍",
         "categoryTitleEn": "Binaural",
         "icon": "BI",
-        "src": "/ambient/moodist/binaural/binaural-alpha.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/binaural/binaural-alpha.wav",
         "defaultVolume": 38,
         "description": "双耳节拍 ? Binaural Alpha",
         "fileType": "wav"
@@ -1200,7 +1200,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "双耳节拍",
         "categoryTitleEn": "Binaural",
         "icon": "BI",
-        "src": "/ambient/moodist/binaural/binaural-beta.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/binaural/binaural-beta.wav",
         "defaultVolume": 38,
         "description": "双耳节拍 ? Binaural Beta",
         "fileType": "wav"
@@ -1213,7 +1213,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "双耳节拍",
         "categoryTitleEn": "Binaural",
         "icon": "BI",
-        "src": "/ambient/moodist/binaural/binaural-delta.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/binaural/binaural-delta.wav",
         "defaultVolume": 38,
         "description": "双耳节拍 ? Binaural Delta",
         "fileType": "wav"
@@ -1226,7 +1226,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "双耳节拍",
         "categoryTitleEn": "Binaural",
         "icon": "BI",
-        "src": "/ambient/moodist/binaural/binaural-gamma.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/binaural/binaural-gamma.wav",
         "defaultVolume": 38,
         "description": "双耳节拍 ? Binaural Gamma",
         "fileType": "wav"
@@ -1239,7 +1239,7 @@ export const ambientSoundCatalog = [
         "categoryTitleZh": "双耳节拍",
         "categoryTitleEn": "Binaural",
         "icon": "BI",
-        "src": "/ambient/moodist/binaural/binaural-theta.wav",
+        "src": "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/binaural/binaural-theta.wav",
         "defaultVolume": 38,
         "description": "双耳节拍 ? Binaural Theta",
         "fileType": "wav"
