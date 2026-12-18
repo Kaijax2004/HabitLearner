@@ -11,7 +11,7 @@
           <div class="route-loading-orbit">
             <span class="route-loading-ring"></span>
             <span class="route-loading-satellite"></span>
-            <img class="route-loading-mark" src="/favicon.svg" alt="" />
+            <img class="route-loading-mark" src="/favicon.png" alt="" />
           </div>
           <div class="route-loading-brand">
             <span class="route-loading-name">习知</span>
