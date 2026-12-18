@@ -1,7 +1,7 @@
 import api, { storage } from './index.js'
 import { encrypt } from '../utils/encryption.js'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
+import { API_BASE_URL } from '../utils/apiBase.js'
 // 快捷登录只保留 QQ / 微信 / GitHub / 谷歌
 const SOCIAL_TYPE_MAP = { qq: 'qq', wechat: 'wx', wx: 'wx', google: 'google', github: 'github' }
 

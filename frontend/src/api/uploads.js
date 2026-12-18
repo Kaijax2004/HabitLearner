@@ -1,4 +1,5 @@
 import api from './index.js'
+import { API_BASE_URL } from '../utils/apiBase.js'
 
 const uploadWithProgress = async (endpoint, file, progressCallback) => {
   const formData = new FormData()
@@ -7,7 +8,6 @@ const uploadWithProgress = async (endpoint, file, progressCallback) => {
   try {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
       const url = `${API_BASE_URL}${endpoint}`
 
       xhr.open('POST', url)

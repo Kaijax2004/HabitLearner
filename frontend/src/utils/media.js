@@ -1,6 +1,8 @@
 const ABSOLUTE_MEDIA_RE = /^(data:|blob:|https?:\/\/|\/\/)/i
 
-const getApiBaseUrl = () => import.meta.env.VITE_API_BASE_URL || '/api'
+import { API_BASE_URL } from './apiBase.js'
+
+const getApiBaseUrl = () => API_BASE_URL
 
 const getAbsoluteBaseUrl = () => {
   if (typeof window === 'undefined') return 'http://localhost'
