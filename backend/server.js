@@ -126,7 +126,7 @@ const healthCheck = async (req, res) => {
     res.json({ 
       status: 'ok', 
       timestamp: new Date().toISOString(),
-      version: process.env.npm_package_version || '1.0.0',
+      version: process.env.npm_package_version || '1.1.0',
       environment: process.env.NODE_ENV || 'development',
       database: 'connected'
     });
@@ -225,7 +225,7 @@ const startServer = async () => {
     }
 
     startResidentScanner(); // AI 常驻·规则层定时扫描（零模型成本）
-    const server = app.listen(PORT, process.env.HOST || 'localhost', () => {
+    const server = app.listen(PORT, 'localhost', () => {
       Logger.info('Server started successfully', {
         port: PORT,
         environment: process.env.NODE_ENV || 'development',
