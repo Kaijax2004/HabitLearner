@@ -1,5 +1,10 @@
 {
-  "version": "0.3.3",
-  "url": "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.3.3.zip",
-  "checksum": "1d52611bec2abd922415700023ccf73c7cb1af593a143b37febe4bfcc40e8543"
+  "version": "0.3.4",
+  "url": "https://cdn.statically.io/gh/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.3.4.zip",
+  "urls": [
+    "https://habitlearner.cn/mobile/bundle-0.3.4.zip",
+    "https://cdn.statically.io/gh/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.3.4.zip",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.3.4.zip"
+  ],
+  "checksum": "b4dd7ffe0d66537dc2fed13f18efe46d8841dcb30fef5c255a170344b1686983"
 }
