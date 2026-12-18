@@ -2819,4 +2819,26 @@ onBeforeUnmount(() => {
   .auth-mode-indicator, .auth-method-indicator { transition: none; }
 }
 
+/* ===== 登录卡窄宽修复（2026-12-18） ===== */
+.auth-ambient { opacity: .35; mask-image: radial-gradient(ellipse 70% 60% at 18% 0%, #000 0%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse 70% 60% at 18% 0%, #000 0%, transparent 70%); }
+.auth-layout { grid-template-columns: minmax(0, 1fr) 440px; column-gap: clamp(2rem, 3.5vw, 3.5rem); padding-inline: clamp(1.5rem, 3vw, 2.5rem); box-sizing: border-box; }
+.auth-intro { padding-inline: 0; }
+.auth-entry { padding-inline: 0; justify-content: stretch; }
+.auth-form-shell { width: 100%; max-width: 440px; min-width: 0; box-sizing: border-box; margin-inline: auto; }
+.auth-mode-segment, .auth-method-tabs { height: 52px; box-sizing: border-box; }
+.auth-mode-option, .auth-method-tab { height: 42px; min-height: 42px; padding: 0 8px; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
+.auth-input { border-radius: 14px; padding-inline: 1rem; }
+.primary-button, .secondary-button, .auth-social-button { border-radius: 14px; }
+.auth-social-button { padding-inline: .75rem; gap: .5rem; }
+.auth-social-label { overflow: visible; text-overflow: clip; white-space: nowrap; }
+.auth-entry-header h2 { white-space: nowrap; }
+@media (max-width: 1023px) {
+  .auth-layout { grid-template-columns: 1fr; padding-inline: 1.25rem; }
+  .auth-form-shell { max-width: 440px; }
+}
+@media (max-width: 640px) {
+  .auth-layout { padding-inline: 1rem; }
+  .auth-entry-header h2 { white-space: normal; }
+}
+
 </style>

@@ -1,4 +1,4 @@
-﻿const { WorkspaceAiProvider } = require('../models');
+const { WorkspaceAiProvider } = require('../models');
 const {
   normalizeProviderDraft,
   providerCatalog,
@@ -28,7 +28,10 @@ const buildProviderDebug = (error = {}) => {
     base_url: error.requestDebug.base_url,
     endpointPath: error.requestDebug.endpointPath,
     requestUrl: error.requestDebug.requestUrl,
-    model: error.requestDebug.model
+    model: error.requestDebug.model,
+    hint: error.hint || null,
+    diagnosis: error.diagnosis || null,
+    protocolFallback: error.protocolFallback || null
   };
 };
 
@@ -139,7 +142,7 @@ const testProvider = async (req, res) => {
         { role: 'system', content: '你是 HabitLearner 的 HabitLearner 模型引擎连通性测试助手。只用中文回复一句话。' },
         { role: 'user', content: '请回复：连接正常。' }
       ],
-      maxTokens: 80,
+      maxTokens: 1024, // 推理模型预算下限，避免 reasoning 吃光导致空响应误报
       temperature: 0
     });
 
@@ -154,9 +157,10 @@ const testProvider = async (req, res) => {
       success: true,
       data: {
         provider: result.provider,
-        sample: result.content || '连接正常。'
+        sample: result.content || '连接正常。',
+        ...(result.protocolFallback ? { protocolFallback: result.protocolFallback, warning: result.warning } : {})
       },
-      message: '供应商连接正常',
+      message: result.protocolFallback ? '连接正常，但协议需要调整' : '供应商连接正常',
       code: 200
     });
   } catch (error) {

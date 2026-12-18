@@ -71,9 +71,10 @@
             <label class="field">
               <span>上游协议</span>
               <select v-model="aiProviderForm.protocol" class="input-apple" @change="applyAiProtocolDefaults">
-                <option value="openai_responses">Responses API</option>
+                <option value="openai_responses" :disabled="selectedModelSupportsResponses === false">Responses API{{ selectedModelSupportsResponses === false ? '（当前模型不支持）' : '' }}</option>
                 <option value="openai_chat">Chat Completions</option>
               </select>
+              <small v-if="selectedModelSupportsResponses === false">上游模型列表标注该模型不支持 Responses API，已自动切到 Chat Completions。</small>
             </label>
 
             <label class="field full">
@@ -271,7 +272,8 @@ const aiProviderModelOptions = computed(() => {
     map.set(id, {
       id,
       name: model.name || id,
-      owned_by: model.owned_by || ''
+      owned_by: model.owned_by || '',
+      supports_responses: typeof model.supports_responses === 'boolean' ? model.supports_responses : null
     })
   })
 
@@ -283,6 +285,19 @@ const aiProviderModelHint = computed(() => {
   if (aiProviderModels.value.length) return `已读取 ${aiProviderModels.value.length} 个模型，也可以继续手动输入模型名。`
   return '如果上游不支持 /models，可以直接手动填写模型名后保存并测试。'
 })
+
+const selectedModelSupportsResponses = computed(() => {
+  const current = String(aiProviderForm.value.model || '').trim()
+  const hit = aiProviderModels.value.find((model) => model.id === current)
+  return typeof hit?.supports_responses === 'boolean' ? hit.supports_responses : null
+})
+
+const enforceProtocolSupport = () => {
+  if (selectedModelSupportsResponses.value === false && aiProviderForm.value.protocol === 'openai_responses') {
+    aiProviderForm.value.protocol = 'openai_chat'
+    warning('已自动切换协议', { description: '该模型不支持 Responses API，已切到 Chat Completions，保存后生效。' })
+  }
+}
 
 const getProtocolLabel = (protocol) => (
   protocol === 'openai_responses' ? 'Responses API' : 'Chat Completions'
@@ -351,7 +366,7 @@ const getErrorDescription = (err, fallback) => {
   if (debug?.requestUrl) {
     lastDebugInfo.value = `${debug.protocol || ''} · ${debug.requestUrl} · ${debug.model || ''}`
   }
-  return err?.error || err?.message || fallback
+  return debug?.hint || err?.error || err?.message || fallback
 }
 
 const loadAiProviders = async () => {
@@ -406,6 +421,7 @@ const refreshAiProviderModels = async () => {
     const hasCurrent = aiProviderModels.value.some((model) => model.id === current)
     if (!current || !hasCurrent) aiProviderForm.value.model = aiProviderModels.value[0].id
 
+    enforceProtocolSupport()
     success('模型列表已更新', {
       description: `已读取 ${aiProviderModels.value.length} 个模型。`
     })
@@ -501,9 +517,16 @@ const testAiProviderConfig = async (providerId) => {
       throw response
     }
     lastDebugInfo.value = ''
-    success('供应商连接正常', {
-      description: response.data?.sample || '模型已返回测试内容。'
-    })
+    if (response.data?.protocolFallback) {
+      if (aiProviderForm.value.id === providerId) aiProviderForm.value.protocol = 'openai_chat'
+      warning('连接正常，但协议需要调整', {
+        description: response.data.warning || '已自动改用 Chat Completions，请把上游协议改为 Chat Completions 后保存。'
+      })
+    } else {
+      success('供应商连接正常', {
+        description: response.data?.sample || '模型已返回测试内容。'
+      })
+    }
     await loadAiProviders()
   } catch (err) {
     showError('供应商连接失败', {
