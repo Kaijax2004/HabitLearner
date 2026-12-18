@@ -30,7 +30,7 @@
     >
       <div class="space-y-1">
         <div v-for="(item, index) in items" :key="index" class="group/item flex items-start gap-2">
-          <div class="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">
+          <div class="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center text-sm text-muted-foreground">
             <span v-if="listType === 'ordered'">{{ index + 1 }}.</span>
             <span v-else class="h-1.5 w-1.5 rounded-full bg-current"></span>
           </div>
@@ -52,7 +52,7 @@
           </div>
 
           <button
-            class="flex h-5 w-5 items-center justify-center rounded text-zinc-400 opacity-0 transition-all duration-150 group-hover/item:opacity-100 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
+            class="flex h-5 w-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-all duration-150 group-hover/item:opacity-100 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
             title="删除列表项"
             @click="removeItem(index)"
           >
@@ -63,7 +63,7 @@
         </div>
       </div>
 
-      <div v-if="!items.length" class="py-4 text-center text-zinc-500 dark:text-zinc-400">
+      <div v-if="!items.length" class="py-4 text-center text-muted-foreground">
         点击上方按钮添加列表项
       </div>
     </div>

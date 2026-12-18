@@ -9,9 +9,9 @@
           <option value="github_gist">GitHub Gist</option>
           <option value="maps">Maps</option>
         </select>
-        <input :value="model.title" class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white" placeholder="标题" @input="(event) => patch({ title: event.target.value })" />
+        <input :value="model.title" class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white" placeholder="标题" @input="(event) => patch({ title: event.target.value })" />
       </div>
-      <input :value="model.url" class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white" placeholder="粘贴 URL" @input="(event) => patch({ url: event.target.value })" />
+      <input :value="model.url" class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white" placeholder="粘贴 URL" @input="(event) => patch({ url: event.target.value })" />
       <iframe v-if="canEmbed" :src="model.url" class="h-72 w-full rounded-2xl border border-zinc-200 dark:border-zinc-800" loading="lazy"></iframe>
       <a v-if="model.url" :href="model.url" target="_blank" rel="noreferrer" class="inline-flex w-fit rounded-full bg-zinc-950 px-3 py-1.5 text-xs text-white dark:bg-white dark:text-zinc-950">打开链接</a>
     </div>

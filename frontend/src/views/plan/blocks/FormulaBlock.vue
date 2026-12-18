@@ -2,10 +2,10 @@
   <div class="relative group formula-block">
     <div class="min-h-[2.5rem] p-2 rounded-lg hover:bg-zinc-50/30 dark:hover:bg-zinc-800/20 transition-all duration-200">
       <div class="flex items-center gap-2 mb-2">
-        <svg class="w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
         </svg>
-        <span class="text-xs text-zinc-500 dark:text-zinc-400">数学公式</span>
+        <span class="text-xs text-muted-foreground">数学公式</span>
       </div>
       <input 
         v-model="model.latex" 

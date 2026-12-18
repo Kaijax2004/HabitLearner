@@ -147,7 +147,7 @@ const handlePreviewKeydown = (event) => {
 }
 
 .lazy-rich-preview-empty {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .lazy-rich-preview:hover,

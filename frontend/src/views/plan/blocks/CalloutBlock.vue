@@ -11,7 +11,7 @@
         <svg v-else-if="model.variant === 'error'" class="h-5 w-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        <svg v-else class="h-5 w-5 text-zinc-500 dark:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg v-else class="h-5 w-5 text-muted-foreground dark:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       </div>
@@ -20,7 +20,7 @@
         ref="textareaRef"
         :value="model.text"
         data-ai-field="text"
-        class="min-h-[1.25rem] w-full resize-none overflow-hidden bg-transparent text-sm leading-relaxed text-zinc-900 outline-none placeholder:text-zinc-400 dark:text-white dark:placeholder:text-zinc-500"
+        class="min-h-[1.25rem] w-full resize-none overflow-hidden bg-transparent text-sm leading-relaxed text-zinc-900 outline-none placeholder:text-muted-foreground dark:text-white dark:placeholder:text-zinc-400"
         placeholder="提示内容"
         rows="1"
         style="line-height: 1.65; font-family: inherit;"

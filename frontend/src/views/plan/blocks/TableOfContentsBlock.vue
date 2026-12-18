@@ -6,7 +6,7 @@
         {{ item.text || '未命名标题' }}
       </button>
     </div>
-    <div v-else class="text-sm text-zinc-400">当前页面还没有标题</div>
+    <div v-else class="text-sm text-muted-foreground">当前页面还没有标题</div>
   </div>
 </template>
 

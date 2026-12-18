@@ -74,7 +74,7 @@
         </tbody>
       </table>
 
-      <div v-if="!rows.length" class="py-4 text-center text-zinc-500 dark:text-zinc-400">
+      <div v-if="!rows.length" class="py-4 text-center text-muted-foreground">
         点击上方按钮添加表格内容
       </div>
     </div>

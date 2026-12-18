@@ -4,7 +4,7 @@
       <input
         :value="model.syncKey"
         data-ai-field="syncKey"
-        class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white"
+        class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white"
         placeholder="同步键"
         @focus="emit('focus')"
         @blur="emit('blur')"
@@ -24,7 +24,7 @@
       v-if="roleModel === 'source'"
       :value="model.text"
       data-ai-field="text"
-      class="min-h-[4rem] w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white"
+      class="min-h-[4rem] w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white"
       placeholder="同步内容"
       @focus="emit('focus')"
       @blur="emit('blur')"

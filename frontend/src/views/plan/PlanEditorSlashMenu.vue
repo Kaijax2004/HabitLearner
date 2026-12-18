@@ -89,7 +89,7 @@ watch(() => [props.commandMenu.highlight, props.commandMenu.show], async () => {
 }
 .dark .slash-search { border-color: rgb(63 63 70); }
 .slash-list { overflow-y: auto; min-height: 0; }
-.slash-group-label { padding: 10px 10px 4px; font-size: 11px; font-weight: 600; color: rgb(161 161 170); }
+.slash-group-label { padding: 10px 10px 4px; font-size: 11px; font-weight: 600; color: var(--workbench-text-muted); }
 .slash-item {
   display: flex; width: 100%; align-items: center; gap: 10px; border: 0;
   border-radius: 8px; background: transparent; padding: 6px 8px; text-align: left; cursor: pointer;
@@ -107,6 +107,6 @@ watch(() => [props.commandMenu.highlight, props.commandMenu.show], async () => {
 .slash-item-text span:last-child { font-size: 12px; color: rgb(113 113 122); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dark .slash-item-text span:first-child { color: white; }
 .slash-empty { padding: 24px; text-align: center; font-size: 14px; color: rgb(113 113 122); }
-.slash-footer { padding: 8px 10px 4px; font-size: 11px; color: rgb(161 161 170); border-top: 1px solid rgba(228,228,231,.7); margin-top: 4px; }
+.slash-footer { padding: 8px 10px 4px; font-size: 11px; color: var(--workbench-text-muted); border-top: 1px solid rgba(228,228,231,.7); margin-top: 4px; }
 .dark .slash-footer { border-color: rgb(39 39 42); }
 </style>

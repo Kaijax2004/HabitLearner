@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-2xl border border-zinc-200 bg-white px-4 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
     <div class="flex flex-wrap items-center gap-2">
-      <input :value="model.title" class="min-w-40 flex-1 rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white" placeholder="数据库标题" @input="(event) => patch({ title: event.target.value })" />
+      <input :value="model.title" class="min-w-40 flex-1 rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white" placeholder="数据库标题" @input="(event) => patch({ title: event.target.value })" />
       <select v-model="viewModel" class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none dark:border-zinc-700 dark:text-white">
         <option value="table">表格视图</option>
         <option value="board">看板视图</option>
@@ -50,13 +50,13 @@
         <div v-for="row in rows" :key="row.id" class="rounded-2xl border border-zinc-200 p-3 dark:border-zinc-800">
           <div class="mb-2 h-32 rounded-xl bg-zinc-100 dark:bg-zinc-800"></div>
           <div class="text-sm font-medium">{{ row.title || '未命名条目' }}</div>
-          <div class="text-xs text-zinc-500">{{ row.note || row.status || '无说明' }}</div>
+          <div class="text-xs text-muted-foreground">{{ row.note || row.status || '无说明' }}</div>
         </div>
       </div>
 
       <div v-else-if="viewModel === 'calendar'" class="space-y-2">
         <div v-for="item in calendarItems" :key="item.id" class="rounded-xl border border-zinc-200 px-3 py-2 dark:border-zinc-800">
-          <div class="text-xs text-zinc-500">{{ item.date || '未安排日期' }}</div>
+          <div class="text-xs text-muted-foreground">{{ item.date || '未安排日期' }}</div>
           <div class="text-sm font-medium">{{ item.title || '未命名条目' }}</div>
         </div>
       </div>
@@ -65,7 +65,7 @@
         <div v-for="item in timelineItems" :key="item.id" class="flex gap-3">
           <div class="mt-2 h-2 w-2 rounded-full bg-zinc-950 dark:bg-white"></div>
           <div class="flex-1 rounded-xl border border-zinc-200 px-3 py-2 dark:border-zinc-800">
-            <div class="text-xs text-zinc-500">{{ item.date || '未安排日期' }}</div>
+            <div class="text-xs text-muted-foreground">{{ item.date || '未安排日期' }}</div>
             <div class="text-sm font-medium">{{ item.title || '未命名条目' }}</div>
           </div>
         </div>

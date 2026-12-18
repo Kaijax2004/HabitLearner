@@ -11,7 +11,7 @@
           <input
             :value="model.pageTitle"
             data-ai-field="pageTitle"
-            class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white"
+            class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white"
             placeholder="显示名称"
             @input="(event) => patch({ pageTitle: event.target.value })"
             @focus="emit('focus')"
@@ -21,7 +21,7 @@
         <input
           :value="model.note"
           data-ai-field="note"
-          class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white"
+          class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white"
           placeholder="备注"
           @input="(event) => patch({ note: event.target.value })"
           @focus="emit('focus')"

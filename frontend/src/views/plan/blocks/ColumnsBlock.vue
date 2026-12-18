@@ -1,6 +1,6 @@
 <template>
   <BaseCard>
-    <div class="mb-2 flex items-center gap-2 text-xs text-zinc-500">
+    <div class="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
       <span>多列布局</span>
       <select :value="model.cols" class="w-24 rounded border bg-transparent px-2 py-1 text-xs" @change="setCols(Number($event.target.value) || 2)">
         <option :value="2">2 列</option>
@@ -10,7 +10,7 @@
 
     <div :class="gridClass" class="gap-3">
       <div v-for="(column, idx) in model.columns" :key="idx" class="space-y-2 rounded border border-zinc-200 p-2 dark:border-zinc-700">
-        <div class="flex items-center justify-between text-xs text-zinc-500">
+        <div class="flex items-center justify-between text-xs text-muted-foreground">
           <span>第 {{ idx + 1 }} 列</span>
           <button class="rounded px-2 py-0.5 hover:bg-zinc-100 dark:hover:bg-zinc-800" type="button" @click="addItem(idx)">+ 添加文本项</button>
         </div>

@@ -6,13 +6,13 @@
           <span class="h-2 w-2 rounded-full" :class="saveDotClass"></span>
           <span>{{ saveStatusText }}</span>
         </span>
-        <span class="text-xs text-zinc-400">{{ blockCount }} 块 · {{ wordCount }} 字</span>
+        <span class="text-xs text-muted-foreground">{{ blockCount }} 块 · {{ wordCount }} 字</span>
         <span
           v-if="selectedBlockCount"
           class="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
         >
           <span>已选 {{ selectedBlockCount }} 块</span>
-          <button type="button" class="text-xs text-zinc-500 hover:text-zinc-950 dark:hover:text-white" @click="$emit('clear-selection')">清空</button>
+          <button type="button" class="text-xs text-muted-foreground hover:text-zinc-950 dark:hover:text-white" @click="$emit('clear-selection')">清空</button>
         </span>
         <button v-if="planId" type="button" class="btn-ghost px-3 py-2 text-sm" @click="$emit('open-unscheduled')">
           待安排池 {{ unscheduledCount }}
@@ -24,7 +24,7 @@
         </button>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+      <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span class="rounded-full bg-zinc-100 px-2.5 py-1 dark:bg-zinc-900">{{ statusLabel }}</span>
         <span class="rounded-full bg-zinc-100 px-2.5 py-1 dark:bg-zinc-900">{{ priorityLabel }}</span>
         <span class="rounded-full bg-zinc-100 px-2.5 py-1 dark:bg-zinc-900">{{ typeLabel }}</span>
@@ -184,7 +184,7 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
 }
 
 .plan-title-input::placeholder {
-  color: #a1a1aa;
+  color: var(--workbench-text-muted);
 }
 
 .plan-meta-field {
@@ -238,7 +238,7 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
 }
 .plan-property:hover { background: rgba(244,244,245,.8); }
 .dark .plan-property:hover { background: rgba(39,39,42,.6); }
-.plan-property > span { color: #a1a1aa; font-size: 13px; }
+.plan-property > span { color: var(--workbench-text-muted); font-size: 13px; }
 .plan-property select, .plan-property input {
   border: 0; background: transparent; color: inherit; font-size: 14px;
   padding: 4px 6px; border-radius: 6px; outline: none; width: 100%; min-width: 0;

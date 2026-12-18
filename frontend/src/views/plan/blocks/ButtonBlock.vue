@@ -4,7 +4,7 @@
       <input
         :value="model.label"
         data-ai-field="label"
-        class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white"
+        class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white"
         placeholder="按钮文案"
         @focus="emit('focus')"
         @blur="emit('blur')"
@@ -24,7 +24,7 @@
     <input
       :value="model.url"
       data-ai-field="url"
-      class="mt-3 w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white"
+      class="mt-3 w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white"
       placeholder="跳转链接"
       @focus="emit('focus')"
       @blur="emit('blur')"

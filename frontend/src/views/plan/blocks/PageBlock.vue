@@ -6,7 +6,7 @@
         <input
           :value="model.title"
           data-ai-field="title"
-          class="w-full bg-transparent text-lg font-semibold text-zinc-950 outline-none placeholder:text-zinc-400 dark:text-white dark:placeholder:text-zinc-500"
+          class="w-full bg-transparent text-lg font-semibold text-zinc-950 outline-none placeholder:text-muted-foreground dark:text-white dark:placeholder:text-zinc-400"
           placeholder="页面标题"
           @focus="emit('focus')"
           @blur="emit('blur')"
@@ -16,7 +16,7 @@
         <textarea
           :value="model.summary"
           data-ai-field="summary"
-          class="min-h-[3.2rem] w-full resize-none bg-transparent text-sm leading-relaxed text-zinc-600 outline-none placeholder:text-zinc-400 dark:text-zinc-300 dark:placeholder:text-zinc-500"
+          class="min-h-[3.2rem] w-full resize-none bg-transparent text-sm leading-relaxed text-zinc-600 outline-none placeholder:text-muted-foreground dark:text-zinc-300 dark:placeholder:text-zinc-400"
           placeholder="页面摘要"
           @focus="emit('focus')"
           @blur="emit('blur')"

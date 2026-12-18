@@ -4,7 +4,7 @@
       <!-- Toggle Button -->
       <button 
         @click="toggleOpen"
-        class="w-6 h-6 mt-0.5 flex items-center justify-center rounded hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-500 transition-colors"
+        class="w-6 h-6 mt-0.5 flex items-center justify-center rounded hover:bg-zinc-200 dark:hover:bg-zinc-700 text-muted-foreground transition-colors"
       >
         <svg 
           class="w-4 h-4 transition-transform duration-200"
@@ -21,7 +21,7 @@
         <!-- Title Input -->
         <input 
           v-model="model.title" 
-          class="w-full bg-transparent outline-none font-medium text-zinc-900 dark:text-zinc-100 placeholder-zinc-400"
+          class="w-full bg-transparent outline-none font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-muted-foreground"
           placeholder="折叠标题 (输入 /)" 
           @keydown="onTitleKeydown"
           @focus="onFocus"
@@ -32,7 +32,7 @@
         <div v-show="model.open" class="mt-2 pl-1">
           <textarea 
             v-model="model.text" 
-            class="w-full bg-transparent outline-none resize-none text-sm text-zinc-700 dark:text-zinc-300 placeholder-zinc-400" 
+            class="w-full bg-transparent outline-none resize-none text-sm text-zinc-700 dark:text-zinc-300 placeholder:text-muted-foreground" 
             placeholder="折叠内容..."
             rows="1"
             @input="onContentInput"

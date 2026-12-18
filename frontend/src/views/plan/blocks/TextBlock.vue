@@ -791,7 +791,7 @@ onBeforeUnmount(() => {
 
 .text-editor:empty::before {
   content: attr(data-placeholder);
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   pointer-events: none;
 }
 

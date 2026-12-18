@@ -384,7 +384,7 @@ onMounted(() => {
 }
 
 .code-block-textarea::placeholder {
-  color: rgba(161, 161, 170, 0.75);
+  color: var(--workbench-text-muted);
 }
 
 .code-block-textarea::selection {

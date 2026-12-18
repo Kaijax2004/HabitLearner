@@ -588,7 +588,7 @@ const onBlur = () => { isFocused.value = false; if (!linkEditing.value) toolbar.
 }
 .notion-editable[data-empty="true"]::before {
   content: attr(data-placeholder);
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   pointer-events: none;
 }
 .notion-h1 { font-size: 30px; font-weight: 700; line-height: 1.3; margin-top: 0.55em; padding: 3px 2px 4px; }
@@ -603,7 +603,7 @@ const onBlur = () => { isFocused.value = false; if (!linkEditing.value) toolbar.
 }
 .notion-checkbox.done { background: rgb(37 99 235); border-color: rgb(37 99 235); }
 .notion-checkbox svg { width: 12px; height: 12px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; }
-.notion-todo-done { color: rgb(161 161 170); text-decoration: line-through; }
+.notion-todo-done { color: var(--workbench-text-muted); text-decoration: line-through; }
 .notion-quote { border-left: 3px solid currentColor; padding-left: 14px; margin: 4px 0; }
 .notion-callout {
   display: flex; gap: 10px; align-items: flex-start;

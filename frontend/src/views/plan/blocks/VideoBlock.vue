@@ -8,7 +8,7 @@
         </button>
         <button type="button" class="rounded-full border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300" :disabled="isUploading" @click="clearVideo">移除</button>
       </div>
-      <input :value="model.title" class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white" placeholder="视频标题" @input="(event) => patch({ title: event.target.value })" />
+      <input :value="model.title" class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white" placeholder="视频标题" @input="(event) => patch({ title: event.target.value })" />
       <div v-if="uploadError" class="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-500/10 dark:text-red-300">{{ uploadError }}</div>
     </div>
     <div
@@ -19,7 +19,7 @@
       @drop.prevent="onDrop"
     >
       <div class="text-sm text-zinc-600 dark:text-zinc-300">{{ isUploading ? '视频上传中...' : '点击上传视频或拖拽到此处' }}</div>
-      <div class="mt-1 text-xs text-zinc-400">支持 MP4、WebM、OGG</div>
+      <div class="mt-1 text-xs text-muted-foreground">支持 MP4、WebM、OGG</div>
       <div v-if="uploadError" class="mt-3 max-w-md rounded-xl bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-500/10 dark:text-red-300">{{ uploadError }}</div>
     </div>
     <input ref="fileInputRef" type="file" accept="video/*" class="hidden" @change="onFileChange" />

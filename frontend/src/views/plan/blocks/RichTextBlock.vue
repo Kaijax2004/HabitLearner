@@ -211,7 +211,7 @@ nextTick(() => {
 .rich-text-content :deep(.ProseMirror p.is-editor-empty:first-child::before) {
   float: left;
   height: 0;
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
   content: attr(data-placeholder);
   pointer-events: none;
 }
@@ -240,7 +240,7 @@ nextTick(() => {
   position: absolute;
   top: 0.55rem;
   left: 0.75rem;
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
   font-size: 0.875rem;
   pointer-events: none;
 }

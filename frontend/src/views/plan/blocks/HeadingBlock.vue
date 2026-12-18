@@ -4,7 +4,7 @@
       v-if="showLevelSelector"
       class="absolute -top-10 left-0 z-30 flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
     >
-      <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">级别</span>
+      <span class="text-xs font-medium text-muted-foreground">级别</span>
       <select
         v-model="levelModel"
         class="rounded-md border border-zinc-200 bg-transparent px-2 py-1 text-xs text-zinc-700 outline-none dark:border-zinc-700 dark:text-zinc-100"
@@ -25,7 +25,7 @@
         :value="model.text"
         data-ai-field="text"
         :class="inputClass"
-        class="w-full bg-transparent font-semibold text-zinc-950 outline-none placeholder:text-zinc-400 dark:text-white dark:placeholder:text-zinc-500"
+        class="w-full bg-transparent font-semibold text-zinc-950 outline-none placeholder:text-muted-foreground dark:text-white dark:placeholder:text-zinc-400"
         :placeholder="placeholder"
         style="line-height: 1.2; font-family: inherit;"
         @focus="onFocus"

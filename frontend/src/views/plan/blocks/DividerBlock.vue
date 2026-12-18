@@ -8,7 +8,7 @@
   >
     <div class="flex items-center gap-3">
       <div class="h-px flex-1 bg-zinc-300 dark:bg-zinc-700"></div>
-      <span class="text-meta uppercase tracking-label-lg text-zinc-400 dark:text-zinc-500">divider</span>
+      <span class="text-meta uppercase tracking-label-lg text-muted-foreground">divider</span>
       <div class="h-px flex-1 bg-zinc-300 dark:bg-zinc-700"></div>
     </div>
   </div>

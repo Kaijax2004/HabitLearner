@@ -6,7 +6,7 @@
         <button type="button" class="rounded-full bg-zinc-950 px-3 py-1.5 text-xs text-white dark:bg-white dark:text-zinc-950" @click="triggerFileInput">替换音频</button>
         <button type="button" class="rounded-full border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-300" @click="clearAudio">移除</button>
       </div>
-      <input :value="model.title" class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white" placeholder="音频标题" @input="(event) => patch({ title: event.target.value })" />
+      <input :value="model.title" class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white" placeholder="音频标题" @input="(event) => patch({ title: event.target.value })" />
     </div>
     <div
       v-else
@@ -16,7 +16,7 @@
       @drop.prevent="onDrop"
     >
       <div class="text-sm text-zinc-600 dark:text-zinc-300">点击上传音频或拖拽到此处</div>
-      <div class="mt-1 text-xs text-zinc-400">支持 MP3、WAV、M4A、OGG</div>
+      <div class="mt-1 text-xs text-muted-foreground">支持 MP3、WAV、M4A、OGG</div>
     </div>
     <input ref="fileInputRef" type="file" accept="audio/*" class="hidden" @change="onFileChange" />
   </div>

@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-2xl border border-zinc-200 bg-white px-4 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
     <div class="flex flex-wrap items-center gap-3">
-      <input :value="model.label" class="min-w-40 flex-1 rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white" placeholder="模板按钮文案" @input="(event) => patch({ label: event.target.value })" />
+      <input :value="model.label" class="min-w-40 flex-1 rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white" placeholder="模板按钮文案" @input="(event) => patch({ label: event.target.value })" />
       <select v-model="templateModel" class="rounded-xl border border-zinc-200 bg-transparent px-3 py-2 text-sm outline-none dark:border-zinc-700 dark:text-white">
         <option value="meeting">会议记录</option>
         <option value="project">项目推进</option>

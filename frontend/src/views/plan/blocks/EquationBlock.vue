@@ -1,10 +1,10 @@
 <template>
   <div class="rounded-2xl border border-zinc-200 bg-white px-4 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-    <div class="mb-2 text-xs uppercase tracking-label-lg text-zinc-400 dark:text-zinc-500">equation</div>
+    <div class="mb-2 text-xs uppercase tracking-label-lg text-muted-foreground">equation</div>
     <input
       :value="model.latex"
       data-ai-field="latex"
-      class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 font-mono text-sm outline-none placeholder:text-zinc-400 dark:border-zinc-700 dark:text-white"
+      class="w-full rounded-xl border border-zinc-200 bg-transparent px-3 py-2 font-mono text-sm outline-none placeholder:text-muted-foreground dark:border-zinc-700 dark:text-white"
       placeholder="输入 LaTeX 公式"
       @focus="emit('focus')"
       @blur="emit('blur')"
