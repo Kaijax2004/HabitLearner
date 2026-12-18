@@ -219,7 +219,7 @@ const onDrop = (event) => {
   border: 0;
   border-radius: 0.45rem;
   background: transparent;
-  color: #a1a1aa;
+  color: var(--workbench-text-muted);
   cursor: pointer;
   opacity: 0;
   transition: opacity 150ms ease, background 150ms ease;

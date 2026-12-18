@@ -3,7 +3,7 @@
     <div class="ai-panel-header">
             <div>
               <div class="text-lg font-semibold text-zinc-950 dark:text-white">Mentor-X 工作区</div>
-              <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">问答、图片和视频统一在这里处理，结果可以插入当前计划。</p>
+              <p class="mt-1 text-sm text-muted-foreground">问答、图片和视频统一在这里处理，结果可以插入当前计划。</p>
             </div>
             <div class="flex items-center gap-2">
               <button v-if="aiPanel.tab === 'chat'" type="button" class="ai-panel-new-chat" @click="resetAiWorkspaceChat">新对话</button>
@@ -195,7 +195,7 @@
                 </div>
 
                 <div v-if="aiImageResult" class="ai-result-card space-y-4">
-                  <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span class="ai-result-badge">已配置供应商</span>
                     <span>{{ aiImageResult.model }}</span>
                     <span>状态：{{ aiImageResult.status || 'queued' }}</span>
@@ -210,17 +210,17 @@
                   </div>
 
                   <div v-if="aiImageResult.timeline?.length" class="space-y-2">
-                    <div class="text-xs font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">状态时间线</div>
+                    <div class="text-xs font-medium uppercase tracking-label text-muted-foreground">状态时间线</div>
                     <div class="space-y-2">
                       <div v-for="event in aiImageResult.timeline" :key="event.id" class="ai-timeline-item">
                         <div class="ai-timeline-dot"></div>
                         <div class="min-w-0 flex-1">
                           <div class="flex flex-wrap items-center gap-2 text-sm text-zinc-800 dark:text-zinc-100">
                             <span>{{ event.message }}</span>
-                            <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ event.status }}</span>
-                            <span v-if="event.progress" class="text-xs text-zinc-500 dark:text-zinc-400">{{ event.progress }}%</span>
+                            <span class="text-xs text-muted-foreground">{{ event.status }}</span>
+                            <span v-if="event.progress" class="text-xs text-muted-foreground">{{ event.progress }}%</span>
                           </div>
-                          <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ formatAiVideoTimestamp(event.occurredAt) }}</div>
+                          <div class="text-xs text-muted-foreground">{{ formatAiVideoTimestamp(event.occurredAt) }}</div>
                         </div>
                       </div>
                     </div>
@@ -240,7 +240,7 @@
                   <div class="flex items-center justify-between gap-3">
                     <div>
                       <div class="text-sm font-medium text-zinc-900 dark:text-white">任务历史</div>
-                      <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">刷新页面后，仍可以恢复最近的生图任务。</p>
+                      <p class="mt-1 text-xs text-muted-foreground">刷新页面后，仍可以恢复最近的生图任务。</p>
                     </div>
                     <button type="button" class="btn-ghost px-3 py-2 text-xs" :disabled="aiImageHistoryLoading" @click="loadAiImageHistory({ restoreActive: true })">
                       {{ aiImageHistoryLoading ? '加载中...' : '刷新历史' }}
@@ -256,14 +256,14 @@
                     >
                       <div class="flex items-start justify-between gap-3">
                         <button type="button" class="min-w-0 flex-1 text-left" @click="restoreAiImageTask(item)">
-                          <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                          <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <span class="ai-result-badge">{{ item.model }}</span>
                             <span>{{ getAiImageModeLabel(item.mode) }}</span>
                             <span>状态：{{ item.status }}</span>
                             <span v-if="item.progress">进度：{{ item.progress }}%</span>
                           </div>
                           <div class="ai-history-prompt mt-2 text-left text-sm leading-6 text-zinc-800 dark:text-zinc-100">{{ item.prompt }}</div>
-                          <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+                          <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                             <span>{{ formatAiVideoTimestamp(item.createdAt) }}</span>
                             <span v-if="item.sourceImages?.length">素材 {{ item.sourceImages.length }} 张</span>
                             <span v-if="item.items?.length">已出图</span>
@@ -284,7 +284,7 @@
                     </div>
                   </div>
 
-                  <div v-else class="text-sm text-zinc-500 dark:text-zinc-400">
+                  <div v-else class="text-sm text-muted-foreground">
                     还没有可恢复的生图历史。
                   </div>
                 </div>
@@ -342,7 +342,7 @@
                       添加 URL
                     </button>
                   </div>
-                  <p class="text-xs leading-6 text-zinc-500 dark:text-zinc-400">
+                  <p class="text-xs leading-6 text-muted-foreground">
                     当前视频供应商通常需要公网可访问的图片 URL，不能直接使用本地路径或 data URL。
                   </p>
                 </label>
@@ -350,10 +350,10 @@
                 <label v-if="aiVideoMode !== 'text_to_video'" class="ai-upload-field">
                   <span>{{ aiVideoMode === 'keyframes' ? '上传并自动生成关键帧 URL' : '上传并自动生成参考图 URL' }}</span>
                   <input type="file" accept="image/*" :multiple="aiVideoMode === 'keyframes'" @change="handleAiVideoUploadFiles" />
-                  <p class="text-xs leading-6 text-zinc-500 dark:text-zinc-400">
+                  <p class="text-xs leading-6 text-muted-foreground">
                     系统会先上传图片并尝试生成可公网访问的 `publicUrl`。如果当前环境只能返回本地地址，当前供应商可能无法直接读取。
                   </p>
-                  <div v-if="aiVideoSourceUploading" class="text-xs text-zinc-500 dark:text-zinc-400">
+                  <div v-if="aiVideoSourceUploading" class="text-xs text-muted-foreground">
                     正在上传参考图 {{ aiVideoSourceUploadProgress }}%
                   </div>
                 </label>
@@ -384,7 +384,7 @@
                 </div>
 
                 <div v-if="aiVideoResult" class="ai-result-card space-y-4">
-                  <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span class="ai-result-badge">已配置供应商</span>
                     <span>{{ aiVideoResult.model }}</span>
                     <span>状态：{{ aiVideoResult.status || 'queued' }}</span>
@@ -393,7 +393,7 @@
 
                   <div class="rounded-2xl bg-zinc-100 p-3 dark:bg-zinc-950">
                     <video v-if="aiVideoResult.url" :src="aiVideoResult.url" class="ai-generated-video" controls playsinline />
-                    <div v-else class="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                    <div v-else class="py-8 text-center text-sm text-muted-foreground">
                       视频任务已提交，正在等待当前供应商返回结果...
                     </div>
                   </div>
@@ -407,17 +407,17 @@
                   </div>
 
                   <div v-if="aiVideoResult.timeline?.length" class="space-y-2">
-                    <div class="text-xs font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">状态时间线</div>
+                    <div class="text-xs font-medium uppercase tracking-label text-muted-foreground">状态时间线</div>
                     <div class="space-y-2">
                       <div v-for="event in aiVideoResult.timeline" :key="event.id" class="ai-timeline-item">
                         <div class="ai-timeline-dot"></div>
                         <div class="min-w-0 flex-1">
                           <div class="flex flex-wrap items-center gap-2 text-sm text-zinc-800 dark:text-zinc-100">
                             <span>{{ event.message }}</span>
-                            <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ event.status }}</span>
-                            <span v-if="event.progress" class="text-xs text-zinc-500 dark:text-zinc-400">{{ event.progress }}%</span>
+                            <span class="text-xs text-muted-foreground">{{ event.status }}</span>
+                            <span v-if="event.progress" class="text-xs text-muted-foreground">{{ event.progress }}%</span>
                           </div>
-                          <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ formatAiVideoTimestamp(event.occurredAt) }}</div>
+                          <div class="text-xs text-muted-foreground">{{ formatAiVideoTimestamp(event.occurredAt) }}</div>
                         </div>
                       </div>
                     </div>
@@ -437,7 +437,7 @@
                   <div class="flex items-center justify-between gap-3">
                     <div>
                       <div class="text-sm font-medium text-zinc-900 dark:text-white">任务历史</div>
-                      <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">刷新页面后，仍可以恢复最近的视频任务。</p>
+                      <p class="mt-1 text-xs text-muted-foreground">刷新页面后，仍可以恢复最近的视频任务。</p>
                     </div>
                     <button type="button" class="btn-ghost px-3 py-2 text-xs" :disabled="aiVideoHistoryLoading" @click="loadAiVideoHistory({ restoreActive: true })">
                       {{ aiVideoHistoryLoading ? '加载中...' : '刷新历史' }}
@@ -453,14 +453,14 @@
                     >
                       <div class="flex items-start justify-between gap-3">
                         <button type="button" class="min-w-0 flex-1 text-left" @click="restoreAiVideoTask(item)">
-                          <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                          <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <span class="ai-result-badge">{{ item.model }}</span>
                             <span>{{ getAiVideoModeLabel(item.mode) }}</span>
                             <span>状态：{{ item.status }}</span>
                             <span v-if="item.progress">进度：{{ item.progress }}%</span>
                           </div>
                           <div class="ai-history-prompt mt-2 text-left text-sm leading-6 text-zinc-800 dark:text-zinc-100">{{ item.prompt }}</div>
-                          <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+                          <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                             <span>{{ formatAiVideoTimestamp(item.createdAt) }}</span>
                             <span v-if="item.sourceImages?.length">素材 {{ item.sourceImages.length }} 张</span>
                             <span v-if="item.url">已出片</span>
@@ -481,7 +481,7 @@
                     </div>
                   </div>
 
-                  <div v-else class="text-sm text-zinc-500 dark:text-zinc-400">
+                  <div v-else class="text-sm text-muted-foreground">
                     还没有可恢复的视频历史。
                   </div>
                 </div>
@@ -960,7 +960,7 @@ const formatConversationTime = (value) => {
 .ai-chat-context-blocks span {
   width: 1.2rem;
   flex: 0 0 auto;
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   text-align: right;
 }
 
@@ -1098,7 +1098,7 @@ const formatConversationTime = (value) => {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   font-size: 0.62rem;
 }
 
@@ -1146,7 +1146,7 @@ const formatConversationTime = (value) => {
 }
 
 .ai-chat-composer-footer span {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   font-size: 0.65rem;
 }
 

@@ -16,7 +16,7 @@
                 </h3>
                 <button
                   @click="$emit('close')"
-                  class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+                  class="text-muted-foreground hover:text-zinc-600 dark:hover:text-zinc-300"
                 >
                   <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -30,10 +30,10 @@
                   v-model="searchQuery"
                   type="text"
                   placeholder="搜索模板..."
-                  class="w-full px-4 py-2 pl-10 text-sm border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white placeholder-zinc-500 dark:placeholder-zinc-400 focus:ring-2 focus:ring-zinc-950/15 dark:focus:ring-white/15 focus:border-zinc-500"
+                  class="w-full px-4 py-2 pl-10 text-sm border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white placeholder:text-muted-foreground focus:ring-2 focus:ring-zinc-950/15 dark:focus:ring-white/15 focus:border-zinc-500"
                 />
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg class="h-5 w-5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="h-5 w-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
                 </div>
@@ -57,11 +57,11 @@
               <!-- 模板列表 -->
               <div class="max-h-96 overflow-y-auto">
                 <div v-if="filteredTemplates.length === 0" class="text-center py-8">
-                  <svg class="mx-auto h-12 w-12 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="mx-auto h-12 w-12 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   <h3 class="mt-2 text-sm font-medium text-zinc-900 dark:text-zinc-100">未找到模板</h3>
-                  <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">尝试使用不同的关键词搜索</p>
+                  <p class="mt-1 text-sm text-muted-foreground">尝试使用不同的关键词搜索</p>
                 </div>
                 
                 <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -76,27 +76,27 @@
                         <h4 class="text-sm font-medium text-zinc-900 dark:text-zinc-100 group-hover:text-zinc-950 dark:group-hover:text-white">
                           {{ template.name }}
                         </h4>
-                        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                        <p class="text-sm text-muted-foreground mt-1">
                           {{ template.description }}
                         </p>
                         <div class="flex items-center gap-2 mt-2">
                           <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-300">
                             {{ template.category }}
                           </span>
-                          <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                          <span class="text-xs text-muted-foreground">
                             {{ template.blocks.length }} 个块
                           </span>
                         </div>
                       </div>
                       <div class="ml-4 flex-shrink-0">
-                        <svg class="w-5 h-5 text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="w-5 h-5 text-muted-foreground group-hover:text-zinc-950 dark:group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                         </svg>
                       </div>
                     </div>
                     
                     <!-- 模板预览 -->
-                    <div class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+                    <div class="mt-3 text-xs text-muted-foreground">
                       <div class="flex flex-wrap gap-1">
                         <span
                           v-for="(block, index) in template.blocks.slice(0, 3)"

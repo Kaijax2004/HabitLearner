@@ -400,7 +400,7 @@ const run = () => {
 }
 
 .ai-composer-block-item > span {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .ai-composer-result-actions {

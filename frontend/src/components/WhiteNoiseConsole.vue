@@ -3,10 +3,10 @@
     <div class="flex w-full flex-col items-stretch gap-5">
       <div class="flex w-full flex-wrap items-center justify-between gap-3 text-left">
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-medium uppercase tracking-label-lg" :class="mode === 'focus' ? 'text-white/45' : 'text-zinc-500 dark:text-zinc-400'">
+          <p class="text-xs font-medium uppercase tracking-label-lg" :class="mode === 'focus' ? 'text-white/45' : 'text-muted-foreground'">
             {{ mode === 'focus' ? '白噪音预设' : '白噪音控制台' }}
           </p>
-          <p class="mt-1 text-sm" :class="mode === 'focus' ? 'text-white/65' : 'text-zinc-500 dark:text-zinc-400'">
+          <p class="mt-1 text-sm" :class="mode === 'focus' ? 'text-white/65' : 'text-muted-foreground'">
             {{ mode === 'focus'
               ? '全屏模式只保留已保存的预设，适合一键进入专注。'
               : '按分类浏览本地声场，收藏常用组合，并保存成你的专属混音预设。' }}
@@ -38,19 +38,19 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-zinc-950 dark:text-white">总控面板</p>
-              <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">主音量、叠加数量和播放状态集中在这里。</p>
+              <p class="mt-1 text-sm text-muted-foreground">主音量、叠加数量和播放状态集中在这里。</p>
             </div>
             <div class="grid shrink-0 grid-cols-3 gap-2">
               <div class="rounded-apple-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-center dark:border-zinc-800 dark:bg-zinc-900/70">
-                <p class="text-meta font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">叠加</p>
+                <p class="text-meta font-medium uppercase tracking-label text-muted-foreground">叠加</p>
                 <p class="mt-1 text-xl font-semibold text-zinc-950 dark:text-white">{{ activeTrackIds.length }}</p>
               </div>
               <div class="rounded-apple-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-center dark:border-zinc-800 dark:bg-zinc-900/70">
-                <p class="text-meta font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">收藏</p>
+                <p class="text-meta font-medium uppercase tracking-label text-muted-foreground">收藏</p>
                 <p class="mt-1 text-xl font-semibold text-zinc-950 dark:text-white">{{ favoriteSounds.length }}</p>
               </div>
               <div class="rounded-apple-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-center dark:border-zinc-800 dark:bg-zinc-900/70">
-                <p class="text-meta font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">最近</p>
+                <p class="text-meta font-medium uppercase tracking-label text-muted-foreground">最近</p>
                 <p class="mt-1 text-xl font-semibold text-zinc-950 dark:text-white">{{ recentSounds.length }}</p>
               </div>
             </div>
@@ -59,8 +59,8 @@
           <div class="mt-4 rounded-apple-xl border border-zinc-200/80 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950/70">
             <div class="flex items-center justify-between gap-3">
               <div>
-                <p class="text-xs font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">主音量</p>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">统一控制当前所有正在播放的声场。</p>
+                <p class="text-xs font-medium uppercase tracking-label text-muted-foreground">主音量</p>
+                <p class="mt-1 text-sm text-muted-foreground">统一控制当前所有正在播放的声场。</p>
               </div>
               <div class="flex items-center gap-2">
                 <span class="text-sm font-medium text-zinc-900 dark:text-white">{{ masterVolume }}%</span>
@@ -83,7 +83,7 @@
           <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div class="min-w-0">
               <p class="text-sm font-medium text-zinc-950 dark:text-white">快速访问</p>
-              <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">收藏、最近和分类切换都放在这里，操作更顺手。</p>
+              <p class="mt-1 text-sm text-muted-foreground">收藏、最近和分类切换都放在这里，操作更顺手。</p>
             </div>
             <div class="flex flex-wrap justify-end gap-2">
               <button
@@ -99,16 +99,16 @@
             </div>
           </div>
 
-          <label class="mt-4 flex min-w-0 items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+          <label class="mt-4 flex min-w-0 items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-2 text-sm text-muted-foreground dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
             <span>搜索</span>
-            <input v-model="searchQuery" type="text" class="w-full bg-transparent outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500" placeholder="声音名称" />
+            <input v-model="searchQuery" type="text" class="w-full bg-transparent outline-none placeholder:text-muted-foreground" placeholder="声音名称" />
           </label>
 
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
             <div class="rounded-apple-xl border border-zinc-200/80 bg-zinc-50/90 p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
               <div class="flex items-center justify-between gap-3">
                 <p class="text-sm font-medium text-zinc-950 dark:text-white">收藏常用声场</p>
-                <button v-if="favoriteSounds.length" type="button" class="text-xs font-medium text-zinc-500 underline-offset-4 hover:underline dark:text-zinc-300" @click="clearFavorites">
+                <button v-if="favoriteSounds.length" type="button" class="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline dark:text-zinc-300" @click="clearFavorites">
                   清空
                 </button>
               </div>
@@ -124,7 +124,7 @@
                   {{ getSoundDisplayName(sound) }}
                 </button>
               </div>
-              <div v-else class="mt-3 rounded-apple-lg border border-dashed border-zinc-200 bg-zinc-50 px-3 py-5 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
+              <div v-else class="mt-3 rounded-apple-lg border border-dashed border-zinc-200 bg-zinc-50 px-3 py-5 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
                 收藏几个高频声场，后面切换会更快。
               </div>
             </div>
@@ -132,7 +132,7 @@
             <div class="rounded-apple-xl border border-zinc-200/80 bg-zinc-50/90 p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
               <div class="flex items-center justify-between gap-3">
                 <p class="text-sm font-medium text-zinc-950 dark:text-white">最近使用</p>
-                <button v-if="recentSounds.length" type="button" class="text-xs font-medium text-zinc-500 underline-offset-4 hover:underline dark:text-zinc-300" @click="clearRecentSounds">
+                <button v-if="recentSounds.length" type="button" class="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline dark:text-zinc-300" @click="clearRecentSounds">
                   清空
                 </button>
               </div>
@@ -148,7 +148,7 @@
                   {{ getSoundDisplayName(sound) }}
                 </button>
               </div>
-              <div v-else class="mt-3 rounded-apple-lg border border-dashed border-zinc-200 bg-zinc-50 px-3 py-5 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
+              <div v-else class="mt-3 rounded-apple-lg border border-dashed border-zinc-200 bg-zinc-50 px-3 py-5 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
                 你刚刚播放过的声场会自动留在这里。
               </div>
             </div>
@@ -161,9 +161,9 @@
               <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                 <div>
                   <p class="text-sm font-medium text-zinc-950 dark:text-white">声场浏览</p>
-                  <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ browseDescription }}</p>
+                  <p class="mt-1 text-xs text-muted-foreground">{{ browseDescription }}</p>
                 </div>
-                <p class="text-xs font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">{{ browseTitle }}</p>
+                <p class="text-xs font-medium uppercase tracking-label text-muted-foreground">{{ browseTitle }}</p>
               </div>
 
               <div v-if="browseMode === 'category'" class="mt-4 flex flex-wrap gap-2 overflow-x-auto pb-1">
@@ -197,7 +197,7 @@
                       class="rounded-full px-2.5 py-1 text-meta font-medium transition"
                       :class="isActive(sound.id)
                         ? 'bg-zinc-950/88 text-white dark:bg-white/15 dark:text-white'
-                        : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400'"
+                        : 'bg-zinc-100 text-muted-foreground dark:bg-zinc-900 dark:text-zinc-400'"
                     >
                       {{ isActive(sound.id) ? '已加入混音' : '点击加入' }}
                     </span>
@@ -223,17 +223,17 @@
 
                   <div class="mt-4 space-y-3" @click.stop>
                     <div class="flex items-center justify-between gap-3 text-xs">
-                      <span :class="isActive(sound.id) ? 'text-zinc-700 dark:text-zinc-200' : 'text-zinc-500 dark:text-zinc-400'">
+                      <span :class="isActive(sound.id) ? 'text-zinc-700 dark:text-zinc-200' : 'text-muted-foreground'">
                         {{ isActive(sound.id) ? '正在播放' : '独立音量' }}
                       </span>
-                      <span class="text-zinc-500 dark:text-zinc-400">{{ trackVolumes[sound.id] }}%</span>
+                      <span class="text-muted-foreground">{{ trackVolumes[sound.id] }}%</span>
                     </div>
                     <input v-model.number="trackVolumes[sound.id]" type="range" min="0" max="100" class="w-full accent-zinc-900 dark:accent-white" @input="handleTrackVolume(sound.id, $event)" />
                   </div>
                 </div>
               </div>
 
-              <div v-if="!visibleSounds.length" class="mt-4 rounded-apple-2xl border border-dashed border-zinc-200 bg-white px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
+              <div v-if="!visibleSounds.length" class="mt-4 rounded-apple-2xl border border-dashed border-zinc-200 bg-white px-4 py-8 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
                 没有找到匹配的声场。
               </div>
             </div>
@@ -244,9 +244,9 @@
               <div class="flex items-center justify-between gap-3">
                 <div>
                   <p class="text-sm font-medium text-zinc-950 dark:text-white">保存混音预设</p>
-                  <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">把当前组合保存成可复用的预设。</p>
+                  <p class="mt-1 text-xs text-muted-foreground">把当前组合保存成可复用的预设。</p>
                 </div>
-                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ presets.length }} 个</span>
+                <span class="text-xs text-muted-foreground">{{ presets.length }} 个</span>
               </div>
 
               <div class="mt-3 flex gap-2">
@@ -272,9 +272,9 @@
               <div class="flex items-center justify-between gap-3">
                 <div>
                   <p class="text-sm font-medium text-zinc-950 dark:text-white">当前混音</p>
-                  <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">点击声场卡片即可加入或移除。</p>
+                  <p class="mt-1 text-xs text-muted-foreground">点击声场卡片即可加入或移除。</p>
                 </div>
-                <button type="button" class="text-xs font-medium text-zinc-500 underline-offset-4 hover:underline dark:text-zinc-300" :disabled="!activeTrackIds.length" @click="stopAll">
+                <button type="button" class="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline dark:text-zinc-300" :disabled="!activeTrackIds.length" @click="stopAll">
                   清空
                 </button>
               </div>
@@ -284,7 +284,7 @@
                   <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                       <p class="truncate text-sm font-medium text-zinc-950 dark:text-white">{{ getSoundDisplayName(sound) }}</p>
-                      <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ getCategoryMeta(sound.categoryId).titleZh }}</p>
+                      <p class="mt-1 text-xs text-muted-foreground">{{ getCategoryMeta(sound.categoryId).titleZh }}</p>
                     </div>
                     <button type="button" class="rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-meta font-medium text-zinc-600 transition hover:border-red-200 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300" @click="stopSound(sound.id)">
                       移除
@@ -292,12 +292,12 @@
                   </div>
                   <div class="mt-3 flex items-center gap-3" @click.stop>
                     <input :value="trackVolumes[sound.id]" type="range" min="0" max="100" class="w-full accent-zinc-900 dark:accent-white" @input="handleTrackVolume(sound.id, $event)" />
-                    <span class="w-11 text-right text-xs text-zinc-500 dark:text-zinc-400">{{ trackVolumes[sound.id] }}%</span>
+                    <span class="w-11 text-right text-xs text-muted-foreground">{{ trackVolumes[sound.id] }}%</span>
                   </div>
                 </div>
               </div>
 
-              <div v-else class="mt-4 rounded-apple-xl border border-dashed border-zinc-200 bg-white px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
+              <div v-else class="mt-4 rounded-apple-xl border border-dashed border-zinc-200 bg-white px-4 py-8 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
                 先选几个声场，混音区会在这里显示。
               </div>
             </div>
@@ -306,9 +306,9 @@
               <div class="flex items-center justify-between gap-3">
                 <div>
                   <p class="text-sm font-medium text-zinc-950 dark:text-white">已保存预设</p>
-                  <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">支持重命名、覆盖保存和复制。</p>
+                  <p class="mt-1 text-xs text-muted-foreground">支持重命名、覆盖保存和复制。</p>
                 </div>
-                <button type="button" class="text-xs font-medium text-zinc-500 underline-offset-4 hover:underline dark:text-zinc-300" @click="refreshPresetsFromStorage">
+                <button type="button" class="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline dark:text-zinc-300" @click="refreshPresetsFromStorage">
                   刷新
                 </button>
               </div>
@@ -323,7 +323,7 @@
                   <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                       <p class="truncate text-sm font-medium text-zinc-950 dark:text-white">{{ preset.name }}</p>
-                      <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ preset.tracks.length }} 条声场 · 主音量 {{ preset.masterVolume }}%</p>
+                      <p class="mt-1 text-xs text-muted-foreground">{{ preset.tracks.length }} 条声场 · 主音量 {{ preset.masterVolume }}%</p>
                     </div>
                     <span class="rounded-full px-2.5 py-1 text-meta font-medium" :class="preset.id === activePresetId ? 'bg-emerald-500 text-white' : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'">
                       {{ preset.id === activePresetId ? '当前' : '预设' }}
@@ -345,10 +345,10 @@
                   </div>
 
                   <div v-if="preset.tracks.length" class="mt-3 flex flex-wrap gap-2">
-                    <span v-for="track in preset.tracks.slice(0, 4)" :key="track.id" class="rounded-full bg-white px-2.5 py-1 text-meta text-zinc-500 shadow-sm dark:bg-zinc-950 dark:text-zinc-300">
+                    <span v-for="track in preset.tracks.slice(0, 4)" :key="track.id" class="rounded-full bg-white px-2.5 py-1 text-meta text-muted-foreground shadow-sm dark:bg-zinc-950 dark:text-zinc-300">
                       {{ getSoundDisplayName(getSoundById(track.id)) || track.id }}
                     </span>
-                    <span v-if="preset.tracks.length > 4" class="rounded-full bg-white px-2.5 py-1 text-meta text-zinc-500 shadow-sm dark:bg-zinc-950 dark:text-zinc-300">
+                    <span v-if="preset.tracks.length > 4" class="rounded-full bg-white px-2.5 py-1 text-meta text-muted-foreground shadow-sm dark:bg-zinc-950 dark:text-zinc-300">
                       +{{ preset.tracks.length - 4 }}
                     </span>
                   </div>
@@ -373,7 +373,7 @@
                 </div>
               </div>
 
-              <div v-else class="mt-4 rounded-apple-xl border border-dashed border-zinc-200 bg-white px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
+              <div v-else class="mt-4 rounded-apple-xl border border-dashed border-zinc-200 bg-white px-4 py-8 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-400">
                 先保存一个混音预设，之后全屏模式会直接读取这里。
               </div>
             </div>
@@ -590,7 +590,7 @@ const soundClass = 'border-zinc-200 bg-white/92 text-zinc-950 hover:border-zinc-
 const activeSoundClass = 'border-zinc-950 bg-zinc-950/96 text-white shadow-apple-xl dark:border-white/16 dark:bg-white/[0.08] dark:text-white dark:shadow-apple-xl'
 const iconWrapClass = 'border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100'
 const activeIconWrapClass = 'border-white/12 bg-white/8 text-white dark:border-white/14 dark:bg-white/10 dark:text-white'
-const favoriteClass = 'border-zinc-200 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+const favoriteClass = 'border-zinc-200 bg-white text-muted-foreground dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
 const favoriteActiveClass = 'border-zinc-300 bg-zinc-950 text-white dark:border-white/14 dark:bg-white/12 dark:text-white'
 const getSoundDisplayName = (sound) => getAmbientSoundDisplayName(sound)
 const getCategoryMeta = (categoryId) => getAmbientSoundCategoryDisplayMeta(categoryId)

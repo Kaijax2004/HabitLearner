@@ -61,8 +61,8 @@
           @configure-ai="router.push('/profile/ai-providers')"
         />
       </section>
-      <KillerPanel />
-      <WorkbenchPanel @morning-confirmed="loadWorkspaceToday({ force: true })" />
+      <div id="rescue-panel"><KillerPanel /></div>
+      <div id="workbench-panel"><WorkbenchPanel @morning-confirmed="loadWorkspaceToday({ force: true })" /></div>
       <DashboardLoop
         :days="workspaceSeventyTwoDays"
         :pending-capture-count="pendingCaptureCount"
@@ -225,7 +225,9 @@ const dashboardGreeting = computed(() => {
 const firstStepStats = computed(() => ({
   plans: Number(workspaceToday.value?.statusBar?.todayPlanCount || 0),
   priorities: selectedPriorityItems.value.length,
-  captures: pendingCaptureCount.value
+  captures: pendingCaptureCount.value,
+  hasReview: hasReviewContent.value,
+  focusMinutes: Number(workspaceToday.value?.statusBar?.focusMinutes || workspaceToday.value?.focusMinutes || 0)
 }))
 
 const shouldShowFirstStepGuide = computed(() => {

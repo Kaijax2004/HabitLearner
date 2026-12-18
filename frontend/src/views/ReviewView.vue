@@ -2,7 +2,7 @@
   <AppLayout title="复盘">
     <div class="review-page space-y-5">
       <section class="review-hero rounded-apple-hero border border-zinc-200/80 bg-white/90 p-5 shadow-sm backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-950/80 sm:p-6 lg:p-8">
-        <p class="text-xs font-semibold uppercase tracking-display text-zinc-500 dark:text-zinc-400">Review</p>
+        <p class="text-xs font-semibold uppercase tracking-display text-muted-foreground">Review</p>
         <div class="mt-3 grid gap-6 lg:grid-cols-2 lg:items-end">
           <div>
             <h1 class="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-4xl lg:text-5xl">
@@ -14,7 +14,7 @@
           </div>
 
           <div class="rounded-apple-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-white/5">
-            <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">{{ activeCopy.summaryLabel }}</p>
+            <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">{{ activeCopy.summaryLabel }}</p>
             <p class="mt-2 text-sm leading-6 text-zinc-700 dark:text-zinc-200">
               {{ activeSummary }}
             </p>
@@ -27,7 +27,7 @@
           <div class="space-y-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Closeout</p>
+                <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Closeout</p>
                 <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">{{ activeCopy.formTitle }}</h2>
               </div>
 
@@ -47,7 +47,7 @@
 
             <div class="flex flex-col gap-3 rounded-apple-xl border border-zinc-200/80 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-white/5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">{{ activeCopy.dateLabel }}</p>
+                <p class="text-xs font-semibold uppercase tracking-label-lg text-muted-foreground">{{ activeCopy.dateLabel }}</p>
                 <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{{ reviewDate }}</p>
               </div>
               <input
@@ -66,6 +66,19 @@
             <div v-if="errorMessage" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
               {{ errorMessage }}
             </div>
+
+            <EmptyState
+              v-if="!isLoadingReview && !hasSavedEntry && isFormEmpty && !isFutureDate"
+              compact
+              mark="复"
+              :title="reviewType === 'weekly' ? '这周还没写周复盘' : '今天还没写复盘'"
+              description="不用写长：今天完成了什么、卡在哪、明天第一步是什么，三句话就够。写不出来就让 AI 先生成草稿，你改两句再保存。"
+              primary-label="AI 生成复盘草稿"
+              @primary="fillDraft"
+              secondary-label="先去专注一块"
+              secondary-to="/focus"
+            />
+            <NextActionCard v-if="savedNextAction" :action="savedNextAction" />
 
             <div class="grid gap-3">
               <label class="review-field-label">
@@ -96,31 +109,33 @@
 
         <aside class="space-y-5">
           <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
-            <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Signals</p>
+            <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Signals</p>
             <div class="mt-4 space-y-3">
               <div v-for="item in signalCards" :key="item.label" class="rounded-2xl bg-zinc-50 p-4 dark:bg-white/5">
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ item.label }}</p>
+                <p class="text-xs text-muted-foreground">{{ item.label }}</p>
                 <p class="mt-1 text-2xl font-semibold text-zinc-950 dark:text-white">{{ item.value }}</p>
-                <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ item.hint }}</p>
+                <p class="mt-1 text-xs leading-5 text-muted-foreground">{{ item.hint }}</p>
               </div>
             </div>
           </BaseCard>
 
           <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
-            <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">{{ activeCopy.actionsTitle }}</p>
+            <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">{{ activeCopy.actionsTitle }}</p>
             <div class="mt-4 space-y-2">
-              <p
+              <component
+                :is="actionPath(action) ? 'RouterLink' : 'p'"
                 v-for="action in nextActions"
                 :key="action.title"
-                class="rounded-2xl border border-zinc-200/80 px-4 py-3 text-sm leading-6 text-zinc-700 dark:border-zinc-800 dark:text-zinc-200"
+                :to="actionPath(action) || undefined"
+                class="block rounded-2xl border border-zinc-200/80 px-4 py-3 text-sm leading-6 text-zinc-700 dark:border-zinc-800 dark:text-zinc-200"
               >
-                {{ action.title }}
-              </p>
+                {{ action.title }}<span v-if="actionPath(action)" aria-hidden="true"> →</span>
+              </component>
             </div>
           </BaseCard>
 
           <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
-            <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Closeout Rule</p>
+            <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Closeout Rule</p>
             <div class="mt-4 space-y-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
               <p v-for="rule in activeCopy.rules" :key="rule">{{ rule }}</p>
             </div>
@@ -136,6 +151,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import NextActionCard from '@/components/NextActionCard.vue'
 import { getReviewEntry, getWorkspaceToday, saveReviewEntry } from '@/api/workspace.js'
 import { createScheduleBlock, listScheduleBlocks } from '@/api/scheduleBlocks.js'
 import { getReviewDraft } from '@/api/workbench.js'
@@ -150,6 +167,10 @@ const reviewDate = ref(formatLocalDateKey())
 const isSaving = ref(false)
 const isDrafting = ref(false)
 const isLoadingReview = ref(false)
+const hasSavedEntry = ref(false)
+const savedNextAction = ref(null)
+const isFormEmpty = computed(() => !form.completed.trim() && !form.blocked.trim() && !form.nextStep.trim() && !form.mood.trim())
+const actionPath = (action) => action?.path || ({ schedule: '/dashboard', plan: '/plan', habit: '/dashboard', capture: '/captures', review: '/review' }[action?.type] || '')
 const errorMessage = ref('')
 const form = reactive({
   completed: '',
@@ -268,6 +289,7 @@ const resetForm = () => {
 }
 
 const applyReview = (entry) => {
+  hasSavedEntry.value = !!entry
   resetForm()
   if (entry) {
     form.completed = entry.completed || ''
@@ -371,6 +393,7 @@ const fillDraft = async () => {
     if (d.blocked) form.blocked = d.blocked
     if (d.next_step) form.nextStep = d.next_step
     if (d.mood) form.mood = d.mood
+    savedNextAction.value = r.data?.nextAction || null
     success(r.message || '草稿已填入，改完再保存')
   } catch (e) { error(e?.message || '草稿生成失败') } finally { isDrafting.value = false }
 }
@@ -406,6 +429,8 @@ const saveReview = async () => {
     warning('复盘已保存，但明日待安排块生成失败', { description: scheduleError.message || '请稍后重试' })
   }
 
+  savedNextAction.value = response.data?.nextAction || null
+  hasSavedEntry.value = true
   success(`${reviewType.value === 'weekly' ? '周复盘已保存' : '今日复盘已保存'}${scheduleNote}`)
   await Promise.all([loadToday(), loadCurrentReview()])
 }

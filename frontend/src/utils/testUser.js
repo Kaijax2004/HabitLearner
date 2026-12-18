@@ -10,7 +10,7 @@ export const createTestUser = () => {
     createdAt: new Date().toISOString()
   }
   
-  const testToken = 'example-test-token-' + Date.now()
+  const testToken = 'test-token-' + Date.now()
   
   // 存储到 localStorage
   localStorage.setItem('token', testToken)

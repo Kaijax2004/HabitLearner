@@ -64,7 +64,7 @@
         <BaseCard title="选择图标">
           <template #header>
             <div class="flex shrink-0 items-center gap-3">
-              <span class="whitespace-nowrap text-xs text-zinc-500 dark:text-zinc-400">{{ totalIconCount }} 个图标</span>
+              <span class="whitespace-nowrap text-xs text-muted-foreground">{{ totalIconCount }} 个图标</span>
               <button type="button" class="btn-control min-h-[2.75rem] shrink-0 text-xs" @click="showIconManagementModal = true">
                 管理图标
               </button>
@@ -127,7 +127,7 @@
                 >
                   <div class="text-center">
                     <div class="font-medium">每日</div>
-                    <div class="text-xs text-zinc-500 dark:text-zinc-400">每天完成</div>
+                    <div class="text-xs text-muted-foreground">每天完成</div>
                   </div>
                 </button>
 
@@ -139,7 +139,7 @@
                 >
                   <div class="text-center">
                     <div class="font-medium">每周</div>
-                    <div class="text-xs text-zinc-500 dark:text-zinc-400">每周完成</div>
+                    <div class="text-xs text-muted-foreground">每周完成</div>
                   </div>
                 </button>
               </div>
@@ -161,7 +161,7 @@
 
                 <div class="flex-1 text-center">
                   <span class="text-2xl font-bold text-zinc-900 dark:text-zinc-100">{{ form.target }}</span>
-                  <span class="ml-1 text-sm text-zinc-500 dark:text-zinc-400">次</span>
+                  <span class="ml-1 text-sm text-muted-foreground">次</span>
                 </div>
 
                 <button
@@ -181,7 +181,7 @@
           <div class="flex items-center justify-between gap-4">
             <div>
               <div class="font-medium text-zinc-900 dark:text-zinc-100">启用首次留言</div>
-              <div class="text-sm text-zinc-500 dark:text-zinc-400">每天首次打卡时弹出留言输入框</div>
+              <div class="text-sm text-muted-foreground">每天首次打卡时弹出留言输入框</div>
             </div>
 
             <button
@@ -222,7 +222,7 @@
             <div class="flex items-center justify-between gap-4">
               <div>
                 <div class="font-medium text-zinc-900 dark:text-zinc-100">开启提醒</div>
-                <div class="text-sm text-zinc-500 dark:text-zinc-400">每天定时提醒你完成习惯</div>
+                <div class="text-sm text-muted-foreground">每天定时提醒你完成习惯</div>
               </div>
 
               <button
@@ -254,7 +254,7 @@
                   class="rounded-apple border border-zinc-200/80 bg-white/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40"
                 >
                   <div class="mb-2 flex items-center justify-between gap-3">
-                    <span class="text-xs font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">
+                    <span class="text-xs font-medium uppercase tracking-label text-muted-foreground">
                       提醒 {{ index + 1 }}
                     </span>
                     <button
@@ -295,7 +295,7 @@
         <div class="glass-effect max-h-[86dvh] w-full max-w-2xl overflow-y-auto rounded-apple p-5 shadow-2xl sm:p-6">
           <div class="mb-6 text-center">
             <h3 class="text-lg font-medium text-zinc-900 dark:text-zinc-100">管理分类</h3>
-            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">添加、编辑和管理你的自定义分类</p>
+            <p class="mt-1 text-sm text-muted-foreground">添加、编辑和管理你的自定义分类</p>
           </div>
 
           <div class="mb-6 flex flex-col gap-3 sm:flex-row">
@@ -377,7 +377,7 @@
         <div class="glass-effect max-h-[88dvh] w-full max-w-4xl overflow-y-auto rounded-apple p-5 shadow-2xl sm:p-6">
           <div class="mb-6 text-center">
             <h3 class="text-lg font-medium text-zinc-900 dark:text-zinc-100">管理图标</h3>
-            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">上传、选择和清理你的自定义图标</p>
+            <p class="mt-1 text-sm text-muted-foreground">上传、选择和清理你的自定义图标</p>
           </div>
 
           <div class="mb-8 space-y-6">
@@ -390,7 +390,7 @@
                 </div>
                 <div>
                   <h4 class="text-sm font-medium text-zinc-900 dark:text-zinc-100">上传图片图标</h4>
-                  <p class="text-xs text-zinc-500 dark:text-zinc-400">支持一次选择多个文件，也支持直接选择文件夹</p>
+                  <p class="text-xs text-muted-foreground">支持一次选择多个文件，也支持直接选择文件夹</p>
                 </div>
               </div>
 
@@ -419,7 +419,7 @@
                 </div>
 
                 <div v-if="iconFiles.length > 0" class="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-                  <p class="mb-2 text-xs text-zinc-500 dark:text-zinc-400">已选择 {{ iconFiles.length }} 个图片，可一次批量上传</p>
+                  <p class="mb-2 text-xs text-muted-foreground">已选择 {{ iconFiles.length }} 个图片，可一次批量上传</p>
                   <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
                     <div
                       v-for="fileItem in iconFiles"
@@ -429,7 +429,7 @@
                       <img :src="fileItem.previewUrl" :alt="fileItem.name" class="h-10 w-10 rounded-lg border border-zinc-200 object-cover dark:border-zinc-800" />
                       <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ fileItem.name }}</p>
-                        <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ formatFileSize(fileItem.size) }}</p>
+                        <p class="text-xs text-muted-foreground">{{ formatFileSize(fileItem.size) }}</p>
                       </div>
                     </div>
                   </div>
@@ -446,7 +446,7 @@
                 </div>
                 <div>
                   <h4 class="text-sm font-medium text-zinc-900 dark:text-zinc-100">添加文本图标</h4>
-                  <p class="text-xs text-zinc-500 dark:text-zinc-400">可输入 emoji、文字或单字符图标</p>
+                  <p class="text-xs text-muted-foreground">可输入 emoji、文字或单字符图标</p>
                 </div>
               </div>
 
@@ -530,7 +530,7 @@
             </div>
           </div>
 
-          <div v-else class="rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+          <div v-else class="rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-sm text-muted-foreground dark:border-zinc-700 dark:text-zinc-400">
             还没有自定义图标，先上传图片或添加文本图标。
           </div>
 

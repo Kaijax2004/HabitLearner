@@ -25,29 +25,62 @@
   }
 
   :root {
+    /* Semantic tokens (shadcn/ui + tweakcn, HSL channels). Warm paper palette.
+       Contrast (Leonardo method): muted-fg 6.46:1, accent 5.50:1 on page = WCAG AA. */
+    --background: 60 14% 96%; --foreground: 240 6% 10%;
+    --card: 0 0% 100%; --card-foreground: 240 6% 10%;
+    --popover: 0 0% 100%; --popover-foreground: 240 6% 10%;
+    --primary: 240 6% 10%; --primary-foreground: 60 14% 96%;
+    --secondary: 40 12% 92%; --secondary-foreground: 240 6% 10%;
+    --muted: 40 12% 92%; --muted-foreground: 40 6% 34%;
+    --accent: 36 35% 36%; --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 45%; --destructive-foreground: 0 0% 100%;
+    --border: 40 10% 86%; --input: 40 10% 82%; --ring: 36 35% 36%;
+    --radius: 0.75rem;
+    /* Open Props-style scales */
+    --size-1:.25rem; --size-2:.5rem; --size-3:.75rem; --size-4:1rem; --size-5:1.5rem; --size-6:2rem; --size-7:3rem;
+    --shadow-1: 0 1px 2px rgb(41 37 32 / .05);
+    --shadow-2: 0 1px 3px rgb(41 37 32 / .06), 0 4px 12px rgb(41 37 32 / .05);
+    --shadow-3: 0 2px 6px rgb(41 37 32 / .06), 0 12px 28px rgb(41 37 32 / .08);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --duration-fast: 150ms; --duration-normal: 240ms;
+    /* Legacy workbench aliases */
     --workbench-page: #f7f6f3;
-    --workbench-surface-alpha: 0.72;
+    --workbench-surface-alpha: 0.88;
     --workbench-surface: rgba(255, 255, 255, var(--workbench-surface-alpha));
-    --workbench-surface-muted: rgba(255, 255, 255, 0.46);
-    --workbench-border: rgba(32, 31, 29, 0.09);
-    --workbench-glass-highlight: rgba(255, 255, 255, 0.58);
-    --workbench-glass-shadow: rgba(32, 31, 29, 0.08);
+    --workbench-surface-muted: rgba(255, 255, 255, 0.6);
+    --workbench-border: rgba(41, 37, 32, 0.1);
+    --workbench-glass-highlight: rgba(255, 255, 255, 0.5);
+    --workbench-glass-shadow: rgba(41, 37, 32, 0.07);
     --workbench-text: #18181b;
-    --workbench-text-muted: #71717a;
-    --workbench-accent: #8f7350;
-    --workbench-accent-rgb: 143 115 80;
-    --workbench-radius: 1.35rem;
-    --workbench-content-gap: 1.15rem;
+    --workbench-text-muted: #5c5952;
+    --workbench-accent: #7a5f3d;
+    --workbench-accent-rgb: 122 95 61;
+    --workbench-radius: 1rem;
+    --workbench-content-gap: 1rem;
     --workbench-content-width: 1760px;
-    --workbench-backdrop-blur: 18px;
+    --workbench-backdrop-blur: 12px;
     --workbench-background-dim: 0.18;
-    --workbench-motion-duration: 240ms;
-    --workbench-motion-distance: 5px;
+    --workbench-motion-duration: 200ms;
+    --workbench-motion-distance: 2px;
+    --touch-target: 2.75rem;
     --workbench-custom-bg: none;
     --workbench-ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   html.dark {
+    --background: 60 6% 6%; --foreground: 0 0% 98%;
+    --card: 60 5% 9%; --card-foreground: 0 0% 98%;
+    --popover: 60 5% 9%; --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%; --primary-foreground: 60 6% 6%;
+    --secondary: 40 6% 15%; --secondary-foreground: 0 0% 98%;
+    --muted: 40 6% 15%; --muted-foreground: 40 8% 71%;
+    --accent: 38 42% 64%; --accent-foreground: 60 6% 6%;
+    --destructive: 0 72% 58%; --destructive-foreground: 0 0% 100%;
+    --border: 40 6% 20%; --input: 40 6% 24%; --ring: 38 42% 64%;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / .3);
+    --shadow-2: 0 1px 3px rgb(0 0 0 / .35), 0 4px 12px rgb(0 0 0 / .3);
+    --shadow-3: 0 2px 6px rgb(0 0 0 / .4), 0 12px 28px rgb(0 0 0 / .45);
     --workbench-page: #10100f;
     --workbench-surface: rgba(18, 18, 17, var(--workbench-surface-alpha));
     --workbench-surface-muted: rgba(255, 255, 255, 0.07);
@@ -55,7 +88,9 @@
     --workbench-glass-highlight: rgba(255, 255, 255, 0.16);
     --workbench-glass-shadow: rgba(0, 0, 0, 0.35);
     --workbench-text: #fafafa;
-    --workbench-text-muted: #a1a1aa;
+    --workbench-text-muted: #b8b4ac;
+    --workbench-accent: #c9a877;
+    --workbench-accent-rgb: 201 168 119;
   }
 
   #app {
@@ -64,6 +99,18 @@
 
   ::selection {
     @apply bg-zinc-900/10 text-zinc-950 dark:bg-white/15 dark:text-white;
+  }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 4px; }
+  /* Lucide 式线性图标：统一描边/圆头，不引入图标库 */
+  button svg[stroke="currentColor"], a svg[stroke="currentColor"] {
+    stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
+  }
+  button, [role="button"], summary { -webkit-tap-highlight-color: transparent; }
+  button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+  /* 触控设备：主要控件至少 44px 高，小白不易误触（桌面密排工具栏不受影响） */
+  @media (pointer: coarse) {
+    button, [role="button"], input:not([type="checkbox"]):not([type="radio"]),
+    select, textarea, summary { min-height: 2.75rem; }
   }
 }
 
@@ -76,14 +123,10 @@
   .surface-panel {
     @apply border;
     border-color: var(--workbench-border);
-    background:
-      linear-gradient(135deg, color-mix(in srgb, var(--workbench-glass-highlight) 58%, transparent), transparent 46%),
-      var(--workbench-surface);
-    box-shadow:
-      inset 0 1px 0 var(--workbench-glass-highlight),
-      0 14px 42px var(--workbench-glass-shadow);
-    backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
-    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
+    background: var(--workbench-surface);
+    box-shadow: var(--shadow-2);
+    backdrop-filter: blur(var(--workbench-backdrop-blur));
+    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur));
   }
 
   .workspace-page {
@@ -104,40 +147,30 @@
   .workbench-panel {
     border: 1px solid var(--workbench-border);
     border-radius: var(--workbench-radius);
-    background:
-      linear-gradient(145deg, color-mix(in srgb, var(--workbench-glass-highlight) 52%, transparent), transparent 48%),
-      var(--workbench-surface);
-    box-shadow:
-      inset 0 1px 0 var(--workbench-glass-highlight),
-      0 14px 42px var(--workbench-glass-shadow);
-    backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
-    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
-    transition: border-color var(--workbench-motion-duration) var(--workbench-ease), box-shadow var(--workbench-motion-duration) var(--workbench-ease), transform var(--workbench-motion-duration) var(--workbench-ease);
+    background: var(--workbench-surface);
+    box-shadow: var(--shadow-1);
+    backdrop-filter: blur(var(--workbench-backdrop-blur));
+    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur));
+    transition: border-color var(--workbench-motion-duration) var(--workbench-ease);
   }
 
   .workbench-panel:hover {
-    border-color: rgb(var(--workbench-accent-rgb) / 0.22);
-    box-shadow:
-      inset 0 1px 0 var(--workbench-glass-highlight),
-      0 18px 52px color-mix(in srgb, var(--workbench-glass-shadow) 82%, rgb(var(--workbench-accent-rgb) / 0.18));
-    transform: translateY(calc(var(--workbench-motion-distance) * -0.25));
+    border-color: rgb(var(--workbench-accent-rgb) / 0.35);
   }
 
   .workbench-panel-muted {
     border: 1px solid color-mix(in srgb, var(--workbench-border) 82%, transparent);
     border-radius: calc(var(--workbench-radius) - 0.15rem);
-    background:
-      linear-gradient(145deg, color-mix(in srgb, var(--workbench-glass-highlight) 42%, transparent), transparent 52%),
-      var(--workbench-surface-muted);
-    backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.72)) saturate(150%);
-    -webkit-backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.72)) saturate(150%);
+    background: var(--workbench-surface-muted);
+    backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.72));
+    -webkit-backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.72));
   }
 
   .workbench-eyebrow {
     color: var(--workbench-text-muted);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.2em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
     line-height: 1.2;
     text-transform: uppercase;
   }
@@ -152,20 +185,20 @@
 
   .workbench-copy {
     color: var(--workbench-text-muted);
-    font-size: 0.84rem;
+    font-size: 0.875rem;
     line-height: 1.7;
   }
 
   .workbench-primary,
   .workbench-secondary {
     display: inline-flex;
-    min-height: 2.6rem;
+    min-height: var(--touch-target);
     align-items: center;
     justify-content: center;
     border-radius: 999px;
     padding: 0 1rem;
-    font-size: 0.78rem;
-    font-weight: 800;
+    font-size: 0.8125rem;
+    font-weight: 700;
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--workbench-glass-highlight) 62%, transparent);
     transition: transform var(--workbench-motion-duration) var(--workbench-ease), opacity var(--workbench-motion-duration) var(--workbench-ease), background var(--workbench-motion-duration) var(--workbench-ease), border-color var(--workbench-motion-duration) var(--workbench-ease), box-shadow var(--workbench-motion-duration) var(--workbench-ease);
   }
@@ -176,8 +209,7 @@
   }
 
   .workbench-primary:hover {
-    transform: translateY(-1px);
-    opacity: 0.9;
+    opacity: 0.92;
     box-shadow:
       inset 0 1px 0 color-mix(in srgb, var(--workbench-glass-highlight) 52%, transparent),
       0 12px 26px color-mix(in srgb, var(--workbench-glass-shadow) 68%, transparent);
@@ -192,8 +224,8 @@
     border: 1px solid var(--workbench-border);
     background: color-mix(in srgb, var(--workbench-surface) 70%, transparent);
     color: var(--workbench-text);
-    backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.6)) saturate(150%);
-    -webkit-backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.6)) saturate(150%);
+    backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.6));
+    -webkit-backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.6));
   }
 
   .workbench-secondary:hover {
@@ -246,7 +278,7 @@
   }
 
   .workspace-page-subtitle {
-    @apply text-sm leading-6 text-zinc-500 dark:text-zinc-400;
+    @apply text-sm leading-6 text-muted-foreground;
   }
 
   .workspace-panel {
@@ -270,44 +302,22 @@
   }
 
   .glass-option {
-    @apply relative overflow-hidden border border-white/60 dark:border-white/10 bg-white/[0.55] dark:bg-white/[0.05] backdrop-blur-apple-lg;
-    @apply text-zinc-700 dark:text-zinc-200 shadow-apple-lg dark:shadow-apple-xl;
-    @apply transition-all duration-200 ease-out;
-    @apply hover:-translate-y-0.5 hover:border-white/80 dark:hover:border-white/[0.15] hover:bg-white/[0.68] dark:hover:bg-white/[0.08];
-    @apply focus:outline-none focus:ring-2 focus:ring-zinc-950/10 dark:focus:ring-white/10;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.65),
-      0 12px 32px rgba(15, 23, 42, 0.08);
-  }
-
-  .glass-option::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.14));
-    opacity: 0;
-    transition: opacity 0.2s ease;
-    pointer-events: none;
-  }
-
-  .glass-option:hover::before,
-  .glass-option:focus-visible::before {
-    opacity: 1;
+    @apply relative overflow-hidden border border-zinc-300 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900/80;
+    @apply text-zinc-700 dark:text-zinc-200 shadow-sm;
+    @apply transition-colors duration-150 ease-out;
+    @apply hover:border-zinc-400 dark:hover:border-zinc-500 hover:bg-white dark:hover:bg-zinc-900;
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950/60 dark:focus-visible:ring-white/60;
+    min-height: var(--touch-target);
   }
 
   .glass-option-selected {
-    @apply border-white/90 dark:border-white/[0.18] bg-white/[0.78] dark:bg-white/[0.12] text-zinc-950 dark:text-white;
-    @apply ring-1 ring-black/5 dark:ring-white/10;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.82),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.2),
-      0 18px 42px rgba(15, 23, 42, 0.14);
+    @apply border-zinc-950 dark:border-white bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white;
+    @apply ring-1 ring-zinc-950/70 dark:ring-white/70 shadow-sm;
   }
 
   .glass-check-indicator {
     @apply absolute inset-0 flex items-center justify-center rounded-[inherit];
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+    background: rgba(24, 24, 27, 0.04);
   }
 
   .glass-effect-dark {
@@ -315,20 +325,20 @@
   }
 
   .btn-apple {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-apple font-medium transition-all duration-200 ease-out;
-    @apply active:scale-95 active:transition-none;
-    @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-zinc-950/15 dark:focus:ring-white/15;
+    @apply inline-flex min-h-touch items-center justify-center gap-2 px-4 py-2.5 rounded-apple font-medium transition-colors duration-150 ease-out;
+    @apply active:scale-[0.98];
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-950/70 dark:focus-visible:ring-white/70;
   }
 
   .btn-primary {
     @apply btn-apple bg-zinc-950 text-white shadow-apple;
-    @apply hover:bg-zinc-900 hover:shadow-apple-md hover:-translate-y-0.5;
-    @apply dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100;
+    @apply hover:bg-zinc-800;
+    @apply dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200;
   }
 
   .btn-secondary {
-    @apply btn-apple bg-white/[0.68] dark:bg-white/[0.06] text-zinc-950 dark:text-white border border-white/[0.65] dark:border-white/10 backdrop-blur-apple shadow-apple;
-    @apply hover:bg-white/[0.82] dark:hover:bg-white/[0.1] hover:shadow-apple-md hover:-translate-y-0.5;
+    @apply btn-apple bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white border border-zinc-300 dark:border-zinc-700 shadow-xs;
+    @apply hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-500;
   }
 
   .btn-ghost {
@@ -338,13 +348,13 @@
 
   .btn-danger {
     @apply btn-apple bg-red-600 text-white shadow-apple;
-    @apply hover:bg-red-700 hover:shadow-apple-md hover:-translate-y-0.5;
+    @apply hover:bg-red-700;
     @apply dark:bg-red-500 dark:text-white dark:hover:bg-red-400;
   }
 
   .btn-brand {
     @apply btn-apple bg-zinc-950 text-white shadow-apple;
-    @apply hover:bg-zinc-900 hover:shadow-apple-md hover:-translate-y-0.5;
+    @apply hover:bg-zinc-800;
     @apply disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none;
   }
 
@@ -359,10 +369,10 @@
   }
 
   .input-apple {
-    @apply w-full px-4 py-3 rounded-apple border border-white/[0.65] dark:border-white/10 bg-white/[0.72] dark:bg-zinc-950/[0.72] text-zinc-950 dark:text-white backdrop-blur-apple;
-    @apply focus:outline-none focus:ring-2 focus:ring-white/15 focus:border-zinc-400 dark:focus:border-zinc-600;
-    @apply transition-all duration-200 ease-out;
-    @apply placeholder:text-zinc-400 dark:placeholder:text-zinc-500;
+    @apply w-full min-h-touch px-4 py-3 rounded-apple border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white;
+    @apply focus:outline-none focus:ring-2 focus:ring-zinc-950/25 dark:focus:ring-white/30 focus:border-zinc-600 dark:focus:border-zinc-400;
+    @apply transition-colors duration-150 ease-out;
+    @apply placeholder:text-muted-foreground;
     @apply text-base;
   }
 
@@ -371,7 +381,7 @@
   }
 
   .input-with-icon .input-icon {
-    @apply absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 w-5 h-5;
+    @apply absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5 pointer-events-none;
   }
 
   .input-with-icon input {
@@ -379,41 +389,34 @@
   }
 
   .input-error {
-    @apply border-zinc-900 dark:border-white focus:ring-white/20;
+    @apply border-red-600 dark:border-red-400 focus:ring-red-600/25 dark:focus:ring-red-400/30;
   }
 
   .password-toggle {
-    @apply absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 w-5 h-5 cursor-pointer;
-    @apply hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors duration-150;
+    @apply absolute right-0 top-1/2 -translate-y-1/2 text-muted-foreground cursor-pointer;
+    @apply hover:text-zinc-800 dark:hover:text-zinc-100 transition-colors duration-150;
+    width: var(--touch-target); height: var(--touch-target); padding: 0.75rem;
   }
 
   .card-apple {
     @apply border;
     border-color: var(--workbench-border);
-    background:
-      linear-gradient(145deg, color-mix(in srgb, var(--workbench-glass-highlight) 48%, transparent), transparent 52%),
-      var(--workbench-surface);
+    background: var(--workbench-surface);
     border-radius: var(--workbench-radius);
-    box-shadow:
-      inset 0 1px 0 var(--workbench-glass-highlight),
-      0 14px 42px var(--workbench-glass-shadow);
-    backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
-    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
-    transition: transform var(--workbench-motion-duration) var(--workbench-ease), box-shadow var(--workbench-motion-duration) var(--workbench-ease), border-color var(--workbench-motion-duration) var(--workbench-ease);
+    box-shadow: var(--shadow-1);
+    backdrop-filter: blur(var(--workbench-backdrop-blur));
+    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur));
+    transition: border-color var(--workbench-motion-duration) var(--workbench-ease);
   }
 
   .app-card {
     min-height: 0;
     border: 1px solid var(--workbench-border);
     border-radius: var(--workbench-radius);
-    background:
-      linear-gradient(145deg, color-mix(in srgb, var(--workbench-glass-highlight) 48%, transparent), transparent 52%),
-      var(--workbench-surface);
-    box-shadow:
-      inset 0 1px 0 var(--workbench-glass-highlight),
-      0 14px 42px var(--workbench-glass-shadow);
-    backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
-    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
+    background: var(--workbench-surface);
+    box-shadow: var(--shadow-1);
+    backdrop-filter: blur(var(--workbench-backdrop-blur));
+    -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur));
   }
 
   .card-apple-elevated {
@@ -450,18 +453,18 @@
   }
 
   .progress-fill {
-    @apply h-full bg-zinc-950 dark:bg-white rounded-full transition-all duration-500 ease-out;
+    @apply h-full bg-zinc-950 dark:bg-white rounded-full transition-[width] duration-300 ease-out;
   }
 
   .btn-control {
-    @apply inline-flex items-center justify-center rounded-apple border border-white/[0.65] bg-white/[0.68] px-3 py-2 text-sm font-medium text-zinc-700 backdrop-blur-apple transition-all duration-200;
-    @apply hover:border-white/80 hover:bg-white/[0.82] hover:text-zinc-950 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:border-white/[0.15] dark:hover:bg-white/[0.1] dark:hover:text-white;
-    @apply focus:outline-none focus:ring-2 focus:ring-zinc-950/15 dark:focus:ring-white/15;
-    @apply active:scale-95;
+    @apply inline-flex min-h-touch items-center justify-center rounded-apple border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-700 transition-colors duration-150;
+    @apply hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-white;
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950/70 dark:focus-visible:ring-white/70;
+    @apply active:scale-[0.98];
   }
 
   .btn-control-active {
-    @apply border-white/90 bg-white/[0.82] text-zinc-950 ring-1 ring-black/5 dark:border-white/[0.18] dark:bg-white/[0.14] dark:text-white dark:ring-white/10;
+    @apply border-zinc-950 bg-zinc-100 text-zinc-950 ring-1 ring-zinc-950/70 dark:border-white dark:bg-zinc-800 dark:text-white dark:ring-white/70;
   }
 
 }
@@ -496,23 +499,23 @@
 
 @layer utilities {
   .animate-fade-in {
-    animation: fadeIn 0.25s ease-out;
+    animation: fadeIn 200ms ease-out;
   }
 
   .animate-slide-up {
-    animation: slideUp 0.3s ease-out;
+    animation: slideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .animate-scale-in {
-    animation: scaleIn 0.2s ease-out;
+    animation: scaleIn 180ms ease-out;
   }
 
   .animate-bounce-gentle {
-    animation: bounceGentle 0.6s ease-out;
+    animation: scaleIn 240ms ease-out;
   }
 
   .text-surface-muted {
-    @apply text-zinc-500 dark:text-zinc-400;
+    @apply text-muted-foreground;
   }
 
   .text-surface-secondary {
@@ -536,7 +539,7 @@
 @keyframes slideUp {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -547,7 +550,7 @@
 @keyframes scaleIn {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.98);
   }
   to {
     opacity: 1;
@@ -555,16 +558,9 @@
   }
 }
 
-@keyframes bounceGentle {
-  0%, 20%, 50%, 80%, 100% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(-8px);
-  }
-  60% {
-    transform: translateY(-4px);
-  }
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 ::-webkit-scrollbar {
@@ -577,8 +573,8 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-zinc-300 dark:bg-zinc-700 rounded-full;
-  @apply hover:bg-zinc-400 dark:hover:bg-zinc-600 transition-colors duration-200;
+  @apply bg-zinc-400 dark:bg-zinc-600 rounded-full;
+  @apply hover:bg-zinc-500 dark:hover:bg-zinc-500 transition-colors duration-150;
 }
 
 ::-webkit-scrollbar-corner {
@@ -586,10 +582,37 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
+
+/* 新手引导组件类：置于 @layer 外，避免未被引用时被 Tailwind 清除 */
+  /* 空状态：说清“这里还没有什么 + 点哪里开始”，不用 emoji 图标 */
+  .empty-state {
+    @apply flex flex-col items-center justify-center gap-2 px-6 py-10 text-center;
+    border: 1px dashed hsl(var(--border)); border-radius: var(--workbench-radius);
+    background: var(--workbench-surface-muted);
+  }
+  .empty-state-icon {
+    @apply grid h-11 w-11 place-items-center rounded-full text-muted-foreground;
+    border: 1px solid hsl(var(--border)); background: hsl(var(--card));
+  }
+  .empty-state-icon svg { width: 20px; height: 20px; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .empty-state-title { @apply text-base font-semibold text-zinc-950 dark:text-white; }
+  .empty-state-desc { @apply max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-300; }
+  .empty-state-action { margin-top: 0.5rem; } /* 配合 .btn-primary 使用 */
+  .hint-text { @apply text-[13px] leading-5 text-zinc-600 dark:text-zinc-300; }
+  .field-label { @apply mb-1.5 block text-sm font-medium text-zinc-800 dark:text-zinc-100; }
+  .field-help { @apply mt-1.5 text-[13px] leading-5 text-zinc-600 dark:text-zinc-300; }
+  .field-error { @apply mt-1.5 text-[13px] font-medium leading-5 text-red-700 dark:text-red-300; }
+  .skeleton { @apply rounded-apple bg-zinc-200/80 dark:bg-zinc-800; animation: pulseSoft 1.8s ease-in-out infinite; }
+
+/* placeholder 全局走 muted token（浅 6.46:1 / 暗 9.21:1）。
+   选择器须与 preflight 同特异性（input::placeholder），裸 ::placeholder
+   会被覆盖（实测 computed 仍为 rgb(161,161,170)）。 */
+input::placeholder, textarea::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }

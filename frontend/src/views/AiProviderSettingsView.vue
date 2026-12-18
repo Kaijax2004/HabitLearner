@@ -625,7 +625,7 @@ onMounted(async () => {
 }
 
 .dark .eyebrow {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .hero-copy p:not(.eyebrow),
@@ -672,7 +672,7 @@ onMounted(async () => {
 }
 
 .dark .hero-status-card small {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .provider-grid {
@@ -774,7 +774,7 @@ onMounted(async () => {
 .dark .provider-info p,
 .dark .empty-state p,
 .dark .debug-card span {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .check-card {

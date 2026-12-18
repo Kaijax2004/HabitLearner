@@ -414,7 +414,7 @@ onUnmounted(() => {
 }
 
 .time-display--light:hover {
-  border-color: #007AFF;
+  border-color: var(--workbench-accent);
   box-shadow: 0 10px 15px -3px rgba(0, 122, 255, 0.1), 0 4px 6px -2px rgba(0, 122, 255, 0.05);
   transform: translateY(-1px);
 }
@@ -426,19 +426,19 @@ onUnmounted(() => {
 }
 
 .time-display--dark:hover {
-  border-color: #60a5fa;
+  border-color: var(--workbench-accent);
   box-shadow: 0 10px 15px -3px rgba(96, 165, 250, 0.1), 0 4px 6px -2px rgba(96, 165, 250, 0.05);
   transform: translateY(-1px);
 }
 
 .time-display__icon {
   margin-right: 12px;
-  color: #007AFF;
+  color: var(--workbench-accent);
   transition: color 0.3s ease;
 }
 
 .time-display--dark .time-display__icon {
-  color: #60a5fa;
+  color: var(--workbench-accent);
 }
 
 .time-display__text {
@@ -664,7 +664,7 @@ onUnmounted(() => {
 }
 
 .time-item--light.time-item--selected {
-  background: linear-gradient(135deg, #007AFF 0%, #5856d6 100%);
+  background: var(--workbench-accent);
   color: white;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
@@ -680,7 +680,7 @@ onUnmounted(() => {
 }
 
 .time-item--dark.time-item--selected {
-  background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+  background: var(--workbench-accent);
   color: white;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(96, 165, 250, 0.3);
@@ -765,7 +765,7 @@ onUnmounted(() => {
 }
 
 .time-picker-btn--primary {
-  background: linear-gradient(135deg, #007AFF 0%, #5856d6 100%);
+  background: var(--workbench-accent);
   color: white;
   box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
 }
@@ -776,7 +776,7 @@ onUnmounted(() => {
 }
 
 .time-picker-modal--dark .time-picker-btn--primary {
-  background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+  background: var(--workbench-accent);
   box-shadow: 0 4px 12px rgba(96, 165, 250, 0.3);
 }
 

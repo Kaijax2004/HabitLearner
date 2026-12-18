@@ -4,7 +4,7 @@ import { finishRouteLoading, startRouteLoading } from '@/composables/useRouteLoa
 
 const routes = [
   // 未登录首屏卖点页；根路径在守卫里按登录态分流（已登录→工作台，未登录→落地页）
-  { path: '/', name: 'Root', component: () => import('@/views/WelcomeView.vue') },
+  { path: '/', name: 'Root', component: () => import('@/views/WelcomeView.vue'), meta: { public: true } },
   // 落地页对未登录与已登录都可达：不设 requiresAuth/requiresGuest，守卫的资料补全分流也已豁免 Welcome
   { path: '/welcome', name: 'Welcome', component: () => import('@/views/WelcomeView.vue'), meta: { public: true } },
   { path: '/onboarding', name: 'Onboarding', component: () => import('@/views/OnboardingView.vue'), meta: { requiresAuth: true, loadingText: '正在准备新手问诊' } },
@@ -54,12 +54,17 @@ router.beforeEach(async (to, from) => {
 
   const authStore = useAuthStore()
 
-  if (!authStore.bootstrapComplete) {
-    await authStore.bootstrapAuth()
+  const isPublic = to.meta.public || to.name === 'NotFound'
+  if (!authStore.bootstrapComplete && (!isPublic || (to.path === '/' && window.localStorage.getItem('token')))) {
+    // 鉴权接口慢/挂时不白屏：最多等 3 秒，超时按未登录分流
+    await Promise.race([
+      authStore.bootstrapAuth(),
+      new Promise((resolve) => setTimeout(resolve, 3000))
+    ])
   }
 
   if (to.path === '/') {
-    return authStore.isAuthenticated ? { path: '/dashboard' } : { path: '/welcome' }
+    return authStore.isAuthenticated ? { path: '/dashboard' } : true
   }
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
@@ -92,13 +97,39 @@ router.beforeEach(async (to, from) => {
   return true
 })
 
-router.afterEach(() => {
+const routeTitles = {
+  Welcome: '习知 HabitLearner｜AI 个人工作台、计划编辑器与习惯执行系统',
+  Root: '习知 HabitLearner｜AI 个人工作台',
+  Auth: '登录 / 注册｜习知 HabitLearner',
+  Dashboard: '今日工作台｜习知',
+  PlanList: '计划｜习知',
+  PlanEditor: '计划编辑器｜习知',
+  Focus: '专注｜习知',
+  Captures: '收集箱｜习知',
+  Review: '复盘｜习知',
+  Insights: '洞察｜习知',
+  Profile: '个人中心｜习知',
+  UsageGuide: '使用指南｜习知',
+  NotFound: '页面不存在｜习知 HabitLearner'
+}
+
+router.afterEach((to) => {
   initialNavigationCompleted = true
   finishRouteLoading()
+  if (typeof document !== 'undefined') {
+    document.title = routeTitles[to.name] || '习知 HabitLearner｜AI 个人工作台'
+  }
 })
 
-router.onError(() => {
+router.onError((error) => {
   finishRouteLoading()
+  // chunk 加载失败（发版后旧缓存）自动刷新一次
+  if (/dynamically imported module|Loading chunk/i.test(String(error?.message || error))) {
+    if (!sessionStorage.getItem('hl-chunk-reload')) {
+      sessionStorage.setItem('hl-chunk-reload', '1')
+      window.location.reload()
+    }
+  }
 })
 
 export default router

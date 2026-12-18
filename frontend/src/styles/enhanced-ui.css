@@ -23,7 +23,7 @@
 }
 
 .text-body-small {
-  @apply text-sm font-normal leading-relaxed text-zinc-500 dark:text-zinc-500;
+  @apply text-sm font-normal leading-relaxed text-zinc-600 dark:text-zinc-400;
 }
 
 .text-emphasis {
@@ -35,153 +35,123 @@
 }
 
 .btn-enhanced {
-  @apply relative overflow-hidden transform-gpu transition-all duration-200 ease-out;
-}
-
-.btn-enhanced::before {
-  content: '';
-  @apply absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full transition-transform duration-700 ease-out;
-  pointer-events: none;
-}
-
-.btn-enhanced:hover::before {
-  @apply translate-x-full;
-}
-
-.btn-enhanced:hover {
-  @apply shadow-2xl -translate-y-0.5;
+  @apply relative min-h-touch transition-colors duration-150 ease-out;
 }
 
 .btn-enhanced:active {
-  @apply scale-95 transition-transform duration-100;
+  @apply scale-[0.98];
 }
 
 .card-enhanced {
-  @apply relative overflow-hidden transition-all duration-300 ease-out transform-gpu;
-}
-
-.card-enhanced::before {
-  content: '';
-  @apply absolute inset-0 rounded-[inherit] bg-gradient-to-r from-white/0 via-white/5 to-white/0 opacity-0 transition-opacity duration-300;
-  pointer-events: none;
-}
-
-.card-enhanced:hover::before {
-  @apply opacity-100;
+  @apply relative overflow-hidden transition-colors duration-150 ease-out;
 }
 
 .input-enhanced {
-  @apply transition-all duration-200 ease-out transform-gpu;
+  @apply min-h-touch transition-colors duration-150 ease-out;
 }
 
 .input-enhanced:focus {
-  @apply ring-4 ring-white/10 scale-[1.01] shadow-lg;
+  @apply ring-2 ring-[hsl(var(--ring))]/30 shadow-apple;
 }
 
 .icon-enhanced {
-  @apply transition-transform duration-200 ease-out transform-gpu;
-}
-
-.icon-enhanced:hover {
-  @apply scale-110;
+  /* 线性图标不放大跳动 */
 }
 
 .list-item-enhanced {
-  @apply transition-all duration-200 ease-out transform-gpu;
-  @apply hover:bg-zinc-100 hover:translate-x-1 hover:shadow-md dark:hover:bg-zinc-900;
+  @apply min-h-touch transition-colors duration-150 ease-out;
+  @apply hover:bg-zinc-100 dark:hover:bg-zinc-900;
 }
 
 .animate-page-enter {
-  animation: pageEnter 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: pageEnter 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-stagger-1 {
-  animation: staggerIn 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.08s both;
+  animation: staggerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
 }
 
 .animate-stagger-2 {
-  animation: staggerIn 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.16s both;
+  animation: staggerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
 }
 
 .animate-stagger-3 {
-  animation: staggerIn 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.24s both;
+  animation: staggerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
 }
 
 .animate-stagger-4 {
-  animation: staggerIn 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.32s both;
+  animation: staggerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
 }
 
 .animate-float {
-  animation: float 3s ease-in-out infinite;
+  /* 旧类名保留，取消无限漂浮 */
 }
 
 .animate-float-delayed {
-  animation: float 3s ease-in-out infinite 1.5s;
 }
 
 .animate-pulse-soft {
-  animation: pulseSoft 2s ease-in-out infinite;
+  animation: pulseSoft 2.4s ease-in-out infinite;
 }
 
 .animate-gradient {
-  background-size: 200% 200%;
-  animation: gradientShift 3s ease infinite;
+  /* 取消渐变流动 */
 }
 
 .animate-typewriter {
-  animation: typewriter 2s steps(40) 1s both;
+  animation: fadeIn 240ms ease-out both;
 }
 
 .animate-bounce-in {
-  animation: bounceIn 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  animation: zoomIn 240ms ease-out both;
 }
 
 .animate-slide-in-left {
-  animation: slideInLeft 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideInLeft 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-slide-in-right {
-  animation: slideInRight 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideInRight 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-slide-in-up {
-  animation: slideInUp 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideInUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-zoom-in {
-  animation: zoomIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: zoomIn 200ms ease-out;
 }
 
 .animate-rotate-in {
-  animation: rotateIn 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: fadeIn 200ms ease-out;
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: fadeInUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-fade-in-down {
-  animation: fadeInDown 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: fadeInDown 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-elastic {
-  animation: elastic 0.65s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  animation: zoomIn 240ms ease-out;
 }
 
 .brand-gradient {
-  @apply bg-gradient-to-br from-zinc-900 via-zinc-800 to-black;
+  @apply bg-zinc-900;
 }
 
 .brand-gradient-text {
-  @apply bg-gradient-to-r from-zinc-900 to-zinc-500 dark:from-white dark:to-zinc-300 bg-clip-text text-transparent;
+  @apply text-zinc-950 dark:text-white;
 }
 
 .brand-shadow {
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 10px 10px -5px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 4px rgba(41, 37, 32, 0.05), 0 4px 12px rgba(41, 37, 32, 0.06);
 }
 
 .brand-shadow-lg {
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.14), 0 10px 10px -5px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 8px rgba(41, 37, 32, 0.05), 0 12px 24px rgba(41, 37, 32, 0.08);
 }
 
 .brand-border {
@@ -189,31 +159,25 @@
 }
 
 .brand-bg {
-  @apply bg-gradient-to-br from-zinc-50 to-zinc-100 dark:from-zinc-950 dark:to-black;
+  @apply bg-zinc-50 dark:bg-zinc-950;
 }
 
 .glass-enhanced {
-  @apply bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border border-white/20 dark:border-zinc-800/60 shadow-2xl;
+  @apply bg-white/95 dark:bg-zinc-950/95 backdrop-blur border border-zinc-200 dark:border-zinc-800 shadow-lg;
 }
 
 .neon-glow {
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.08), 0 0 40px rgba(255, 255, 255, 0.04);
+  box-shadow: 0 1px 2px rgba(41, 37, 32, 0.05), 0 1px 3px rgba(41, 37, 32, 0.04);
 }
 
 .card-3d {
-  @apply transform-gpu;
-  transform-style: preserve-3d;
-  transition: transform 0.3s ease;
-}
-
-.card-3d:hover {
-  transform: rotateY(4deg) rotateX(4deg);
+  /* 取消 3D 倾斜，卡片保持稳定可读 */
 }
 
 @keyframes pageEnter {
   0% {
     opacity: 0;
-    transform: translateY(20px) scale(0.985);
+    transform: translateY(8px);
   }
   100% {
     opacity: 1;
@@ -224,7 +188,7 @@
 @keyframes staggerIn {
   0% {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(8px);
   }
   100% {
     opacity: 1;
@@ -233,57 +197,14 @@
 }
 
 @keyframes float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-@keyframes typewriter {
-  0% {
-    width: 0;
-  }
-  100% {
-    width: 100%;
-  }
-}
-
-@keyframes bounceIn {
-  0% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-  70% {
-    transform: scale(0.94);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
 }
 
 @keyframes slideInLeft {
   0% {
     opacity: 0;
-    transform: translateX(-64px);
+    transform: translateX(-16px);
   }
   100% {
     opacity: 1;
@@ -294,7 +215,7 @@
 @keyframes slideInRight {
   0% {
     opacity: 0;
-    transform: translateX(64px);
+    transform: translateX(16px);
   }
   100% {
     opacity: 1;
@@ -305,7 +226,7 @@
 @keyframes slideInUp {
   0% {
     opacity: 0;
-    transform: translateY(32px);
+    transform: translateY(12px);
   }
   100% {
     opacity: 1;
@@ -316,7 +237,7 @@
 @keyframes zoomIn {
   0% {
     opacity: 0;
-    transform: scale(0.92);
+    transform: scale(0.98);
   }
   100% {
     opacity: 1;
@@ -324,21 +245,10 @@
   }
 }
 
-@keyframes rotateIn {
-  0% {
-    opacity: 0;
-    transform: rotate(-90deg) scale(0.9);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(0deg) scale(1);
-  }
-}
-
 @keyframes fadeInUp {
   0% {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(8px);
   }
   100% {
     opacity: 1;
@@ -349,23 +259,11 @@
 @keyframes fadeInDown {
   0% {
     opacity: 0;
-    transform: translateY(-24px);
+    transform: translateY(-8px);
   }
   100% {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes elastic {
-  0% {
-    transform: scale(0.9);
-  }
-  50% {
-    transform: scale(1.04);
-  }
-  100% {
-    transform: scale(1);
   }
 }
 

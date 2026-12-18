@@ -811,7 +811,7 @@ onMounted(() => {
 .dark .pet-action-preview-card span,
 .dark .pet-upload-box span,
 .dark .pet-upload-box small {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .pet-hero-status,

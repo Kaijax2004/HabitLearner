@@ -4,7 +4,7 @@
       <section class="insights-hero relative z-20 rounded-apple-hero border border-zinc-200/80 bg-white/90 p-5 shadow-sm backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-950/80 sm:p-6 lg:p-8">
         <div class="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-display text-zinc-500 dark:text-zinc-400">Personal Insights</p>
+            <p class="text-xs font-semibold uppercase tracking-display text-muted-foreground">Personal Insights</p>
             <h1 class="mt-3 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-4xl lg:text-5xl">把记录变成判断</h1>
             <p class="mt-4 max-w-2xl text-sm leading-7 text-zinc-600 dark:text-zinc-300">
               洞察页承接周期统计、趋势分析和工作台健康检查。今日页只负责状态判断和下一步行动，这里负责看清长期节奏。
@@ -22,7 +22,7 @@
             </button>
 
             <div v-if="showRangePopover" class="insights-range-popover">
-              <p class="text-xs font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">选择统计周期</p>
+              <p class="text-xs font-medium uppercase tracking-label text-muted-foreground">选择统计周期</p>
               <div class="mt-3 grid grid-cols-2 gap-2">
                 <button
                   v-for="option in rangeOptions"
@@ -40,11 +40,11 @@
 
               <div v-if="selectedRange === 'custom'" class="mt-4 space-y-3 rounded-apple-xl border border-zinc-200/80 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
                 <div>
-                  <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">开始日期</label>
+                  <label class="text-xs font-medium text-muted-foreground">开始日期</label>
                   <input v-model="customStartDate" type="date" class="insights-field mt-1" />
                 </div>
                 <div>
-                  <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">结束日期</label>
+                  <label class="text-xs font-medium text-muted-foreground">结束日期</label>
                   <input v-model="customEndDate" type="date" class="insights-field mt-1" />
                 </div>
                 <div class="flex gap-2">
@@ -67,9 +67,9 @@
           class="insights-summary-card border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75"
           :hover="false"
         >
-          <p class="text-meta font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">{{ card.label }}</p>
+          <p class="text-meta font-medium uppercase tracking-label text-muted-foreground">{{ card.label }}</p>
           <p class="mt-3 break-words text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">{{ card.value }}</p>
-          <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ card.hint }}</p>
+          <p class="mt-2 text-xs leading-5 text-muted-foreground">{{ card.hint }}</p>
           <span class="mt-4 inline-flex rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
             {{ card.badge }}
           </span>
@@ -79,17 +79,17 @@
       <section class="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div>
-            <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Execution Loop</p>
+            <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Execution Loop</p>
             <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">执行闭环</h2>
-            <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">
+            <p class="mt-2 text-sm leading-6 text-muted-foreground">
               这里不看“功能有多少”，只看用户有没有从看见下一步走到真实行动。
             </p>
           </div>
           <div class="mt-5 grid grid-cols-2 gap-3">
             <div v-for="item in loopCards" :key="item.label" class="insights-metric-tile">
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ item.label }}</p>
+              <p class="text-xs text-muted-foreground">{{ item.label }}</p>
               <p class="mt-2 break-words text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">{{ item.value }}</p>
-              <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ item.hint }}</p>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">{{ item.hint }}</p>
             </div>
           </div>
         </BaseCard>
@@ -97,16 +97,16 @@
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Need Signal</p>
+              <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Need Signal</p>
               <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">刚需信号漏斗</h2>
-              <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">日启动、下一步、专注、完成、复盘、内容和 AI 确认会被真实记录。</p>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">日启动、下一步、专注、完成、复盘、内容和 AI 确认会被真实记录。</p>
             </div>
           </div>
           <div class="mt-5 space-y-3">
             <div v-for="item in loopFunnel" :key="item.key" class="insights-task-row">
               <div class="flex items-center justify-between gap-3">
                 <p class="text-sm font-semibold text-zinc-950 dark:text-white">{{ item.label }}</p>
-                <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ item.value }}</span>
+                <span class="text-xs font-medium text-muted-foreground">{{ item.value }}</span>
               </div>
               <div class="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                 <span class="block h-full rounded-full bg-zinc-700 dark:bg-zinc-200" :style="{ width: `${Math.min(Number(item.percent || 0), 100)}%` }"></span>
@@ -121,20 +121,20 @@
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Habits</p>
+              <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Habits</p>
               <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">习惯稳定度</h2>
-              <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">用连续天数、完成率和打卡密度判断习惯是否真的稳定。</p>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">用连续天数、完成率和打卡密度判断习惯是否真的稳定。</p>
             </div>
-            <span class="shrink-0 whitespace-nowrap rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
+            <span class="shrink-0 whitespace-nowrap rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-muted-foreground dark:bg-zinc-900 dark:text-zinc-400">
               {{ overview.period.label || periodLabel }}
             </span>
           </div>
 
           <div class="mt-5 grid grid-cols-2 gap-3">
             <div v-for="item in habitCards" :key="item.label" class="insights-metric-tile">
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ item.label }}</p>
+              <p class="text-xs text-muted-foreground">{{ item.label }}</p>
               <p class="mt-2 break-words text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">{{ item.value }}</p>
-              <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ item.hint }}</p>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">{{ item.hint }}</p>
             </div>
           </div>
 
@@ -142,7 +142,7 @@
             <div v-for="habit in rankedHabits" :key="habit.id || habit.name" class="insights-rank-row">
               <div class="min-w-0">
                 <p class="truncate text-sm font-semibold text-zinc-950 dark:text-white">{{ habit.name || '未命名习惯' }}</p>
-                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">连续 {{ habit.streak || 0 }} 天 · {{ habit.totalCount || 0 }} 次打卡</p>
+                <p class="mt-1 text-xs text-muted-foreground">连续 {{ habit.streak || 0 }} 天 · {{ habit.totalCount || 0 }} 次打卡</p>
               </div>
               <span class="shrink-0 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                 {{ habit.completionRate || 0 }}%
@@ -155,9 +155,9 @@
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Focus</p>
+              <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Focus</p>
               <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">专注投入</h2>
-              <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">看清专注时间花在哪里，后续再和计划块、学习主题联动。</p>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">看清专注时间花在哪里，后续再和计划块、学习主题联动。</p>
             </div>
             <button class="insights-secondary-button shrink-0" type="button" :disabled="isLoading" @click="loadOverview">
               {{ isLoading ? '同步中' : '刷新' }}
@@ -166,9 +166,9 @@
 
           <div class="mt-5 grid grid-cols-2 gap-3">
             <div v-for="item in focusCards" :key="item.label" class="insights-metric-tile">
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ item.label }}</p>
+              <p class="text-xs text-muted-foreground">{{ item.label }}</p>
               <p class="mt-2 break-words text-xl font-semibold text-zinc-950 dark:text-white sm:text-2xl">{{ item.value }}</p>
-              <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ item.hint }}</p>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">{{ item.hint }}</p>
             </div>
           </div>
 
@@ -176,12 +176,12 @@
             <div v-for="task in taskBreakdown" :key="task.title || task.taskTitle" class="insights-task-row">
               <div class="flex items-center justify-between gap-3">
                 <p class="truncate text-sm font-semibold text-zinc-950 dark:text-white">{{ task.title || task.taskTitle || '未命名任务' }}</p>
-                <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ task.percent || 0 }}%</span>
+                <span class="text-xs font-medium text-muted-foreground">{{ task.percent || 0 }}%</span>
               </div>
               <div class="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                 <span class="block h-full rounded-full bg-zinc-950 dark:bg-white" :style="{ width: `${Math.min(Number(task.percent || 0), 100)}%` }"></span>
               </div>
-              <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ formatFocusDuration(task.focusSeconds || task.totalFocusSeconds || 0) }}</p>
+              <p class="mt-1 text-xs text-muted-foreground">{{ formatFocusDuration(task.focusSeconds || task.totalFocusSeconds || 0) }}</p>
             </div>
             <div v-if="!taskBreakdown.length" class="insights-empty">当前周期还没有任务占比数据。</div>
           </div>
@@ -190,13 +190,13 @@
 
       <section>
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
-          <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Next Moves</p>
+          <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Next Moves</p>
           <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">可执行建议</h2>
-          <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">基于当前周期真实数据生成，只给能立刻做的一步。</p>
+          <p class="mt-2 text-sm leading-6 text-muted-foreground">基于当前周期真实数据生成，只给能立刻做的一步。</p>
           <div class="mt-5 grid gap-3 md:grid-cols-2">
             <div v-for="item in actionableSuggestions" :key="item.title" class="insights-dimension-card">
               <p class="text-sm font-semibold text-zinc-950 dark:text-white">{{ item.title }}</p>
-              <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ item.description }}</p>
+              <p class="mt-2 text-xs leading-5 text-muted-foreground">{{ item.description }}</p>
               <router-link :to="item.to" class="insights-secondary-button mt-3">{{ item.action }}</router-link>
             </div>
           </div>
@@ -207,9 +207,9 @@
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Rhythm</p>
+              <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Rhythm</p>
               <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">时间分布</h2>
-              <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">先看专注发生在哪些时段，后续可以用于推荐更合适的计划安排。</p>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">先看专注发生在哪些时段，后续可以用于推荐更合适的计划安排。</p>
             </div>
           </div>
 
@@ -217,12 +217,12 @@
             <div v-for="bucket in focusTimeBuckets" :key="bucket.label" class="insights-task-row">
               <div class="flex items-center justify-between gap-3">
                 <p class="text-sm font-semibold text-zinc-950 dark:text-white">{{ bucket.label }}</p>
-                <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ bucket.percent }}%</span>
+                <span class="text-xs font-medium text-muted-foreground">{{ bucket.percent }}%</span>
               </div>
               <div class="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                 <span class="block h-full rounded-full" :class="bucket.color" :style="{ width: `${bucket.percent}%` }"></span>
               </div>
-              <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ formatFocusDuration(bucket.seconds) }}</p>
+              <p class="mt-1 text-xs text-muted-foreground">{{ formatFocusDuration(bucket.seconds) }}</p>
             </div>
             <div v-if="!hasFocusData" class="insights-empty">当前周期还没有专注记录，时间分布会在你完成专注后自动生成。</div>
           </div>
@@ -230,20 +230,20 @@
 
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div>
-            <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Workbench Dimensions</p>
+            <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Workbench Dimensions</p>
             <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">工作台维度检查</h2>
-            <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">按照 OOS 的思路，个人工作台需要同时覆盖执行、沉淀和判断。这里不伪造数据，只标记当前接入状态。</p>
+            <p class="mt-2 text-sm leading-6 text-muted-foreground">按照 OOS 的思路，个人工作台需要同时覆盖执行、沉淀和判断。这里不伪造数据，只标记当前接入状态。</p>
           </div>
 
           <div class="mt-5 grid gap-3 sm:grid-cols-2">
             <div v-for="dimension in dimensionCards" :key="dimension.title" class="insights-dimension-card">
               <div class="flex items-center justify-between gap-3">
                 <p class="text-sm font-semibold text-zinc-950 dark:text-white">{{ dimension.title }}</p>
-                <span class="rounded-full px-2.5 py-1 text-meta font-semibold" :class="dimension.ready ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300'">
+                <span class="rounded-full px-2.5 py-1 text-meta font-semibold" :class="dimension.ready ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200' : 'bg-zinc-100 text-muted-foreground dark:bg-zinc-800 dark:text-zinc-300'">
                   {{ dimension.ready ? '已接入' : '待增强' }}
                 </span>
               </div>
-              <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ dimension.description }}</p>
+              <p class="mt-2 text-xs leading-5 text-muted-foreground">{{ dimension.description }}</p>
             </div>
           </div>
         </BaseCard>
@@ -695,7 +695,7 @@ onMounted(loadOverview)
 
 .dark .insights-empty {
   border-color: rgba(63, 63, 70, 0.95);
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .insights-summary-card::after {

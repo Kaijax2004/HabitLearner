@@ -64,7 +64,7 @@ const flatPages = computed(() => {
   border: 0;
   border-radius: 0.45rem;
   background: transparent;
-  color: #a1a1aa;
+  color: var(--workbench-text-muted);
   font-size: 1rem;
 }
 

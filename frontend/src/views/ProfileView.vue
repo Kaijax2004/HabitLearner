@@ -24,7 +24,7 @@
                 class="h-full w-full object-cover"
                 @error="handleAvatarError"
               />
-              <svg v-else class="h-11 w-11 text-zinc-500 dark:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg v-else class="h-11 w-11 text-muted-foreground dark:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
             </div>
@@ -152,7 +152,7 @@
               </div>
               <div>
                 <span>推送状态</span>
-                <strong :class="notificationSettings.pushNotifications ? 'text-emerald-600 dark:text-emerald-300' : 'text-zinc-500 dark:text-zinc-400'">
+                <strong :class="notificationSettings.pushNotifications ? 'text-emerald-600 dark:text-emerald-300' : 'text-muted-foreground'">
                   {{ notificationSettings.pushNotifications ? '已开启' : '已关闭' }}
                 </strong>
               </div>
@@ -237,7 +237,7 @@
                   <strong>{{ item.title }}</strong>
                   <p>{{ item.description }}</p>
                 </div>
-                <svg class="h-5 w-5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="h-5 w-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                 </svg>
               </button>
@@ -264,7 +264,7 @@
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div class="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
                 <img v-if="avatarPreview" :src="avatarPreview" alt="头像预览" class="h-full w-full object-cover" @error="avatarPreview = ''" />
-                <svg v-else class="h-8 w-8 text-zinc-500 dark:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg v-else class="h-8 w-8 text-muted-foreground dark:text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
               </div>
@@ -275,7 +275,7 @@
                   class="input-apple"
                   @change="handleAvatarChange"
                 />
-                <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+                <p class="mt-2 text-xs leading-5 text-muted-foreground">
                   支持 JPG、PNG、GIF、WebP、SVG，大小不超过 5MB。
                 </p>
               </div>
@@ -290,7 +290,7 @@
               class="input-apple"
               readonly
             />
-            <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">用户名是唯一身份铭牌，注册完成后不可修改。</p>
+            <p class="mt-2 text-xs leading-5 text-muted-foreground">用户名是唯一身份铭牌，注册完成后不可修改。</p>
           </div>
 
           <div>
@@ -805,7 +805,7 @@
 
               <div v-else class="ai-provider-empty">
                 <div class="text-base font-medium text-zinc-950 dark:text-white">尚未配置 Mentor-X 能力</div>
-                <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">保存并启用默认模型引擎后，Mentor-X 才会开始请求远程模型。</p>
+                <p class="mt-2 text-sm leading-6 text-muted-foreground">保存并启用默认模型引擎后，Mentor-X 才会开始请求远程模型。</p>
               </div>
             </section>
           </div>
@@ -844,7 +844,7 @@
             <ToggleRow v-model="exportSettings.includeStatistics" title="统计数据" description="导出整体使用情况与累计数据" />
           </div>
 
-          <div class="rounded-apple border border-zinc-200/80 bg-zinc-50/80 p-4 text-xs leading-6 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+          <div class="rounded-apple border border-zinc-200/80 bg-zinc-50/80 p-4 text-xs leading-6 text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
             当前导出由后端实时汇总生成，包含账户、习惯和计划相关数据快照。CSV 更适合表格查看，JSON 更适合备份与迁移。
           </div>
         </div>
@@ -900,7 +900,7 @@
               <div class="mb-3 flex items-center justify-between gap-3">
                 <div>
                   <div class="text-sm font-medium text-zinc-950 dark:text-white">正文图片</div>
-                  <div class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">会作为邮件正文下方图片展示，不暴露外链。</div>
+                  <div class="mt-1 text-xs leading-5 text-muted-foreground">会作为邮件正文下方图片展示，不暴露外链。</div>
                 </div>
                 <label class="admin-upload-trigger">
                   <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple @change="handleAdminInlineImagesChange" />
@@ -918,7 +918,7 @@
                     <img :src="resolveMediaUrl(image.absoluteUrl || image.path)" :alt="image.filename" class="h-16 w-16 rounded-2xl object-cover" />
                     <div class="min-w-0 flex-1">
                       <div class="truncate text-sm font-medium text-zinc-950 dark:text-white">{{ image.filename }}</div>
-                      <div class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ formatBytes(image.size) }}</div>
+                      <div class="mt-1 text-xs text-muted-foreground">{{ formatBytes(image.size) }}</div>
                     </div>
                     <button type="button" class="text-xs font-medium text-red-500 hover:text-red-600" @click="removeAdminInlineImage(index)">
                       删除
@@ -926,7 +926,7 @@
                   </div>
                 </div>
               </div>
-              <div v-else class="rounded-apple border border-dashed border-zinc-200/80 px-4 py-6 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <div v-else class="rounded-apple border border-dashed border-zinc-200/80 px-4 py-6 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:text-zinc-400">
                 还没有正文图片
               </div>
             </div>
@@ -935,7 +935,7 @@
               <div class="mb-3 flex items-center justify-between gap-3">
                 <div>
                   <div class="text-sm font-medium text-zinc-950 dark:text-white">邮件附件</div>
-                  <div class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">支持 PDF、Office、压缩包、音视频等现有上传类型。</div>
+                  <div class="mt-1 text-xs leading-5 text-muted-foreground">支持 PDF、Office、压缩包、音视频等现有上传类型。</div>
                 </div>
                 <label class="admin-upload-trigger">
                   <input type="file" multiple @change="handleAdminAttachmentsChange" />
@@ -954,20 +954,20 @@
                   </div>
                   <div class="min-w-0 flex-1">
                     <div class="truncate text-sm font-medium text-zinc-950 dark:text-white">{{ file.filename }}</div>
-                    <div class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ formatBytes(file.size) }}</div>
+                    <div class="mt-1 text-xs text-muted-foreground">{{ formatBytes(file.size) }}</div>
                   </div>
                   <button type="button" class="text-xs font-medium text-red-500 hover:text-red-600" @click="removeAdminAttachment(index)">
                     删除
                   </button>
                 </div>
               </div>
-              <div v-else class="rounded-apple border border-dashed border-zinc-200/80 px-4 py-6 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <div v-else class="rounded-apple border border-dashed border-zinc-200/80 px-4 py-6 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:text-zinc-400">
                 还没有附件
               </div>
             </div>
           </div>
 
-          <div class="rounded-apple border border-zinc-200/80 bg-zinc-50/80 p-4 text-sm leading-6 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+          <div class="rounded-apple border border-zinc-200/80 bg-zinc-50/80 p-4 text-sm leading-6 text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
             <div>预计收件人数：{{ adminEmailAudience.totalUsers || 0 }}</div>
             <div>发件邮箱：{{ adminEmailAudience.sender?.fromEmail || 'GF@habitlearner.cn' }}</div>
             <div>发送模式：{{ adminEmailAudience.delivery?.message || '尚未加载' }}</div>
@@ -1015,7 +1015,7 @@
           </div>
           <div>
             <h4 class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">习知 HabitLearner</h4>
-            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">版本 {{ appVersion }}</p>
+            <p class="mt-1 text-sm text-muted-foreground">版本 {{ appVersion }}</p>
           </div>
           <p class="text-sm leading-6 text-zinc-600 dark:text-zinc-300">
             HabitLearner 通过“学习 + 习惯执行 + 计划编辑”的组合方式帮助用户建立长期秩序，并提供提醒、进度追踪和内容沉淀能力。
@@ -1095,7 +1095,7 @@ const ModalHeader = defineComponent({
     }, [
       h('h3', { class: 'text-lg font-semibold tracking-tight text-zinc-950 dark:text-white' }, props.title),
       h('button', {
-        class: 'rounded-full p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white',
+        class: 'rounded-full p-2 text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white',
         onClick: () => emit('close')
       }, [
         h('svg', { class: 'h-5 w-5', fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24' }, [
@@ -1162,7 +1162,7 @@ const ToggleRow = defineComponent({
       h('div', { class: 'min-w-0' }, [
         h('div', { class: 'font-medium text-zinc-950 dark:text-white' }, props.title),
         props.description
-          ? h('div', { class: 'mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400' }, props.description)
+          ? h('div', { class: 'mt-1 text-sm leading-6 text-muted-foreground' }, props.description)
           : null
       ]),
       h('button', {
@@ -2901,7 +2901,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .profile-kicker {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .profile-brand-row h1 {
@@ -2972,7 +2972,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .profile-identity-card > div:last-of-type > p:last-child {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .profile-username-row {
@@ -3150,7 +3150,7 @@ onBeforeUnmount(() => {
 .dark .profile-reminder-grid span,
 .dark .profile-admin-strip span,
 .dark .profile-ai-status-grid span {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .profile-metric-card strong {
@@ -3173,7 +3173,7 @@ onBeforeUnmount(() => {
 .dark .profile-metric-card p,
 .dark .profile-info-row p,
 .dark .profile-tool-button p {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .profile-layout-grid {
@@ -3290,7 +3290,7 @@ onBeforeUnmount(() => {
 
 .dark .profile-email-panel p,
 .dark .profile-danger-panel p {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .profile-linked-social {
@@ -3398,7 +3398,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .profile-social-copy p {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .profile-social-state {
@@ -3718,7 +3718,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .ai-provider-panel-head p:not(.ai-provider-kicker) {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .ai-provider-form-grid {
@@ -3811,7 +3811,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .ai-field-hint {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .ai-model-picker {
@@ -3848,7 +3848,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .ai-model-count-card span {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .ai-model-count-card strong {
@@ -3871,7 +3871,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .ai-model-count-card p {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .ai-provider-final-row {
@@ -3951,7 +3951,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .ai-provider-item p {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .ai-provider-actions {

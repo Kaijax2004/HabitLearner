@@ -1,7 +1,7 @@
 <!--
 成长周报分享卡：优先 GET /workbench/weekly-report；
 接口不存在（当前后端未实现）时兜底 GET /workbench/growth + GET /stats/overview?range=7d。
-图片在本地 canvas 生成下载，不上传。文案草案待确认。
+图片在本地 canvas 生成下载，不上传。
 -->
 <template>
 <section class="weekly-card-wrap">
@@ -29,6 +29,18 @@
 </template>
 </div>
 
+<EmptyState
+v-if="!loading && emptyState"
+compact
+mark="周"
+:title="emptyState.title || '本周还没有记录'"
+:description="emptyState.description || '不用补作业：今天打一次卡或专注 10 分钟，周报就会动起来。'"
+:primary-label="nextAction?.title || '今天先打一次卡'"
+:primary-to="nextAction?.path || '/dashboard'"
+secondary-label="做新手问诊"
+secondary-to="/onboarding"
+/>
+<NextActionCard v-else-if="!loading && nextAction" :action="nextAction" />
 <p v-if="error" class="wc-error" role="alert">{{ error}}</p>
 <div class="wc-actions">
 <button type="button" class="wc-btn wc-btn-dark":disabled="loading || drawing" @click="downloadPng">
@@ -46,6 +58,8 @@ import { computed, onMounted, ref} from 'vue'
 import api from '@/api/index.js'
 import { getGrowth} from '@/api/workbench.js'
 import { getStatsOverview} from '@/api/stats.js'
+import EmptyState from '@/components/EmptyState.vue'
+import NextActionCard from '@/components/NextActionCard.vue'
 
 const loading = ref(true)
 const drawing = ref(false)
@@ -54,6 +68,9 @@ const error = ref('')
 const source = ref('fallback')
 const report = ref(null)
 const canvasRef = ref(null)
+const emptyState = ref(null)
+const nextAction = ref(null)
+const emit = defineEmits(['state'])
 
 const dayKey = (d) => {
 const x = new Date(d)
@@ -70,15 +87,15 @@ const sourceLabel = computed(() => (source.value === 'weekly-report'? '周报接
 const num = (v, fallback = 0) => (Number.isFinite(Number(v)) && v!== null && v!== undefined? Number(v): fallback)
 
 const normalizeWeekly = (d) => ({
-checkIns: num(d.checkIns?? d.totalCheckIns?? d.habit?.totalCheckIns),
-focusMinutes: num(d.focusMinutes?? (d.focusSeconds!= null? Math.round(d.focusSeconds / 60): undefined)?? d.pomodoro?.focusMinutes),
-completedBlocks: num(d.completedBlocks),
-reviews: num(d.reviews?? d.reviewCount),
-cardAccuracy: d.cardAccuracy?? d.reviewAccuracy?? null,
-maxStreak: num(d.maxStreak?? d.longestStreak),
+checkIns: num(d.habits?.totalCheckIns?? d.checkIns?? d.totalCheckIns),
+focusMinutes: num(d.focus?.focusMinutes?? d.focusMinutes),
+completedBlocks: num(d.schedule?.completedBlocks?? d.completedBlocks),
+reviews: num(d.reviews?.count?? (typeof d.reviews === 'number'? d.reviews: undefined)?? d.reviewCount),
+cardAccuracy: d.cardAccuracy?? d.reviewCards?.accuracy?? null,
+maxStreak: num(d.habits?.maxStreak?? d.maxStreak?? d.longestStreak),
 petLevel: num(d.pet?.level?? d.petLevel, 1),
-topHabit: d.topHabit?.name || d.topHabit || d.habit?.rankedHabits?.[0]?.name || '',
-rangeLabel: d.rangeLabel || (d.period? `${d.period.startDate} ~ ${d.period.endDate}`: '')
+topHabit: (d.habits?.perHabit?.[0]?.checkIns? d.habits.perHabit[0].name: '') || d.topHabit?.name || '',
+rangeLabel: d.period?.label || d.rangeLabel || (d.period? `${d.period.startDate} ~ ${d.period.endDate}`: '')
 })
 
 const normalizeFallback = (growth, overview) => {
@@ -108,6 +125,8 @@ const weekly = await api.get('/workbench/weekly-report')
 if (weekly?.success && weekly.data) {
 source.value = 'weekly-report'
 report.value = normalizeWeekly(weekly.data)
+emptyState.value = weekly.data.emptyState || null
+nextAction.value = weekly.data.nextAction || null
 return
 }
 // 接口不存在/失败 → 现有 growth + stats 兜底（不把 404 当错误打扰用户）
@@ -119,11 +138,14 @@ throw new Error(growthRes?.error || statsRes?.error || '周报数据暂时拿不
 }
 source.value = 'fallback'
 report.value = normalizeFallback(growth, overview)
+emptyState.value = null
+nextAction.value = growth?.nextAction || null
 } catch (e) {
 error.value = e?.message || '周报数据暂时拿不到，请稍后重试。'
 report.value = normalizeFallback(null, null)
 } finally {
 loading.value = false
+emit('state', { empty: !!emptyState.value || isEmpty.value, error: !!error.value })
 }
 }
 

@@ -1,7 +1,7 @@
 <!--
 新手引导问诊（注册后 5 屏，可跳过）
 1 目标 → 2 失控场景 → 3 可用时间 → 4 生成 7 天计划预览（已有 killer 接口）→ 5 确认落库
-文案草案待确认。
+
 -->
 <template>
 <div class="onboarding">
@@ -15,23 +15,39 @@
 
 <main class="ob-main">
 <ol class="ob-progress":aria-label="`第 ${step} 步，共 5 步`">
-<li v-for="n in 5":key="n":class="{ active: n <= step}" />
+<li v-for="n in 5":key="n":class="{ active: n <= step, done: n < step}">
+<button v-if="n < step && !confirmed" type="button" class="ob-progress-btn"
+:aria-label="`回到第 ${n} 步：${stepTitles[n - 1]}`" @click="goStep(n)" />
+</li>
 </ol>
-<p class="ob-step-label">第 {{ step}} / 5 步 · {{ stepTitles[step - 1]}}</p>
+<p class="ob-step-label">第 {{ step}} / 5 步 · {{ stepTitles[step - 1]}} · 已完成 {{ Math.round(((step - 1) / 5) * 100)}}%
+<span v-if="step < 5">· 还剩 {{ 5 - step}} 步，约 {{ remainingMinutes}} 分钟</span>
+<span v-else>· 最后一步</span>
+</p>
+<p v-if="draftRestored && step === 1" class="ob-draft-note" role="status">已恢复你上次填到一半的问诊草稿，接着填就行；想重来就直接改下面的内容。</p>
 
 <!-- 1 目标 -->
 <section v-if="step === 1">
 <h1>先说一句：你想达成什么？</h1>
 <p class="ob-lead"><!-- -->不用写得完美，一句话就行。后面会用它生成未来 7 天的计划。</p>
+<div v-for="group in goalPresetGroups":key="group.label" class="ob-preset-group">
+<p class="ob-preset-label">{{ group.label}}</p>
 <div class="ob-chips">
-<button v-for="g in goalPresets":key="g" type="button" class="ob-chip"
+<button v-for="g in group.items":key="g" type="button" class="ob-chip"
 :class="{ selected: goal === g}" @click="goal = g">{{ g}}</button>
 </div>
+</div>
 <label class="ob-field">
-<span>或自己写</span>
+<span>或自己写 <small class="ob-count">{{ goal.length}} / 80</small></span>
 <input v-model.trim="goal" type="text" maxlength="80" autocomplete="off"
 placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 </label>
+<p v-if="goal.length === 1" class="ob-hint" role="status">再多写一个字就能继续了——写成「多久 + 达成什么」效果最好。</p>
+<p v-else-if="goal.length >= 2" class="ob-hint ob-hint-ok" role="status">好，这个目标够用了。点「下一步」选你最容易失控的场景。</p>
+<p v-else class="ob-hint">实在没想好？<button type="button" class="ob-inline-btn" @click="fillExampleGoal">用示例目标走一遍流程</button>，生成后随时可改、可删，不会锁死你。</p>
+<ol class="ob-roadmap" aria-label="接下来会发生什么">
+<li v-for="(r, i) in roadmap":key="r.title"><span>{{ i + 1}}</span><div><strong>{{ r.title}}</strong><small>{{ r.body}}</small></div></li>
+</ol>
 <div class="ob-demo">
 <p>还没想好？也可以先填示例数据逛一圈：</p>
 <DemoDataButton />
@@ -47,8 +63,13 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 :class="{ selected: scene === s.key}" @click="scene = s.key">
 <strong>{{ s.title}}</strong>
 <span>{{ s.body}}</span>
+<small class="ob-option-rescue">救援策略：{{ s.rescue}}</small>
 </button>
 </div>
+<p class="ob-hint">都不太像、或还没感觉？
+<button type="button" class="ob-inline-btn" @click="scene = 'none'">先不选，边用边看</button>
+——之后在工作台的「失控救援」里随时能救，不影响生成计划。</p>
+<p v-if="scene" class="ob-hint ob-hint-ok" role="status">选好了。下一步定每天投入多少时间，按最差的那天估。</p>
 </section>
 
 <!-- 3 可用时间 -->
@@ -57,8 +78,10 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <p class="ob-lead"><!-- -->按最差的那天估，别按状态最好的那天。少而稳，比多而崩强。</p>
 <div class="ob-chips">
 <button v-for="m in minutePresets":key="m" type="button" class="ob-chip"
-:class="{ selected: minutes === m}" @click="minutes = m">{{ m}} 分钟/天</button>
+:class="{ selected: minutes === m}" @click="minutes = m">{{ m}} 分钟/天<template v-if="m === 30"> · 新手推荐</template></button>
 </div>
+<p class="ob-hint">{{ minuteHint}} 一周合计约 {{ clampedMinutes * 7}} 分钟（{{ (clampedMinutes * 7 / 60).toFixed(1)}} 小时）。</p>
+<p v-if="clampedMinutes > 180" class="ob-hint ob-hint-warn" role="status">提醒：每天超过 3 小时对新手很容易第三天就崩。可以先填小一点，跑顺了再在计划里加量。</p>
 <label class="ob-field">
 <span>自定义（10–600 分钟）</span>
 <input v-model.number="minutes" type="number" min="10" max="600" step="5" inputmode="numeric">
@@ -66,8 +89,9 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <p class="ob-field-label">主要在哪个时段推进？</p>
 <div class="ob-chips">
 <button v-for="slot in slots":key="slot.key" type="button" class="ob-chip"
-:class="{ selected: preferredSlot === slot.key}" @click="preferredSlot = slot.key">{{ slot.label}}</button>
+:class="{ selected: preferredSlot === slot.key}" @click="preferredSlot = slot.key">{{ slot.label}} · {{ slot.hint}}</button>
 </div>
+<p class="ob-hint">下一步会按「{{ goal || '你的目标'}} · 每天 {{ clampedMinutes}} 分钟 · {{ slotLabel}}」生成 7 天预览，先看再决定落不落库。</p>
 </section>
 
 <!-- 4 生成预览 -->
@@ -77,23 +101,35 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 目标「{{ goal}}」· 每天 {{ clampedMinutes}} 分钟
 <template v-if="preview">· {{ previewSource === 'ai'? 'AI 生成': (previewDegraded? `模板生成（${previewDegraded}）`: '模板生成（配置 AI 后更贴合）')}}</template>
 </p>
-<p v-if="busy" class="ob-state">正在生成计划预览…</p>
+<div v-if="busy" class="ob-state" role="status" aria-live="polite">
+<p>{{ loadingText}}</p>
+<div class="ob-skeleton" aria-hidden="true"><span /><span /><span /></div>
+<p class="ob-hint">生成的是预览，还没落库；不满意可以返回改目标或时间，重新生成。</p>
+</div>
 <div v-else-if="error" class="ob-error" role="alert">
 <p>{{ error}}</p>
+<div class="ob-done-actions">
 <button type="button" class="ob-btn ob-btn-ghost" @click="generatePreview">重新生成</button>
+<button type="button" class="ob-btn ob-btn-ghost" @click="goStep(1)">返回改目标</button>
+<RouterLink class="ob-btn ob-btn-ghost" to="/plan">先手动建计划</RouterLink>
+<RouterLink class="ob-btn ob-btn-ghost" to="/habit/create">先建一个习惯</RouterLink>
+</div>
 </div>
 <div v-else-if="preview" class="ob-preview">
+<p class="ob-preview-count" role="status">将为你建好：习惯 {{ preview.habits?.length || 0}} 个 · 每天时间块 {{ preview.dailyTemplate?.length || 0}} 块 · 复习卡 {{ preview.reviewCards?.length || 0}} 张。落库前什么都不会改动你的账号。</p>
 <article>
-<h2>要养成的习惯</h2>
-<ul><li v-for="h in preview.habits || []":key="h.name">{{ h.name}}</li></ul>
+<h2>要养成的习惯 <small>落库后在今日工作台打卡</small></h2>
+<ul v-if="preview.habits?.length"><li v-for="h in preview.habits":key="h.name">{{ h.name}}</li></ul>
+<EmptyState v-else mark="习" title="这次没生成习惯" description="没关系，落库后可在工作台点「建习惯」自己加一个最小的，比如每天 10 分钟。" primary-label="去建第一个习惯" primary-to="/habit/create" />
 </article>
 <article>
-<h2>每天的时间块</h2>
-<ul>
-<li v-for="(t, i) in preview.dailyTemplate || []":key="i">
+<h2>每天的时间块 <small>落库后排进未来 7 天，点开就能专注</small></h2>
+<ul v-if="preview.dailyTemplate?.length">
+<li v-for="(t, i) in preview.dailyTemplate":key="i">
 {{ t.slot}} · {{ t.title}}（{{ t.duration}} 分钟）
 </li>
 </ul>
+<EmptyState v-else mark="时" title="这次没排时间块" description="可以返回把每天分钟数调大一点重新生成，或落库后在计划页手动排。" primary-label="返回改时间" @primary="goStep(3)" />
 </article>
 <article v-if="preview.weeks?.length">
 <h2>第一周重点</h2>
@@ -103,7 +139,12 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <h2>复习卡</h2>
 <p>{{ preview.reviewCards.map((c) => c.title).join('、')}}</p>
 </article>
-<p class="ob-note">确认后会落库：建习惯、排好未来 7 天时间块、生成复习卡。之后哪天崩了，用失控救援捞回来。</p>
+<p class="ob-note">确认后会落库：建习惯、排好未来 7 天时间块、生成复习卡。之后哪天崩了，在今日工作台往下找到「失控救援」捞回来；学过的内容会变成复习卡到期提醒你。</p>
+<div class="ob-done-actions">
+<button type="button" class="ob-btn ob-btn-ghost":disabled="busy" @click="generatePreview">不满意，重新生成一版</button>
+<button type="button" class="ob-btn ob-btn-ghost" @click="goStep(1)">改目标</button>
+<button type="button" class="ob-btn ob-btn-ghost" @click="goStep(3)">改时间</button>
+</div>
 </div>
 </section>
 
@@ -115,16 +156,30 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <ul class="ob-summary">
 <li>目标：{{ goal}}</li>
 <li>失控场景：{{ sceneTitle}}</li>
-<li>投入：每天 {{ clampedMinutes}} 分钟 · {{ slotLabel}}</li>
+<li>投入：每天 {{ clampedMinutes}} 分钟 · {{ slotLabel}}（一周约 {{ (clampedMinutes * 7 / 60).toFixed(1)}} 小时）</li>
 </ul>
+<ol class="ob-roadmap" aria-label="确认后会发生什么">
+<li v-for="(r, i) in afterConfirm":key="r.title"><span>{{ i + 1}}</span><div><strong>{{ r.title}}</strong><small>{{ r.body}}</small></div></li>
+</ol>
+<p class="ob-hint">后悔了也没关系：计划随时可改、习惯可删、时间块可顺延。先跑起来，比排得完美重要。</p>
 <p v-if="error" class="ob-error" role="alert">{{ error}}</p>
 </template>
 <template v-else>
+<div class="ob-celebrate" aria-hidden="true"><span v-for="n in 14":key="n" :style="{ '--i': n }" /></div>
+<p class="ob-done-badge" role="status">✓ 第一个闭环已建好</p>
 <h1>计划已落库，今天就能开始。</h1>
 <p class="ob-lead">{{ confirmMessage}}</p>
+<p class="ob-hint">不用一次全做完。按下面顺序走，今天只做第 1 件就够了：</p>
+<ol class="ob-next-cards">
+<li v-for="(c, i) in nextCards":key="c.title">
+<span class="ob-next-num">{{ i + 1}}</span>
+<div><strong>{{ c.title}}</strong><p>{{ c.body}}</p></div>
+<RouterLink class="ob-btn" :class="i === 0 ? 'ob-btn-dark' : 'ob-btn-ghost'" :to="c.to">{{ c.cta}}</RouterLink>
+</li>
+</ol>
 <div class="ob-done-actions">
-<RouterLink class="ob-btn ob-btn-dark" to="/dashboard">去今日工作台</RouterLink>
-<RouterLink class="ob-btn ob-btn-ghost" to="/weekly-report">看看成长周报卡</RouterLink>
+<button type="button" class="ob-btn ob-btn-ghost" @click="restart">再为另一个目标生成一版</button>
+<RouterLink class="ob-btn ob-btn-ghost" to="/guide">看 3 分钟上手指南</RouterLink>
 </div>
 <div class="ob-demo">
 <p>想先看有数据的样子？</p>
@@ -136,8 +191,9 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <footer v-if="!confirmed" class="ob-footer">
 <button v-if="step > 1" type="button" class="ob-btn ob-btn-ghost":disabled="busy" @click="step -= 1">上一步</button>
 <span class="ob-spacer" />
+<span v-if="step < 4 && !canNext" class="ob-footer-hint">{{ nextBlockedHint}}</span>
 <button v-if="step < 4" type="button" class="ob-btn ob-btn-dark":disabled="!canNext || busy" @click="next">
-下一步
+{{ nextLabel}}
 </button>
 <button v-else-if="step === 4" type="button" class="ob-btn ob-btn-dark":disabled="!preview || busy" @click="step = 5">
 就按这个来
@@ -151,10 +207,11 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 </template>
 
 <script setup>
-import { computed, onMounted, ref} from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import { useRoute, useRouter} from 'vue-router'
 import Logo from '@/components/Logo.vue'
 import DemoDataButton from '@/components/DemoDataButton.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import { goalPlanPreview, goalPlanConfirm} from '@/api/workbench.js'
 import { markOnboardingComplete} from '@/api/index.js'
 
@@ -174,25 +231,68 @@ const busy = ref(false)
 const error = ref('')
 const confirmed = ref(false)
 const confirmMessage = ref('')
+const draftRestored = ref(false)
+const loadingStage = ref(0)
+let loadingTimer = null
+const loadingTexts = ['正在把目标拆成 7 天能做完的小块…', '正在给失控场景留救援余地…', '正在排每天的时间块和复习卡…', '快好了，预览马上出来…']
+const loadingText = computed(() => loadingTexts[Math.min(loadingStage.value, loadingTexts.length - 1)])
+const remainingMinutes = computed(() => Math.max(1, 5 - step.value))
 
 // 预设与场景文案
-const goalPresets = ['3 个月过英语六级', '考研上岸', '减脂 5 公斤', '学会前端开发', '每天读书 30 分钟']
+const goalPresetGroups = [
+{ label: '学习考试', items: ['3 个月过英语六级', '考研上岸', '每天背 30 个单词', '读完一本专业书']},
+{ label: '健康生活', items: ['减脂 5 公斤', '每天运动 20 分钟', '23 点前睡觉']},
+{ label: '技能工作', items: ['学会前端开发', '每天读书 30 分钟', '写完毕业论文初稿']}
+]
+const roadmap = [
+{ title: '说一句目标', body: '就是这一步，一句话即可'},
+{ title: '选失控场景', body: '计划会针对它留救援余地'},
+{ title: '定每天时间', body: '按最差的那天估，少而稳'},
+{ title: '看 7 天预览', body: '习惯 + 时间块 + 复习卡，先看再定'},
+{ title: '确认落库', body: '今天就能在工作台开始第一块'}
+]
+const afterConfirm = [
+{ title: '习惯建好', body: '今天起在今日工作台打卡，断一天也不清零'},
+{ title: '未来 7 天排好', body: '时间块点开就能进专注，时长自动带过去'},
+{ title: '复习卡生成', body: '到期会在工作台提醒你，答对拉长间隔'},
+{ title: '崩了有救援', body: '工作台「失控救援」把积压压成最小版或顺延'}
+]
+const nextCards = [
+{ title: '去今日工作台，看今天第一块', body: '只做今天这一小块，做完打勾，节奏就起来了。', cta: '去今日工作台', to: '/dashboard'},
+{ title: '开始第一次专注', body: '把第一块带进番茄专注，做完自动回写计划，不用重复记录。', cta: '开始专注', to: '/focus'},
+{ title: '晚上花 2 分钟复盘', body: '用今天的真实数据起草，你改两句就能存；没做完的变成明天候选。', cta: '去复盘', to: '/review'},
+{ title: '哪天崩了，先救援别删计划', body: '回今日工作台往下找「失控救援」，把积压压成最小版或顺延明天。', cta: '回工作台救援', to: '/dashboard'},
+{ title: '一周后看成长周报', body: '打卡、专注、复习正确率汇成一张卡，现在也可以先看它长什么样。', cta: '看成长周报', to: '/weekly-report'}
+]
 const scenes = [
-{ key: 'streak', title: '断一天就全放弃', body: '连续记录一断，就觉得「反正都崩了」'},
-{ key: 'backlog', title: '积压越堆越不敢看', body: '逾期列表越长，越不想打开 App'},
-{ key: 'fragment', title: '时间太碎，排不进去', body: '整块时间很少，只有零碎间隙'},
-{ key: 'forget', title: '学完就忘，白学', body: '当时懂了，过一周全还回去'},
-{ key: 'perfect', title: '计划太满，执行不了', body: '排的时候很燃，做的时候崩盘'}
+{ key: 'streak', title: '断一天就全放弃', body: '连续记录一断，就觉得「反正都崩了」', rescue: '断了不清零，先用 10 分钟最小版把节奏接上'},
+{ key: 'backlog', title: '积压越堆越不敢看', body: '逾期列表越长，越不想打开 App', rescue: '积压自动压缩 + 顺延，不让你对着红字发呆'},
+{ key: 'fragment', title: '时间太碎，排不进去', body: '整块时间很少，只有零碎间隙', rescue: '拆成 10–15 分钟小块，塞进间隙也能推进'},
+{ key: 'forget', title: '学完就忘，白学', body: '当时懂了，过一周全还回去', rescue: '学完生成复习卡，按遗忘曲线回来考你'},
+{ key: 'perfect', title: '计划太满，执行不了', body: '排的时候很燃，做的时候崩盘', rescue: '每天只排保底量，状态好再加，不预支明天'}
 ]
 const minutePresets = [15, 30, 60, 90]
 const slots = [
-{ key: 'morning', label: '早上'},
-{ key: 'noon', label: '午间'},
-{ key: 'evening', label: '晚上'}
+{ key: 'morning', label: '早上', hint: '起床后先做'},
+{ key: 'noon', label: '午间', hint: '午休挤一点'},
+{ key: 'evening', label: '晚上', hint: '睡前收尾'}
 ]
+const minuteHint = computed(() => {
+const m = clampedMinutes.value
+if (m <= 15) return '保底档：再忙也能做完，适合先把习惯立住。'
+if (m <= 30) return '新手推荐档：一个番茄钟左右，坚持一周就能看到节奏。'
+if (m <= 60) return '进阶档：适合有明确考试/截止日期时。'
+return '冲刺档：确认这是最差那天也能做到的量，再继续。'
+})
+const nextLabel = computed(() => ['下一步：选失控场景', '下一步：定每天时间', '生成我的 7 天预览'][step.value - 1] || '下一步')
+const nextBlockedHint = computed(() => {
+if (step.value === 1) return '先选一个示例目标，或自己写至少 2 个字'
+if (step.value === 2) return '选一个最像你的，或点「先不选」'
+return ''
+})
 
 const clampedMinutes = computed(() => Math.min(600, Math.max(10, Number(minutes.value) || 30)))
-const sceneTitle = computed(() => scenes.find((s) => s.key === scene.value)?.title || '未选')
+const sceneTitle = computed(() => (scene.value === 'none' ? '先不选，边用边看' : scenes.find((s) => s.key === scene.value)?.title || '未选'))
 const slotLabel = computed(() => slots.find((s) => s.key === preferredSlot.value)?.label || '')
 const canNext = computed(() => {
 if (step.value === 1) return goal.value.trim().length >= 2
@@ -203,7 +303,7 @@ return true
 
 const composedGoal = computed(() => {
 const parts = [goal.value.trim()]
-if (sceneTitle.value!== '未选') parts.push(`（我的失控场景：${sceneTitle.value}，请留救援余地）`)
+if (scene.value && scene.value!== 'none') parts.push(`（我的失控场景：${sceneTitle.value}，请留救援余地）`)
 parts.push(`（主要在${slotLabel.value}推进）`)
 return parts.join('')
 })
@@ -217,6 +317,9 @@ const generatePreview = async () => {
 busy.value = true
 error.value = ''
 preview.value = null
+loadingStage.value = 0
+clearInterval(loadingTimer)
+loadingTimer = setInterval(() => { loadingStage.value += 1 }, 1600)
 try {
 const r = unwrap(await goalPlanPreview({
 goal: composedGoal.value,
@@ -230,7 +333,26 @@ previewDegraded.value = r.data.degraded || ''
 error.value = `计划生成失败：${e.message} 可以重试，或先跳过问诊，之后在工作台的「一句话生成计划」里再生成。`
 } finally {
 busy.value = false
+clearInterval(loadingTimer)
 }
+}
+
+const goStep = (n) => {
+if (busy.value || confirmed.value) return
+error.value = ''
+step.value = n
+}
+
+const fillExampleGoal = () => { goal.value = '3 个月过英语六级' }
+
+const restart = () => {
+confirmed.value = false
+confirmMessage.value = ''
+preview.value = null
+error.value = ''
+goal.value = ''
+scene.value = ''
+step.value = 1
 }
 
 const next = () => {
@@ -239,11 +361,23 @@ step.value += 1
 if (step.value === 4) generatePreview()
 }
 
-const finishOnboarding = () => {
+const DRAFT_KEY = 'habitlearner_onboarding_draft'
+const saveDraft = () => {
+try {
+window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
+goal: goal.value, scene: scene.value, minutes: minutes.value,
+preferredSlot: preferredSlot.value, step: Math.min(step.value, 3)
+}))
+} catch { /* ignore */}
+}
+watch([goal, scene, minutes, preferredSlot, step], () => { if (!confirmed.value) saveDraft() })
+
+const finishOnboarding = (clearDraft = false) => {
 try {
 markOnboardingComplete()
 window.localStorage.setItem('habitlearner_onboarding_done', 'true')
 window.localStorage.removeItem('habitlearner_onboarding_goal')
+if (clearDraft) window.localStorage.removeItem(DRAFT_KEY)
 } catch { /* ignore */}
 }
 
@@ -255,7 +389,7 @@ try {
 const r = unwrap(await goalPlanConfirm(preview.value))
 confirmed.value = true
 confirmMessage.value = `${r.message || '计划已落库'}（习惯 ${r.data?.habits?.length?? 0} 个、时间块 ${r.data?.scheduledBlocks?? 0} 个、复习卡 ${r.data?.reviewCards?? 0} 张）。`
-finishOnboarding()
+finishOnboarding(true)
 } catch (e) {
 error.value = `落库失败：${e.message} 预览还在，可以再点一次确认；或先跳过去工作台手动建。`
 } finally {
@@ -276,7 +410,22 @@ const fromQuery = typeof route.query.goal === 'string'? route.query.goal: ''
 let fromStorage = ''
 try { fromStorage = window.localStorage.getItem('habitlearner_onboarding_goal') || ''} catch { /* ignore */}
 goal.value = (fromQuery || fromStorage).slice(0, 80)
+if (!goal.value) {
+try {
+const draft = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || 'null')
+if (draft && (draft.goal || draft.scene)) {
+goal.value = String(draft.goal || '').slice(0, 80)
+scene.value = draft.scene || ''
+minutes.value = Number(draft.minutes) || 30
+preferredSlot.value = draft.preferredSlot || 'evening'
+step.value = Math.min(Math.max(Number(draft.step) || 1, 1), 3)
+draftRestored.value = true
+}
+} catch { /* ignore */}
+}
 })
+
+onBeforeUnmount(() => clearInterval(loadingTimer))
 </script>
 
 <style scoped>
@@ -343,4 +492,57 @@ padding: 12px 26px; border-radius: 999px; border: 1px solid var(--ob-line); back
 color: var(--ob-ink); font-weight: 700; font-size: 15px; cursor: pointer; text-decoration: none;}
 .ob-btn-dark { background: var(--ob-dark); color: var(--ob-on-dark); border-color: transparent;}
 .ob-btn:disabled { opacity:.45; cursor: default;}
+.ob-progress li { position: relative;}
+.ob-progress-btn { position: absolute; inset: -10px 0; width: 100%; border: none; background: transparent; cursor: pointer;}
+.ob-draft-note { border: 1px dashed var(--ob-line); border-radius: 14px; padding: 12px 16px; font-size: 14px; line-height: 1.7; margin: -12px 0 24px;}
+.ob-preset-group { margin-bottom: 6px;}
+.ob-preset-label { font-size: 13px; font-weight: 700; letter-spacing:.1em; color: var(--ob-muted); margin: 0 0 10px;}
+.ob-count { color: var(--ob-muted); font-weight: 500;}
+.ob-hint { color: var(--ob-muted); font-size: 14px; line-height: 1.8; margin: 0 0 20px;}
+.ob-hint-ok { color: #2e7d50;}
+.ob-hint-warn { color: #b26a00;}
+.ob-inline-btn { border: none; background: none; padding: 2px 0; font: inherit; font-weight: 700;
+color: var(--ob-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px;}
+.ob-roadmap { list-style: none; margin: 28px 0 8px; padding: 20px; display: grid; gap: 14px;
+border: 1px solid var(--ob-line); border-radius: 20px; background: var(--ob-card);}
+.ob-roadmap li { display: flex; gap: 12px; align-items: flex-start;}
+.ob-roadmap li > span { flex: none; display: grid; place-items: center; width: 26px; height: 26px;
+border-radius: 999px; background: var(--ob-dark); color: var(--ob-on-dark); font-size: 13px; font-weight: 800;}
+.ob-roadmap strong { display: block; font-size: 15px;}
+.ob-roadmap small { color: var(--ob-muted); line-height: 1.6;}
+.ob-option-rescue { color: #2e7d50; font-size: 13px; line-height: 1.6;}
+.ob-skeleton { display: grid; gap: 10px; margin: 18px 0;}
+.ob-skeleton span { height: 56px; border-radius: 16px; background: var(--ob-card); border: 1px solid var(--ob-line);
+animation: ob-pulse 1.4s ease-in-out infinite;}
+.ob-skeleton span:nth-child(2) { animation-delay:.2s;}
+.ob-skeleton span:nth-child(3) { animation-delay:.4s;}
+@keyframes ob-pulse { 50% { opacity:.45;}}
+.ob-preview-count { font-weight: 700; line-height: 1.8; margin: 0;}
+.ob-preview h2 small { color: var(--ob-muted); font-weight: 500; font-size: 13px; margin-left: 8px;}
+.ob-done-badge { display: inline-block; border: 1px solid rgba(46,125,80,.45); color: #2e7d50;
+border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 14px; margin: 0 0 18px;}
+.ob-celebrate { position: relative; height: 0;}
+.ob-celebrate span { position: absolute; left: calc(var(--i) * 6.5%); top: -6px; width: 8px; height: 8px;
+border-radius: 2px; background: #d8c5a1; opacity: 0; animation: ob-pop 1.1s ease-out forwards;
+animation-delay: calc(var(--i) * 45ms);}
+.ob-celebrate span:nth-child(3n) { background: #2e7d50; border-radius: 999px;}
+.ob-celebrate span:nth-child(4n) { background: #b26a00;}
+@keyframes ob-pop { 0% { opacity: 0; transform: translateY(0) rotate(0);} 25% { opacity: 1;} 100% { opacity: 0; transform: translateY(46px) rotate(220deg);}}
+.ob-next-cards { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 12px;}
+.ob-next-cards li { display: flex; gap: 14px; align-items: center; border: 1px solid var(--ob-line);
+border-radius: 20px; background: var(--ob-card); padding: 18px 20px;}
+.ob-next-cards li > div { flex: 1; min-width: 0;}
+.ob-next-cards strong { font-size: 16px;}
+.ob-next-cards p { margin: 5px 0 0; color: var(--ob-muted); font-size: 14px; line-height: 1.7;}
+.ob-next-num { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px;
+border: 1px solid var(--ob-line); font-weight: 800;}
+.ob-footer-hint { color: var(--ob-muted); font-size: 13px;}
+@media (max-width: 640px) {
+.ob-next-cards li { flex-wrap: wrap;}
+.ob-next-cards .ob-btn { width: 100%;}
+.ob-footer { flex-wrap: wrap;}
+}
+@media (prefers-reduced-motion: reduce) {
+.ob-skeleton span,.ob-celebrate span { animation: none;}
+}
 </style>

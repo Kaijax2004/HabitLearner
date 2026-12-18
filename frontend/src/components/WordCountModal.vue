@@ -16,7 +16,7 @@
                 </h3>
                 <button
                   @click="$emit('close')"
-                  class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+                  class="text-muted-foreground hover:text-zinc-600 dark:hover:text-zinc-300"
                 >
                   <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -100,7 +100,7 @@
                           <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                             {{ getBlockTypeName(blockStat.blockType) }} #{{ blockStat.blockIndex + 1 }}
                           </div>
-                          <div class="text-xs text-zinc-500 dark:text-zinc-400">
+                          <div class="text-xs text-muted-foreground">
                             {{ blockStat.words }} 字 · {{ blockStat.characters }} 字符
                           </div>
                         </div>
@@ -109,7 +109,7 @@
                         <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                           {{ blockStat.words }}
                         </div>
-                        <div class="text-xs text-zinc-500 dark:text-zinc-400">字</div>
+                        <div class="text-xs text-muted-foreground">字</div>
                       </div>
                     </div>
                   </div>

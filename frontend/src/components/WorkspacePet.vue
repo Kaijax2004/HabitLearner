@@ -1881,7 +1881,7 @@ onBeforeUnmount(() => {
 }
 
 .workspace-pet-input::placeholder {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .workspace-pet-composer-footer {
@@ -2020,7 +2020,7 @@ onBeforeUnmount(() => {
 :global(.dark) .workspace-pet-suggestion small,
 :global(.dark) .workspace-pet-flow-kicker,
 :global(.dark) .workspace-pet-flow-summary {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 :global(.dark) .workspace-pet-title,

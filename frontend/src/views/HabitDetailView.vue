@@ -38,15 +38,15 @@
               </div>
               <div class="min-w-0 flex-1">
                 <h2 class="truncate text-xl font-medium text-zinc-900 dark:text-zinc-100">{{ habit.name }}</h2>
-                <p class="truncate text-sm text-zinc-500 dark:text-zinc-300">{{ habit.category }}</p>
+                <p class="truncate text-sm text-muted-foreground dark:text-zinc-300">{{ habit.category }}</p>
                 <div class="mt-2 flex items-center gap-6">
                   <div class="text-center">
                     <div class="text-2xl font-bold text-primary-500">{{ habit.streak }}</div>
-                    <div class="text-xs text-zinc-500 dark:text-zinc-300">连续天数</div>
+                    <div class="text-xs text-muted-foreground dark:text-zinc-300">连续天数</div>
                   </div>
                   <div class="text-center">
                     <div class="text-2xl font-bold text-emerald-500">{{ habit.target }}</div>
-                    <div class="text-xs text-zinc-500 dark:text-zinc-300">{{ habit.frequency === 'daily' ? '每日目标' : '每周目标' }}</div>
+                    <div class="text-xs text-muted-foreground dark:text-zinc-300">{{ habit.frequency === 'daily' ? '每日目标' : '每周目标' }}</div>
                   </div>
                 </div>
               </div>
@@ -76,7 +76,7 @@
                     }"
                   ></div>
                 </div>
-                <p class="text-sm text-zinc-500 dark:text-zinc-300 mt-2">
+                <p class="text-sm text-muted-foreground dark:text-zinc-300 mt-2">
                   <template v-if="habit.frequency === 'daily'">
                     <template v-if="isCompleted">
                       <span class="text-emerald-600 dark:text-emerald-400 font-medium">今日已完成！</span>
@@ -140,7 +140,7 @@
                 type="button"
                 @click="handleUndoCheckIn"
                 :disabled="isLoading"
-                class="-ml-3 inline-flex min-h-[2.75rem] items-center px-3 text-sm text-zinc-500 transition-colors hover:text-red-500 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-red-400"
+                class="-ml-3 inline-flex min-h-[2.75rem] items-center px-3 text-sm text-muted-foreground transition-colors hover:text-red-500 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-red-400"
               >
                 撤销今日打卡
               </button>
@@ -163,7 +163,7 @@
                   <button
                     v-if="habit.dailyComments?.length > 1"
                     @click="showCommentHistory = true"
-                    class="-my-2 inline-flex min-h-[2.75rem] items-center px-2 text-xs text-zinc-500 transition-colors hover:text-zinc-600 dark:hover:text-zinc-400"
+                    class="-my-2 inline-flex min-h-[2.75rem] items-center px-2 text-xs text-muted-foreground transition-colors hover:text-zinc-600 dark:hover:text-zinc-400"
                   >
                     查看历史
                   </button>
@@ -178,7 +178,7 @@
                 </div>
               </div>
               <div v-else class="bg-zinc-50 dark:bg-zinc-800 rounded-apple p-3 text-center">
-                <div class="text-sm text-zinc-500 dark:text-zinc-400">
+                <div class="text-sm text-muted-foreground">
                   还没有今日留言，点击上方按钮添加
                 </div>
               </div>
@@ -209,10 +209,10 @@
                 :class="{ 'bg-zinc-50 dark:bg-zinc-800': day.hasComment }"
               >
                 <div class="flex min-w-0 items-center gap-3">
-                  <div class="w-14 shrink-0 text-sm text-zinc-500 dark:text-zinc-300 sm:w-16">
+                  <div class="w-14 shrink-0 text-sm text-muted-foreground dark:text-zinc-300 sm:w-16">
                     {{ day.dayName }}
                   </div>
-                  <div class="min-w-0 truncate text-sm text-zinc-500 dark:text-zinc-300">
+                  <div class="min-w-0 truncate text-sm text-muted-foreground dark:text-zinc-300">
                     {{ day.dateStr }}
                   </div>
                 </div>
@@ -250,13 +250,13 @@
                   </div>
                   <div>
                     <div class="truncate font-medium text-zinc-900 dark:text-zinc-100">{{ formatDate(record.date) }}</div>
-                    <div class="text-sm text-zinc-500 dark:text-zinc-400">{{ record.time }}</div>
+                    <div class="text-sm text-muted-foreground">{{ record.time }}</div>
                   </div>
                 </div>
                 <div class="shrink-0 font-medium text-emerald-500">已完成</div>
               </div>
               
-              <div v-if="recentRecords.length === 0" class="text-center py-8 text-zinc-500 dark:text-zinc-400">
+              <div v-if="recentRecords.length === 0" class="text-center py-8 text-muted-foreground">
                 还没有完成记录
               </div>
             </div>
@@ -266,19 +266,19 @@
           <BaseCard title="习惯信息">
             <div class="space-y-4">
               <div class="flex items-baseline justify-between gap-4">
-                <span class="text-zinc-500 dark:text-zinc-400">创建时间</span>
+                <span class="text-muted-foreground">创建时间</span>
                 <span class="min-w-0 break-words text-right text-zinc-900 dark:text-zinc-100">{{ formatDate(habit.createdAt) }}</span>
               </div>
               <div class="flex items-baseline justify-between gap-4">
-                <span class="text-zinc-500 dark:text-zinc-400">完成频率</span>
+                <span class="text-muted-foreground">完成频率</span>
                 <span class="min-w-0 break-words text-right text-zinc-900 dark:text-zinc-100">{{ habit.frequency === 'daily' ? '每日' : '每周' }}</span>
               </div>
               <div class="flex items-baseline justify-between gap-4">
-                <span class="text-zinc-500 dark:text-zinc-400">目标次数</span>
+                <span class="text-muted-foreground">目标次数</span>
                 <span class="min-w-0 break-words text-right text-zinc-900 dark:text-zinc-100">{{ habit.target }}次</span>
               </div>
               <div class="flex items-baseline justify-between gap-4">
-                <span class="text-zinc-500 dark:text-zinc-400">最后完成</span>
+                <span class="text-muted-foreground">最后完成</span>
                 <span class="min-w-0 break-words text-right text-zinc-900 dark:text-zinc-100">
                   {{ habit.lastCompleted ? formatDate(habit.lastCompleted) : '从未完成' }}
                 </span>
@@ -314,14 +314,14 @@
               <h3 class="text-lg font-medium text-zinc-900 dark:text-zinc-100">添加留言</h3>
               <button
                 @click="closeAddCommentModal"
-                class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
+                class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
-            <p class="text-sm text-zinc-500 dark:text-zinc-400">
+            <p class="text-sm text-muted-foreground">
               为今天的打卡记录添加留言
             </p>
           </div>
@@ -334,7 +334,7 @@
                 v-model="addCommentTitle"
                 type="text"
                 placeholder="给今天的打卡起个标题..."
-                class="min-h-[2.75rem] w-full px-3 py-2 text-base border border-zinc-300 dark:border-zinc-600 rounded-apple bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                class="min-h-[2.75rem] w-full px-3 py-2 text-base border border-zinc-300 dark:border-zinc-600 rounded-apple bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
             </div>
             
@@ -344,7 +344,7 @@
               <textarea
                 v-model="addCommentText"
                 placeholder="记录一下今天的感受、收获或想法..."
-                class="h-24 w-full px-3 py-2 text-base border border-zinc-300 dark:border-zinc-600 rounded-apple bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent resize-none"
+                class="h-24 w-full px-3 py-2 text-base border border-zinc-300 dark:border-zinc-600 rounded-apple bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent resize-none"
               ></textarea>
             </div>
           </div>
@@ -378,14 +378,14 @@
               <h3 class="text-lg font-medium text-zinc-900 dark:text-zinc-100">{{ todayComment ? '编辑留言' : '添加留言' }}</h3>
               <button
                 @click="closeCommentModal"
-                class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
+                class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
               >
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
-            <p class="text-sm text-zinc-500 dark:text-zinc-400">记录今天的感受和想法</p>
+            <p class="text-sm text-muted-foreground">记录今天的感受和想法</p>
           </div>
           
           <div class="space-y-4">
@@ -437,7 +437,7 @@
           <h3 class="text-lg font-medium text-zinc-900 dark:text-zinc-100">留言历史</h3>
           <button
             @click="showCommentHistory = false"
-            class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
+            class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
           >
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -451,7 +451,7 @@
             :key="comment.date"
             class="border-b border-zinc-200 dark:border-zinc-700 pb-3 last:border-b-0"
           >
-            <div class="text-xs text-zinc-500 dark:text-zinc-400 mb-1">
+            <div class="text-xs text-muted-foreground mb-1">
               {{ formatCommentDate(comment.date) }}
             </div>
             <div v-if="comment.title" class="text-sm font-medium text-zinc-900 dark:text-zinc-100 mb-1">
@@ -486,7 +486,7 @@
             </select>
             <button
               @click="showMonthlyDetail = false"
-              class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
+              class="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
             >
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -500,19 +500,19 @@
           <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <div class="bg-zinc-50 dark:bg-zinc-700 rounded-apple p-4 text-center">
               <div class="text-2xl font-bold text-primary-500">{{ monthlyStats.totalDays }}</div>
-              <div class="text-sm text-zinc-500 dark:text-zinc-400">总天数</div>
+              <div class="text-sm text-muted-foreground">总天数</div>
             </div>
             <div class="bg-zinc-50 dark:bg-zinc-700 rounded-apple p-4 text-center">
               <div class="text-2xl font-bold text-emerald-500">{{ monthlyStats.completedDays }}</div>
-              <div class="text-sm text-zinc-500 dark:text-zinc-400">完成天数</div>
+              <div class="text-sm text-muted-foreground">完成天数</div>
             </div>
             <div class="bg-zinc-50 dark:bg-zinc-700 rounded-apple p-4 text-center">
               <div class="text-2xl font-bold text-amber-500">{{ monthlyStats.partialDays }}</div>
-              <div class="text-sm text-zinc-500 dark:text-zinc-400">部分完成</div>
+              <div class="text-sm text-muted-foreground">部分完成</div>
             </div>
             <div class="bg-zinc-50 dark:bg-zinc-700 rounded-apple p-4 text-center">
               <div class="text-2xl font-bold text-blue-500">{{ monthlyStats.completionRate }}%</div>
-              <div class="text-sm text-zinc-500 dark:text-zinc-400">完成率</div>
+              <div class="text-sm text-muted-foreground">完成率</div>
             </div>
           </div>
 
@@ -531,7 +531,7 @@
                   'bg-emerald-500 text-white': day.isCompleted && !day.isBeforeCreation,
                   'bg-amber-500 text-white': day.count > 0 && !day.isCompleted && !day.isBeforeCreation,
                   'bg-zinc-200 dark:bg-zinc-600 text-zinc-600 dark:text-zinc-300': day.count === 0 && !day.isBeforeCreation,
-                  'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500': day.isBeforeCreation
+                  'bg-zinc-100 dark:bg-zinc-800 text-muted-foreground': day.isBeforeCreation
                 }"
               >
                 <div class="text-xs font-medium">{{ day.day }}</div>
@@ -576,7 +576,7 @@
           <h3 class="text-lg font-medium text-zinc-900 dark:text-zinc-100 mb-2">
             {{ selectedDay?.dateStr }} 完成情况
           </h3>
-          <p class="text-sm text-zinc-500 dark:text-zinc-300">
+          <p class="text-sm text-muted-foreground dark:text-zinc-300">
             {{ selectedDay?.isCompleted ? '已完成' : selectedDay?.count > 0 ? `完成 ${selectedDay.count}/${habit.target} 次` : '未打卡' }}
           </p>
         </div>
@@ -593,7 +593,7 @@
           </div>
         </div>
         
-        <div v-else class="mb-4 text-center text-zinc-500 dark:text-zinc-300">
+        <div v-else class="mb-4 text-center text-muted-foreground dark:text-zinc-300">
           当日无留言记录
         </div>
         

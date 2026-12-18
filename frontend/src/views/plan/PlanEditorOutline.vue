@@ -122,7 +122,7 @@ defineEmits(['scroll-to-block'])
 }
 
 .plan-rail-empty {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   font-size: 0.73rem;
   line-height: 1.65;
 }

@@ -34,10 +34,10 @@
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <span class="dashboard-status-pill" :class="scheduleStatusClass(item.status)">{{ scheduleStatusLabel(item.status) }}</span>
-            <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ formatScheduleMeta(item) }}</span>
+            <span class="text-xs text-muted-foreground">{{ formatScheduleMeta(item) }}</span>
           </div>
           <p class="mt-2 truncate text-sm font-semibold text-zinc-950 dark:text-white">{{ item.title }}</p>
-          <p v-if="item.plan?.title" class="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">{{ item.plan.title }}</p>
+          <p v-if="item.plan?.title" class="mt-1 truncate text-xs text-muted-foreground">{{ item.plan.title }}</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button
               v-if="item.status !== 'in_progress' && item.status !== 'completed' && item.status !== 'skipped'"

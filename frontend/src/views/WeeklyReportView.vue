@@ -1,4 +1,4 @@
-<!-- 成长周报页：分享卡 + 示例数据入口。文案草案待确认。 -->
+<!-- 成长周报页：分享卡 + 示例数据入口。 -->
 <template>
 <div class="weekly-page">
 <header class="wp-nav">
@@ -12,8 +12,8 @@
 <p class="wp-eyebrow">成长周报</p>
 <h1>这一周，你其实没白过。</h1>
 <p class="wp-lead"><!-- -->打卡、专注、完成块和复习正确率汇成一张卡。图片在本地生成，点下载才离开你的设备。</p>
-<WeeklyShareCard />
-<section class="wp-demo">
+<WeeklyShareCard @state="onCardState" />
+<section v-if="showDemo" class="wp-demo">
 <h2>卡片还是空的？</h2>
 <p>先一键填入示例数据逛逛工作台，或者去做新手问诊生成你的 7 天计划。</p>
 <div class="wp-demo-actions">
@@ -29,6 +29,11 @@
 import Logo from '@/components/Logo.vue'
 import WeeklyShareCard from '@/components/WeeklyShareCard.vue'
 import DemoDataButton from '@/components/DemoDataButton.vue'
+import { ref } from 'vue'
+
+// 周报真有数据时不再推示例数据；空/出错/未加载完才显示
+const showDemo = ref(true)
+const onCardState = ({ empty, error }) => { showDemo.value = empty || error }
 </script>
 
 <style scoped>

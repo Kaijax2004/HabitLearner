@@ -16,11 +16,11 @@
                   v-model="searchQuery"
                   type="text"
                   placeholder="搜索内容..."
-                  class="w-full px-4 py-3 pl-10 pr-10 text-sm border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white placeholder-zinc-500 dark:placeholder-zinc-400 focus:ring-2 focus:ring-zinc-950/15 dark:focus:ring-white/15 focus:border-zinc-500"
+                  class="w-full px-4 py-3 pl-10 pr-10 text-sm border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white placeholder:text-muted-foreground focus:ring-2 focus:ring-zinc-950/15 dark:focus:ring-white/15 focus:border-zinc-500"
                   @keydown="handleKeydown"
                 />
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg class="h-5 w-5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="h-5 w-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
                 </div>
@@ -29,7 +29,7 @@
                   @click="clearSearch"
                   class="absolute inset-y-0 right-0 pr-3 flex items-center"
                 >
-                  <svg class="h-5 w-5 text-zinc-400 hover:text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="h-5 w-5 text-muted-foreground hover:text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
@@ -45,7 +45,7 @@
                     @click="selectResult(result)"
                   >
                     <div class="flex items-start gap-3">
-                      <div class="flex-shrink-0 w-6 h-6 flex items-center justify-center text-xs text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-600 rounded">
+                      <div class="flex-shrink-0 w-6 h-6 flex items-center justify-center text-xs text-muted-foreground bg-zinc-100 dark:bg-zinc-600 rounded">
                         {{ getBlockIcon(result.block.type) }}
                       </div>
                       <div class="flex-1 min-w-0">
@@ -55,7 +55,7 @@
                         <div class="text-sm text-zinc-600 dark:text-zinc-400 mt-1">
                           {{ result.preview }}
                         </div>
-                        <div class="text-xs text-zinc-500 dark:text-zinc-500 mt-1">
+                        <div class="text-xs text-muted-foreground dark:text-zinc-400 mt-1">
                           块 {{ result.blockIndex + 1 }}
                         </div>
                       </div>
@@ -66,20 +66,20 @@
 
               <!-- 无搜索结果 -->
               <div v-else-if="searchQuery && searchResults.length === 0" class="mt-4 text-center py-8">
-                <svg class="mx-auto h-12 w-12 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="mx-auto h-12 w-12 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <h3 class="mt-2 text-sm font-medium text-zinc-900 dark:text-zinc-100">未找到结果</h3>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">尝试使用不同的关键词搜索</p>
+                <p class="mt-1 text-sm text-muted-foreground">尝试使用不同的关键词搜索</p>
               </div>
 
               <!-- 搜索提示 -->
               <div v-else class="mt-4 text-center py-8">
-                <svg class="mx-auto h-12 w-12 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="mx-auto h-12 w-12 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <h3 class="mt-2 text-sm font-medium text-zinc-900 dark:text-zinc-100">搜索内容</h3>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">输入关键词搜索计划中的内容</p>
+                <p class="mt-1 text-sm text-muted-foreground">输入关键词搜索计划中的内容</p>
               </div>
             </div>
           </div>

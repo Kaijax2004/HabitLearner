@@ -204,6 +204,10 @@ defineEmits([
   text-align: left;
 }
 
+.dashboard-status-link > span:first-child {
+  min-width: 0;
+}
+
 .dashboard-status-link small,
 .dashboard-status-link strong,
 .dashboard-status-link em {
@@ -239,9 +243,14 @@ defineEmits([
   padding: 0.9rem;
 }
 
+.dashboard-ai-entry > div {
+  min-width: 0;
+}
+
 .dashboard-ai-entry strong,
 .dashboard-ai-entry span {
   display: block;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-ai-entry strong {

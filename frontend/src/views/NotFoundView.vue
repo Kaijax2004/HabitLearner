@@ -1,4 +1,4 @@
-<!-- 404 页面：文案草案待确认 -->
+<!-- 404 页面： -->
 <template>
 <div class="not-found">
 <p class="nf-code">404</p>

@@ -40,7 +40,7 @@
     <div class="plan-inspector-timeline">
       <div class="flex items-center justify-between gap-3">
         <span class="plan-inspector-label">今日时间轴</span>
-        <span class="text-xs text-zinc-400">{{ scheduleBlocks.length }} 项</span>
+        <span class="text-xs text-muted-foreground">{{ scheduleBlocks.length }} 项</span>
       </div>
       <div v-if="scheduleBlocks.length" class="mt-3 grid gap-2">
         <div v-for="item in scheduleBlocks.slice(0, 4)" :key="`inspector-schedule-${item.id}`" class="plan-inspector-timeline-item">
@@ -51,7 +51,7 @@
           </div>
         </div>
       </div>
-      <p v-else class="mt-3 text-xs leading-5 text-zinc-400">这个计划还没有安排到今天的执行块。</p>
+      <p v-else class="mt-3 text-xs leading-5 text-muted-foreground">这个计划还没有安排到今天的执行块。</p>
     </div>
 
   </aside>
@@ -198,7 +198,7 @@ defineEmits(['open-unscheduled', 'open-ai'])
 
 .plan-inspector-timeline-item small {
   margin-top: 0.18rem;
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   font-size: 0.62rem;
 }
 

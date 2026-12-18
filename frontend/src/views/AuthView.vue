@@ -10,12 +10,12 @@
           </div>
           <div>
             <p class="text-sm font-semibold tracking-label">习知</p>
-            <p class="mt-0.5 text-meta font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">HabitLearner</p>
+            <p class="mt-0.5 text-meta font-medium uppercase tracking-label text-muted-foreground">HabitLearner</p>
           </div>
         </div>
 
         <div class="flex items-center gap-3">
-          <RouterLink to="/welcome" class="text-sm font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">先看看介绍</RouterLink>
+          <RouterLink to="/welcome" class="text-sm font-medium text-muted-foreground transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">先看看介绍</RouterLink>
         <button
           type="button"
           class="auth-theme-button flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white/90 text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white"
@@ -96,13 +96,13 @@
               </div>
               <div>
                 <p class="text-lg font-semibold">习知</p>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">HabitLearner</p>
+                <p class="text-xs text-muted-foreground">HabitLearner</p>
               </div>
             </div>
           </div>
 
           <div class="auth-entry-header mb-8">
-            <p class="text-meta font-semibold uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">{{ authMeta.eyebrow }}</p>
+            <p class="text-meta font-semibold uppercase tracking-label-lg text-muted-foreground">{{ authMeta.eyebrow }}</p>
             <h2 class="mt-3 text-[2rem] font-semibold tracking-tighter sm:text-[2.08rem]">{{ authMeta.title }}</h2>
             <p class="mt-3 text-base leading-6 text-zinc-600 dark:text-zinc-300">{{ authMeta.description }}</p>
           </div>
@@ -127,7 +127,7 @@
                 class="auth-method-tab border-b-2 px-2 pb-3 text-sm font-medium transition"
                 :class="loginMethod === 'password'
                   ? 'border-zinc-950 text-zinc-950 dark:border-white dark:text-white'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'"
+                  : 'border-transparent text-muted-foreground hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'"
                 @click="loginMethod = 'password'"
               >
                 密码登录
@@ -137,7 +137,7 @@
                 class="auth-method-tab border-b-2 px-2 pb-3 text-sm font-medium transition"
                 :class="loginMethod === 'code'
                   ? 'border-zinc-950 text-zinc-950 dark:border-white dark:text-white'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'"
+                  : 'border-transparent text-muted-foreground hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'"
                 @click="loginMethod = 'code'"
               >
                 验证码登录
@@ -167,7 +167,7 @@
                   <label class="field-label mb-0">密码</label>
                   <button
                     type="button"
-                    class="text-sm font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                    class="text-sm font-medium text-muted-foreground transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
                     @click="switchAuthMode('reset')"
                   >
                     找回密码
@@ -184,7 +184,7 @@
                   >
                   <button
                     type="button"
-                    class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                    class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-muted-foreground transition hover:text-zinc-700 dark:hover:text-zinc-200"
                     :aria-label="showLoginPassword ? '隐藏密码' : '显示密码'"
                     @click="showLoginPassword = !showLoginPassword"
                   >
@@ -223,7 +223,7 @@
                   <label class="field-label mb-0">邮箱验证码</label>
                   <button
                     type="button"
-                    class="text-sm font-medium text-zinc-500 transition hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
+                    class="text-sm font-medium text-muted-foreground transition hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
                     :disabled="isSendingLoginCode || loginCodeCountdown > 0 || !codeLoginForm.email.trim()"
                     @click="sendCode('login')"
                   >
@@ -247,7 +247,7 @@
                 >
               </div>
 
-              <p class="border-l-2 border-zinc-300 pl-3 text-xs leading-5 text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+              <p class="border-l-2 border-zinc-300 pl-3 text-xs leading-5 text-muted-foreground dark:border-zinc-700 dark:text-zinc-400">
                 验证码仅支持已注册邮箱登录，未收到时请检查垃圾邮件箱。
               </p>
 
@@ -282,7 +282,7 @@
               <p
                 id="register-username-hint"
                 class="mt-2 text-xs"
-                :class="usernameState === 'available' ? 'text-emerald-600 dark:text-emerald-400' : (usernameState === 'taken' || usernameState === 'invalid') ? 'text-red-500' : 'text-zinc-500 dark:text-zinc-400'"
+                :class="usernameState === 'available' ? 'text-emerald-600 dark:text-emerald-400' : (usernameState === 'taken' || usernameState === 'invalid') ? 'text-red-500' : 'text-muted-foreground'"
                 role="status"
               >
                 {{ usernameHint }}
@@ -313,7 +313,7 @@
                 <label class="field-label mb-0">邮箱验证码</label>
                 <button
                   type="button"
-                  class="text-sm font-medium text-zinc-500 transition hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
+                  class="text-sm font-medium text-muted-foreground transition hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
                   :disabled="isSendingRegisterCode || registerCodeCountdown > 0 || !registerForm.email.trim()"
                   @click="sendCode('register')"
                 >
@@ -352,7 +352,7 @@
                 >
                 <button
                   type="button"
-                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-muted-foreground transition hover:text-zinc-700 dark:hover:text-zinc-200"
                   :aria-label="showRegisterPassword ? '隐藏密码' : '显示密码'"
                   @click="showRegisterPassword = !showRegisterPassword"
                 >
@@ -376,7 +376,7 @@
                 >
                 <button
                   type="button"
-                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-muted-foreground transition hover:text-zinc-700 dark:hover:text-zinc-200"
                   :aria-label="showRegisterConfirmPassword ? '隐藏密码' : '显示密码'"
                   @click="showRegisterConfirmPassword = !showRegisterConfirmPassword"
                 >
@@ -418,7 +418,7 @@
                 <label class="field-label mb-0">邮箱验证码</label>
                 <button
                   type="button"
-                  class="text-sm font-medium text-zinc-500 transition hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
+                  class="text-sm font-medium text-muted-foreground transition hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-white"
                   :disabled="isSendingResetCode || resetCodeCountdown > 0 || !resetForm.email.trim()"
                   @click="sendCode('reset')"
                 >
@@ -457,7 +457,7 @@
                 >
                 <button
                   type="button"
-                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-muted-foreground transition hover:text-zinc-700 dark:hover:text-zinc-200"
                   :aria-label="showResetPassword ? '隐藏密码' : '显示密码'"
                   @click="showResetPassword = !showResetPassword"
                 >
@@ -480,7 +480,7 @@
                 >
                 <button
                   type="button"
-                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                  class="absolute inset-y-0 right-0 px-4 text-xs font-medium text-muted-foreground transition hover:text-zinc-700 dark:hover:text-zinc-200"
                   :aria-label="showResetConfirmPassword ? '隐藏密码' : '显示密码'"
                   @click="showResetConfirmPassword = !showResetConfirmPassword"
                 >
@@ -520,13 +520,13 @@
                 :disabled="socialPending === provider.key"
                 @click="startSocialLogin(provider.key)"
               >
-                <img :src="provider.icon" alt="" aria-hidden="true" class="auth-social-icon">
+                <img :src="provider.icon" :alt="`${provider.label}快捷登录图标`" class="auth-social-icon">
                 <span class="auth-social-label">{{ socialPending === provider.key ? '打开中…' : provider.shortLabel }}</span>
               </button>
             </div>
           </div>
 
-          <div v-if="authMode !== 'reset'" class="auth-footer-switch mt-7 border-t border-zinc-200 pt-5 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          <div v-if="authMode !== 'reset'" class="auth-footer-switch mt-7 border-t border-zinc-200 pt-5 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:text-zinc-400">
             <span v-if="authMode === 'login'">还没有账户？</span>
             <span v-else>已有账户？</span>
             <button
@@ -553,7 +553,7 @@
             </svg>
           </button>
           <div class="wx-qr-head">
-            <img src="/auth-providers/wechat.png" alt="" aria-hidden="true" class="wx-qr-head-icon">
+            <img src="/auth-providers/wechat.png" alt="微信扫码登录图标" class="wx-qr-head-icon">
             <h3 id="wx-qr-title">微信扫码登录</h3>
           </div>
           <div class="wx-qr-frame">
@@ -1796,7 +1796,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .auth-social-divider {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .auth-social-divider::before,
@@ -2161,7 +2161,7 @@ onBeforeUnmount(() => {
 }
 
 .auth-input::placeholder {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .auth-input:focus {
@@ -2448,7 +2448,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .wx-qr-hint {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .wx-qr-link {

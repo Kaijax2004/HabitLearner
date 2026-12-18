@@ -9,9 +9,9 @@
         <div class="w-full max-w-3xl overflow-hidden rounded-apple-hero border border-zinc-200/80 bg-white/96 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950/96">
           <div class="flex items-start justify-between gap-4 border-b border-zinc-200/80 px-5 py-5 dark:border-zinc-800">
             <div>
-              <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Habit Manager</p>
+              <p class="text-xs font-semibold uppercase tracking-label-lg text-muted-foreground">Habit Manager</p>
               <h3 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">习惯管理</h3>
-              <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">可以在这里新增习惯、全选后批量删除，或者直接进入单个习惯详情。</p>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">可以在这里新增习惯、全选后批量删除，或者直接进入单个习惯详情。</p>
             </div>
             <button type="button" class="habit-manager-action" @click="$emit('close')">关闭</button>
           </div>
@@ -27,12 +27,12 @@
                   {{ deleting ? '删除中...' : `删除 ${selectedIds.length} 个` }}
                 </button>
               </div>
-              <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">已选 {{ selectedIds.length }} / {{ habits.length }}</div>
+              <div class="text-xs font-medium text-muted-foreground">已选 {{ selectedIds.length }} / {{ habits.length }}</div>
             </div>
 
             <div v-if="!habits.length" class="rounded-apple-2xl border border-dashed border-zinc-200 bg-zinc-50/70 px-5 py-10 text-center dark:border-zinc-800 dark:bg-white/5">
               <p class="text-base font-semibold text-zinc-950 dark:text-white">还没有习惯</p>
-              <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">先创建一个最容易坚持的小习惯，再回来批量管理。</p>
+              <p class="mt-2 text-sm text-muted-foreground">先创建一个最容易坚持的小习惯，再回来批量管理。</p>
               <button type="button" class="habit-manager-primary mt-4" @click="$emit('create')">创建习惯</button>
             </div>
 
@@ -43,14 +43,14 @@
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="truncate text-sm font-semibold text-zinc-950 dark:text-white">{{ habit.name }}</span>
-                    <span class="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-semibold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span class="rounded-full bg-zinc-100 px-2.5 py-1 text-meta font-semibold text-muted-foreground dark:bg-zinc-800 dark:text-zinc-300">
                       {{ habit.frequency === 'daily' ? '每日' : '每周' }}
                     </span>
-                    <span class="rounded-full px-2.5 py-1 text-meta font-semibold" :class="habit.done ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300'">
+                    <span class="rounded-full px-2.5 py-1 text-meta font-semibold" :class="habit.done ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200' : 'bg-zinc-100 text-muted-foreground dark:bg-zinc-800 dark:text-zinc-300'">
                       {{ habit.done ? '已完成' : '待完成' }}
                     </span>
                   </div>
-                  <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ habit.count }}/{{ habit.target }} · 连续 {{ habit.streak || 0 }} 天</p>
+                  <p class="mt-1 text-xs text-muted-foreground">{{ habit.count }}/{{ habit.target }} · 连续 {{ habit.streak || 0 }} 天</p>
                 </div>
                 <button type="button" class="habit-manager-link" @click="$emit('open-detail', habit.id)">查看</button>
               </label>

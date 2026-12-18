@@ -26,42 +26,10 @@
             typeIconBg
           ]"
         >
-          <svg
-            v-if="type === 'success'"
-            class="w-4 h-4 text-white"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-          </svg>
-          <svg
-            v-else-if="type === 'error'"
-            class="w-4 h-4 text-white"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-          <svg
-            v-else-if="type === 'warning'"
-            class="w-4 h-4 text-white"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19.5c-.77.833.192 2.5 1.732 2.5z" />
-          </svg>
-          <svg
-            v-else
-            class="w-4 h-4 text-white"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+          <AppIcon v-if="type === 'success'" name="check" :size="16" class="text-white" />
+          <AppIcon v-else-if="type === 'error'" name="x" :size="16" class="text-white" />
+          <AppIcon v-else-if="type === 'warning'" name="warning" :size="16" class="text-white" />
+          <AppIcon v-else name="info" :size="16" class="text-white" />
         </div>
 
         <div class="flex-1 min-w-0">
@@ -81,9 +49,7 @@
             typeCloseButton
           ]"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <AppIcon name="x" :size="16" />
         </button>
       </div>
 
@@ -101,6 +67,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import AppIcon from './ui/AppIcon.vue'
 
 const props = defineProps({
   type: {
@@ -136,56 +103,45 @@ const typeClasses = computed(() => {
 
   switch (props.type) {
     case 'success':
-      return `${baseClasses} ring-zinc-400`
+      return `${baseClasses} ring-success-500/40`
     case 'error':
-      return `${baseClasses} ring-zinc-700`
+      return `${baseClasses} ring-error-500/40`
     case 'warning':
-      return `${baseClasses} ring-zinc-500`
+      return `${baseClasses} ring-warning-500/40`
     default:
       return `${baseClasses} ring-zinc-300`
   }
 })
 
-const typeBackgroundGradient = computed(() => {
-  switch (props.type) {
-    case 'success':
-      return 'bg-gradient-to-r from-white to-zinc-400 dark:from-black dark:to-zinc-700'
-    case 'error':
-      return 'bg-gradient-to-r from-zinc-950 to-zinc-700 dark:from-black dark:to-zinc-800'
-    case 'warning':
-      return 'bg-gradient-to-r from-zinc-600 to-zinc-300 dark:from-zinc-800 dark:to-zinc-600'
-    default:
-      return 'bg-gradient-to-r from-zinc-700 to-zinc-400 dark:from-zinc-900 dark:to-zinc-700'
-  }
-})
+const typeBackgroundGradient = computed(() => 'bg-zinc-500')
 
 const typeIconBg = computed(() => {
   switch (props.type) {
     case 'success':
-      return 'bg-zinc-700'
+      return 'bg-success-600'
     case 'error':
-      return 'bg-zinc-950'
+      return 'bg-error-600'
     case 'warning':
-      return 'bg-zinc-600'
+      return 'bg-warning-600'
     default:
-      return 'bg-zinc-800'
+      return 'bg-[var(--workbench-accent)]'
   }
 })
 
 const typeTextColor = computed(() => 'text-zinc-950 dark:text-white')
 const typeDescriptionColor = computed(() => 'text-zinc-600 dark:text-zinc-400')
-const typeCloseButton = computed(() => 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200')
+const typeCloseButton = computed(() => 'text-muted-foreground hover:text-zinc-800 dark:hover:text-zinc-200')
 
 const typeProgressBar = computed(() => {
   switch (props.type) {
     case 'success':
-      return 'text-zinc-700'
+      return 'text-success-600'
     case 'error':
-      return 'text-zinc-950'
+      return 'text-error-600'
     case 'warning':
-      return 'text-zinc-600'
+      return 'text-warning-600'
     default:
-      return 'text-zinc-500'
+      return 'text-muted-foreground'
   }
 })
 

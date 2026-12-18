@@ -3,7 +3,7 @@
     <div class="workspace-page w-full min-w-0">
       <div class="workspace-header">
         <div class="workspace-header-copy">
-          <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Plan System</p>
+          <p class="text-xs font-semibold uppercase tracking-label-lg text-muted-foreground">Plan System</p>
           <p class="workspace-page-subtitle">把目标拆成可执行的计划，并在看板、日历和归档中闭环管理。</p>
         </div>
         <div class="workspace-toolbar">
@@ -21,11 +21,13 @@
       <div class="workspace-section-grid-4 grid-cols-2">
         <BaseCard v-for="metric in metrics" :key="metric.label" :hover="false" padding="small">
           <div class="flex items-baseline justify-between gap-2">
-            <span class="text-xs font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">{{ metric.label }}</span>
+            <span class="text-xs font-medium uppercase tracking-label text-muted-foreground">{{ metric.label }}</span>
             <span class="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">{{ metric.value }}</span>
           </div>
         </BaseCard>
       </div>
+
+      <NextActionCard v-if="!planStore.isLoading && planNextAction" :action="planNextAction" />
 
       <div class="flex items-center gap-2 overflow-x-auto rounded-apple-xl border border-zinc-200/80 bg-white/80 p-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950/70">
         <button :class="tabClass('list')" @click="view = 'list'">列表</button>
@@ -54,13 +56,29 @@
       </BaseCard>
 
       <BaseCard v-if="planStore.isLoading">
-        <div class="py-12 text-center text-zinc-500 dark:text-zinc-400">正在加载计划...</div>
+        <div class="py-12 text-center text-muted-foreground">正在加载计划...</div>
       </BaseCard>
 
       <BaseCard v-else-if="view === 'list'">
-        <div v-if="!filteredActivePlans.length" class="text-center text-zinc-500 dark:text-zinc-400 py-12">
-          暂无计划，点击右上角“新建计划”开始。
-        </div>
+        <EmptyState
+          v-if="!filteredActivePlans.length && !activePlans.length"
+          mark="计"
+          title="还没有计划，这很正常"
+          description="计划就是把一个目标拆成每天能做的一小块。不知道从哪开始，就做新手问诊，系统会帮你生成 7 天计划；想自己写，就新建一个空白计划。"
+          :steps="['做新手问诊或新建计划', '把第一块排到今天', '去专注页做完第一块']"
+          primary-label="做新手问诊，生成 7 天计划"
+          primary-to="/onboarding"
+          secondary-label="新建空白计划"
+          @secondary="createNew"
+        />
+        <EmptyState
+          v-else-if="!filteredActivePlans.length"
+          compact
+          title="这个类型下还没有计划"
+          description="你有其他类型的计划，只是当前筛选下没有。切回全部就能看到。"
+          primary-label="查看全部计划"
+          @primary="selectedTypeFilter = 'all'"
+        />
         <div v-else class="divide-y divide-zinc-100 dark:divide-zinc-800">
           <div class="flex items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-2 dark:bg-zinc-900/60">
             <input type="checkbox" :checked="isAllSelected" class="checkbox" @change="toggleSelectAll" />
@@ -74,22 +92,32 @@
                 <div class="flex flex-wrap items-center gap-2 mt-1">
                   <StatusBadge :status="plan.status" />
                   <span :class="priorityClass(plan.priority)">{{ priorityLabel(plan.priority) }}</span>
-                  <span class="text-xs text-zinc-500">{{ typeLabel(plan) }}</span>
-                  <span v-if="plan.due_date" class="text-xs text-zinc-500">截止 {{ formatDisplayDate(plan.due_date) }}</span>
+                  <span class="text-xs text-muted-foreground">{{ typeLabel(plan) }}</span>
+                  <span v-if="plan.due_date" class="text-xs text-muted-foreground">截止 {{ formatDisplayDate(plan.due_date) }}</span>
                 </div>
               </div>
             </div>
             <div class="flex items-center justify-end gap-1">
               <router-link :to="`/plan/${plan.id}`" class="inline-flex min-h-[2.75rem] items-center px-2 text-sm font-semibold text-zinc-950 transition-colors hover:text-zinc-600 dark:text-white dark:hover:text-zinc-300">编辑</router-link>
               <button v-if="plan.status === 'completed'" class="inline-flex min-h-[2.75rem] items-center px-2 text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white" @click="archivePlan(plan)">归档</button>
-              <button class="inline-flex min-h-[2.75rem] items-center px-2 text-sm text-zinc-500 hover:text-red-600" @click="deletePlan(plan)">删除</button>
+              <button class="inline-flex min-h-[2.75rem] items-center px-2 text-sm text-muted-foreground hover:text-red-600" @click="deletePlan(plan)">删除</button>
             </div>
           </div>
         </div>
       </BaseCard>
 
       <BaseCard v-else-if="view === 'board'">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <EmptyState
+          v-if="!filteredActivePlans.length"
+          mark="板"
+          title="看板还是空的"
+          description="先建一个计划，它就会出现在这里，按未开始、进行中、已完成分列，拖动就能改状态。"
+          primary-label="新建计划"
+          @primary="createNew"
+          secondary-label="做新手问诊"
+          secondary-to="/onboarding"
+        />
+        <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div
             v-for="column in boardColumns"
             :key="column.key"
@@ -99,7 +127,7 @@
           >
             <div class="flex items-center justify-between mb-3">
               <div class="font-medium text-zinc-950 dark:text-white">{{ column.label }}</div>
-              <div class="text-xs text-zinc-500">{{ plansByStatus[column.key].length }}</div>
+              <div class="text-xs text-muted-foreground">{{ plansByStatus[column.key].length }}</div>
             </div>
             <div class="space-y-2">
               <div
@@ -112,8 +140,8 @@
                 <div class="truncate text-sm font-medium text-zinc-950 dark:text-white">{{ plan.title }}</div>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge :status="plan.status" />
-                  <span class="text-meta text-zinc-500">{{ typeLabel(plan) }}</span>
-                  <span v-if="plan.due_date" class="text-xs text-zinc-500">截止 {{ formatDisplayDate(plan.due_date) }}</span>
+                  <span class="text-meta text-muted-foreground">{{ typeLabel(plan) }}</span>
+                  <span v-if="plan.due_date" class="text-xs text-muted-foreground">截止 {{ formatDisplayDate(plan.due_date) }}</span>
                 </div>
               </div>
             </div>
@@ -122,9 +150,19 @@
       </BaseCard>
 
       <BaseCard v-else-if="view === 'calendar'">
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        <EmptyState
+          v-if="!filteredActivePlans.length"
+          mark="历"
+          title="日历上还没有计划"
+          description="给计划设一个截止日期，它就会落到对应那天。先建一个计划试试。"
+          primary-label="新建计划"
+          @primary="createNew"
+          secondary-label="做新手问诊"
+          secondary-to="/onboarding"
+        />
+        <div v-else class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           <div v-for="date in dates" :key="date.value" class="min-h-[80px] rounded-apple-xl border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/55 sm:min-h-[96px] sm:p-3">
-            <div class="mb-2 text-xs text-zinc-500">{{ date.label }}</div>
+            <div class="mb-2 text-xs text-muted-foreground">{{ date.label }}</div>
             <div class="space-y-1">
               <router-link
                 v-for="plan in plansDueOn(date.value)"
@@ -143,9 +181,9 @@
         <div class="space-y-5">
           <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Schedule Blocks</p>
+              <p class="text-xs font-semibold uppercase tracking-label-lg text-muted-foreground">Schedule Blocks</p>
               <h2 class="mt-2 text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">计划日程</h2>
-              <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">查看已经安排到某天的计划块，并直接更新执行状态。</p>
+              <p class="mt-1 text-sm text-muted-foreground">查看已经安排到某天的计划块，并直接更新执行状态。</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <label class="schedule-filter-field">
@@ -185,18 +223,26 @@
 
           <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div v-for="metric in scheduleMetrics" :key="metric.label" class="rounded-2xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ metric.label }}</p>
+              <p class="text-xs text-muted-foreground">{{ metric.label }}</p>
               <p class="mt-1 text-2xl font-semibold text-zinc-950 dark:text-white">{{ metric.value }}</p>
             </div>
           </div>
 
-          <div v-if="isScheduleLoading" class="rounded-3xl border border-dashed border-zinc-200 p-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          <div v-if="isScheduleLoading" class="rounded-3xl border border-dashed border-zinc-200 p-8 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:text-zinc-400">
             正在同步日程...
           </div>
 
-          <div v-else-if="!visibleScheduleBlocks.length" class="rounded-3xl border border-dashed border-zinc-200 p-8 text-center text-sm leading-6 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-            {{ scheduleEmptyText }}
-          </div>
+          <EmptyState
+            v-else-if="!visibleScheduleBlocks.length"
+            compact
+            mark="程"
+            :title="scheduleBlocks.length ? '当前筛选下没有日程' : '这一天还没有安排'"
+            :description="scheduleEmptyText"
+            primary-label="回今日工作台排三件事"
+            primary-to="/dashboard"
+            secondary-label="新建计划"
+            @secondary="createNew"
+          />
 
           <div v-else class="space-y-3">
             <article
@@ -210,7 +256,7 @@
                     <span class="rounded-full px-2.5 py-1 text-meta font-semibold" :class="scheduleStatusClass(item.status)">
                       {{ scheduleStatusLabel(item.status) }}
                     </span>
-                    <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ formatScheduleMeta(item) }}</span>
+                    <span class="text-xs text-muted-foreground">{{ formatScheduleMeta(item) }}</span>
                     <span
                       v-if="item.conflict_count"
                       class="rounded-full bg-amber-50 px-2.5 py-1 text-meta font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-200"
@@ -219,7 +265,7 @@
                     </span>
                   </div>
                   <h3 class="mt-2 truncate text-base font-semibold text-zinc-950 dark:text-white">{{ item.title }}</h3>
-                  <p class="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                  <p class="mt-1 truncate text-xs text-muted-foreground">
                     {{ item.plan?.title ? `所属计划：${item.plan.title}` : '未绑定计划' }}
                   </p>
                 </div>
@@ -329,22 +375,30 @@
       </BaseCard>
 
       <BaseCard v-else>
-        <div v-if="!filteredArchivedPlans.length" class="text-center text-zinc-500 dark:text-zinc-400 py-12">暂无归档计划</div>
+        <EmptyState
+          v-if="!filteredArchivedPlans.length"
+          compact
+          mark="档"
+          title="还没有归档的计划"
+          description="计划做完后点「归档」，就会收进这里，不占日常列表。归档不是删除，随时能恢复。"
+          primary-label="看进行中的计划"
+          @primary="view = 'list'"
+        />
         <div v-else class="space-y-5">
           <div v-for="category in archiveCategories" :key="category" class="space-y-2">
             <h3 class="text-lg font-medium text-zinc-800 dark:text-zinc-200">
               {{ category === 'default' ? '默认分类' : category }}
-              <span class="text-sm text-zinc-500">({{ getPlansByCategory(category).length }})</span>
+              <span class="text-sm text-muted-foreground">({{ getPlansByCategory(category).length }})</span>
             </h3>
             <div class="space-y-2">
               <div v-for="plan in getPlansByCategory(category)" :key="plan.id" class="flex items-center justify-between gap-3 rounded-apple-xl bg-zinc-50 px-4 py-2 dark:bg-zinc-900/60">
                 <div class="min-w-0">
                   <div class="truncate font-medium text-zinc-950 dark:text-white">{{ plan.title }}</div>
-                  <div class="text-xs text-zinc-500">归档于 {{ formatDate(plan.archived_at) }}</div>
+                  <div class="text-xs text-muted-foreground">归档于 {{ formatDate(plan.archived_at) }}</div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
                   <button class="inline-flex min-h-[2.75rem] items-center px-2 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white" @click="restorePlan(plan)">恢复</button>
-                  <button class="inline-flex min-h-[2.75rem] items-center px-2 text-xs text-zinc-500 hover:text-red-600" @click="deletePlan(plan)">删除</button>
+                  <button class="inline-flex min-h-[2.75rem] items-center px-2 text-xs text-muted-foreground hover:text-red-600" @click="deletePlan(plan)">删除</button>
                 </div>
               </div>
             </div>
@@ -374,6 +428,8 @@ import { useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
 import PromptModal from '@/components/PromptModal.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import NextActionCard from '@/components/NextActionCard.vue'
 import { usePlanStore } from '@/stores/plan'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
@@ -432,6 +488,16 @@ const scheduleEmptyText = computed(() => {
 })
 const completedPlans = computed(() => filteredActivePlans.value.filter((plan) => plan.status === 'completed'))
 const overduePlans = computed(() => filteredActivePlans.value.filter((plan) => plan.due_date && plan.due_date < new Date().toISOString().slice(0, 10) && plan.status !== 'completed'))
+// 本页下一步：只根据真实数据推导（无计划→问诊；有逾期→先处理逾期），不假装完成
+const planNextAction = computed(() => {
+  if (!activePlans.value.length) {
+    return { type: 'onboarding', title: '先生成你的第一个 7 天计划', description: '回答几个问题，系统帮你把目标拆成每天的一小块。', path: '/onboarding' }
+  }
+  if (overduePlans.value.length) {
+    return { type: 'overdue', title: `有 ${overduePlans.value.length} 个计划已逾期，先处理最旧的一个`, description: '点开它改个新截止日期，或者去工作台用救援重排，不用硬扛。', path: '/dashboard' }
+  }
+  return null
+})
 const typeFilters = [
   { value: 'all', label: '全部' },
   { value: 'project', label: '项目' },
@@ -920,7 +986,7 @@ onMounted(() => {
 }
 
 .dark .schedule-filter-field {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .schedule-filter-field input,
@@ -958,7 +1024,7 @@ onMounted(() => {
 .dark .schedule-date-card {
   border-color: rgba(63, 63, 70, 0.9);
   background: linear-gradient(145deg, rgba(39, 39, 42, 0.78), rgba(24, 24, 27, 0.82));
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .schedule-date-card:hover {
@@ -999,7 +1065,7 @@ onMounted(() => {
 }
 
 .dark .schedule-action-button-muted {
-  color: rgb(161, 161, 170);
+  color: var(--workbench-text-muted);
 }
 
 /* 14px inputs trigger iOS focus zoom */

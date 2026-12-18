@@ -4,7 +4,7 @@
       <section class="captures-hero w-full rounded-apple-hero border border-zinc-200/80 bg-white/90 p-5 shadow-sm backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-950/80 sm:p-6 lg:p-8">
         <div class="grid gap-6 xl:grid-cols-2 xl:items-end">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-display text-zinc-500 dark:text-zinc-400">Quick Capture</p>
+            <p class="text-xs font-semibold uppercase tracking-display text-muted-foreground">Quick Capture</p>
             <h1 class="mt-3 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-4xl lg:text-5xl">
               先收进来，再决定去向
             </h1>
@@ -15,7 +15,7 @@
 
           <div class="grid grid-cols-3 overflow-hidden rounded-apple-xl border border-zinc-200 bg-zinc-100 text-center dark:border-zinc-800 dark:bg-zinc-900">
             <div v-for="item in summaryCards" :key="item.label" class="min-w-0 bg-white px-2 py-3 dark:bg-zinc-950/80 sm:px-4">
-              <p class="text-meta font-medium uppercase tracking-label text-zinc-500 dark:text-zinc-400">{{ item.label }}</p>
+              <p class="text-meta font-medium uppercase tracking-label text-muted-foreground">{{ item.label }}</p>
               <p class="mt-1 text-lg font-semibold text-zinc-950 dark:text-white sm:text-xl">{{ item.value }}</p>
             </div>
           </div>
@@ -26,9 +26,9 @@
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div class="space-y-4">
             <div>
-              <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">New Capture</p>
+              <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">New Capture</p>
               <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">快速收集</h2>
-              <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">先记录，不急着整理完美。处理时再决定它应该去哪里。</p>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">先记录，不急着整理完美。处理时再决定它应该去哪里。</p>
             </div>
 
             <select v-model="draft.type" class="capture-field">
@@ -52,7 +52,7 @@
             </button>
 
             <div class="rounded-apple-xl border border-zinc-200/80 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-white/5">
-              <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">整理原则</p>
+              <p class="text-xs font-semibold uppercase tracking-label-lg text-muted-foreground">整理原则</p>
               <div class="mt-3 space-y-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
                 <p>1. 明确要执行的内容，优先转成计划或计划块。</p>
                 <p>2. 学习收获先沉淀为笔记，再决定是否转行动。</p>
@@ -66,9 +66,9 @@
           <div class="space-y-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p class="text-xs font-medium uppercase tracking-label-lg text-zinc-500 dark:text-zinc-400">Inbox</p>
+                <p class="text-xs font-medium uppercase tracking-label-lg text-muted-foreground">Inbox</p>
                 <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">待整理内容</h2>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ activeStatusLabel }} · {{ captures.length }} 条</p>
+                <p class="mt-1 text-sm text-muted-foreground">{{ activeStatusLabel }} · {{ captures.length }} 条</p>
               </div>
 
               <div class="flex flex-wrap gap-2">
@@ -92,7 +92,7 @@
             <div v-if="selectedIds.length" class="capture-bulk-bar">
               <div>
                 <p class="text-sm font-semibold text-zinc-950 dark:text-white">已选择 {{ selectedIds.length }} 条</p>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">批量操作只改变状态，不会自动转换内容。</p>
+                <p class="text-xs text-muted-foreground">批量操作只改变状态，不会自动转换内容。</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button v-if="activeStatus !== 'archived'" class="capture-danger-button" type="button" :disabled="isBatchUpdating" @click="batchArchive">批量归档</button>
@@ -101,14 +101,37 @@
               </div>
             </div>
 
+            <NextActionCard v-if="lastNextAction" :action="lastNextAction" />
+
             <div v-if="isLoading" class="space-y-3">
               <div v-for="index in 5" :key="index" class="h-28 animate-pulse rounded-apple-xl bg-zinc-100 dark:bg-zinc-900"></div>
             </div>
 
-            <div v-else-if="!captures.length" class="rounded-apple-2xl border border-dashed border-zinc-200 px-4 py-12 text-center dark:border-zinc-800">
-              <p class="text-base font-semibold text-zinc-950 dark:text-white">当前没有收集内容</p>
-              <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">把脑子里的临时想法先放到这里，稍后再整理。</p>
-            </div>
+            <EmptyState
+              v-else-if="!captures.length && activeStatus === 'pending'"
+              mark="收"
+              title="收集箱是空的，这是好事"
+              description="脑子里冒出想法、任务、学习收获时，先丢到左边输入框，不用当场想清楚去向。之后点「AI整理」，它会建议转成计划、复习卡还是归档。"
+              :steps="['在左侧写下一条想法', '点「加入收集箱」', '有空时点「AI整理」决定去向']"
+              primary-label="去工作台看今天三件事"
+              primary-to="/dashboard"
+            />
+            <EmptyState
+              v-else-if="!captures.length && activeStatus === 'linked'"
+              compact
+              title="还没有转化过的内容"
+              description="待处理里的收集整理后（转计划、复习卡、习惯等）会出现在这里，方便回头找。"
+              primary-label="看待处理"
+              @primary="setStatus('pending')"
+            />
+            <EmptyState
+              v-else-if="!captures.length"
+              compact
+              title="归档里是空的"
+              description="不想处理又舍不得删的收集，归档后会收在这里，不占待处理列表。"
+              primary-label="看待处理"
+              @primary="setStatus('pending')"
+            />
 
             <div v-else class="space-y-3">
               <article
@@ -117,7 +140,7 @@
                 class="capture-card"
                 :class="{ 'is-selected': selectedIds.includes(capture.id) }"
               >
-                <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                <div class="flex flex-col gap-3">
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <label class="capture-check">
@@ -125,8 +148,8 @@
                         <span></span>
                       </label>
                       <span class="rounded-full bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950">{{ typeLabel(capture.type) }}</span>
-                      <span class="rounded-full bg-white px-2.5 py-1 text-xs text-zinc-500 dark:bg-zinc-950 dark:text-zinc-300">{{ statusLabel(capture.status) }}</span>
-                      <span class="text-xs text-zinc-400">{{ formatDateTime(capture.createdAt) }}</span>
+                      <span class="rounded-full bg-white px-2.5 py-1 text-xs text-muted-foreground dark:bg-zinc-950 dark:text-zinc-300">{{ statusLabel(capture.status) }}</span>
+                      <span class="text-xs text-muted-foreground">{{ formatDateTime(capture.createdAt) }}</span>
                     </div>
 
                     <textarea
@@ -138,8 +161,8 @@
                     <p v-else class="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-700 dark:text-zinc-200">{{ capture.content }}</p>
 
                     <div v-if="capture.status === 'linked' || latestHistory(capture)" class="capture-history mt-3">
-                      <p class="text-xs font-semibold uppercase tracking-label text-zinc-500 dark:text-zinc-400">处理历史</p>
-                      <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ historyText(capture) }}</p>
+                      <p class="text-xs font-semibold uppercase tracking-label text-muted-foreground">处理历史</p>
+                      <p class="mt-1 text-xs leading-5 text-muted-foreground">{{ historyText(capture) }}</p>
                       <button
                         v-if="linkedTargetRoute(capture)"
                         type="button"
@@ -155,7 +178,7 @@
                         <p class="text-sm font-semibold text-zinc-950 dark:text-white">
                           {{ organizeSuggestion[capture.id].source === 'ai' ? 'AI 建议' : '整理建议' }}：{{ destActionLabel[organizeSuggestion[capture.id].destination] || '归档' }}
                         </p>
-                        <p v-if="organizeSuggestion[capture.id].reason" class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ organizeSuggestion[capture.id].reason }}</p>
+                        <p v-if="organizeSuggestion[capture.id].reason" class="mt-1 text-xs leading-5 text-muted-foreground">{{ organizeSuggestion[capture.id].reason }}</p>
                       </div>
                       <div class="flex shrink-0 flex-wrap gap-2">
                         <button class="capture-primary-button" type="button" :disabled="executingId === capture.id" @click="executeSuggestion(capture)">
@@ -169,7 +192,7 @@
                       <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                         <div>
                           <p class="text-sm font-semibold text-zinc-950 dark:text-white">选择转换目标</p>
-                          <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+                          <p class="mt-1 text-xs leading-5 text-muted-foreground">
                             先选择去向，再补充必要目标。转换后会记录历史并标记为已转化。
                           </p>
                         </div>
@@ -197,7 +220,7 @@
                             {{ plan.title }}
                           </option>
                         </select>
-                        <p v-if="!availablePlans.length" class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">还没有可用计划，可以先转成新计划。</p>
+                        <p v-if="!availablePlans.length" class="mt-2 text-xs text-muted-foreground">还没有可用计划，可以先转成新计划。</p>
                       </div>
 
                       <div v-if="conversionType === 'habit_comment'" class="mt-4">
@@ -208,7 +231,7 @@
                             {{ habit.name }}
                           </option>
                         </select>
-                        <p v-if="!habits.length" class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">还没有可选择的习惯，可以先创建一个习惯。</p>
+                        <p v-if="!habits.length" class="mt-2 text-xs text-muted-foreground">还没有可选择的习惯，可以先创建一个习惯。</p>
                       </div>
 
                       <div v-if="conversionType === 'habit'" class="mt-4 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4 text-sm leading-6 text-zinc-600 dark:border-zinc-800 dark:bg-white/5 dark:text-zinc-300">
@@ -257,6 +280,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import NextActionCard from '@/components/NextActionCard.vue'
 import {
   batchUpdateQuickCaptures,
   createQuickCapture,
@@ -645,6 +670,7 @@ const batchArchive = () => batchUpdate('archived')
 const batchRestore = () => batchUpdate('pending')
 
 
+const lastNextAction = ref(null)
 const organizeSuggestion = reactive({})
 const organizingId = ref(null)
 const executingId = ref(null)
@@ -656,6 +682,7 @@ const aiOrganize = async (capture) => {
   try {
     const r = await organizeCapture(capture.id)
     if (!r?.success || !r.data?.destination) throw new Error(r?.error || '整理失败')
+    lastNextAction.value = r.data.nextAction || null
     organizeSuggestion[capture.id] = {
       destination: r.data.destination,
       reason: r.data.reason || '',
@@ -679,6 +706,7 @@ const executeSuggestion = async (capture) => {
     if (destination === 'review_card') {
       const r = await createReviewCard(capture.id)
       if (!r?.success) throw new Error(r?.error || '复习卡生成失败')
+      lastNextAction.value = r.data?.nextAction || null
       const archived = await updateQuickCapture(capture.id, { status: 'archived' })
       if (!archived.success) throw new Error(archived.error || '复习卡已生成，但收集归档失败')
       success('已生成复习卡，原收集已归档')

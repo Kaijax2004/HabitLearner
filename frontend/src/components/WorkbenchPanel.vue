@@ -24,6 +24,18 @@
       </div>
     </div>
 
+    <EmptyState
+      v-if="loaded && !candidates.length && morningEmpty"
+      compact
+      :title="morningEmpty.title"
+      :description="morningEmpty.description"
+      :primary-label="morningNext?.path && morningNext.path !== '/dashboard' ? morningNext.title : ''"
+      :primary-to="morningNext?.path || ''"
+      secondary-label="去收集箱记一条"
+      secondary-to="/captures"
+    />
+    <NextActionCard v-if="confirmNext" :action="confirmNext" class="wb-next" />
+
     <div v-if="candidates.length" class="wb-morning">
       <p class="wb-sub">今日三件事提议（勾选后一键排入今天时间线）</p>
       <label v-for="(c, i) in candidates" :key="i" class="wb-cand">
@@ -43,6 +55,19 @@
       <div><b>{{ growth.completedBlocks }}</b><span>完成计划块</span></div>
       <div><b>{{ growth.cardAccuracy ?? '—' }}<template v-if="growth.cardAccuracy !== null">%</template></b><span>复习答对率</span></div>
     </div>
+
+    <NextActionCard v-if="growth?.nextAction" :action="growth.nextAction" class="wb-next" />
+
+    <EmptyState
+      v-if="loaded && !dueCards.length && dueEmpty"
+      compact
+      mark="卡"
+      :title="dueEmpty.title"
+      :description="dueEmpty.description"
+      :primary-label="dueNext?.title || ''"
+      :primary-to="dueNext?.path || ''"
+    />
+    <NextActionCard v-if="answerNext" :action="answerNext" class="wb-next" />
 
     <div v-if="dueCards.length" class="wb-cards">
       <p class="wb-sub">到期复习卡 {{ dueCards.length }} 张</p>
@@ -64,12 +89,18 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMorning, confirmMorning, getGrowth, getDueReviewCards, answerReviewCard, getInterventions, updateIntervention } from '@/api/workbench.js'
+import EmptyState from '@/components/EmptyState.vue'
+import NextActionCard from '@/components/NextActionCard.vue'
 
 const router = useRouter()
 const candidates = ref([]); const selected = ref([]); const alerts = ref([])
 const growth = ref(null); const dueCards = ref([]); const revealed = ref({})
 const busy = ref(false); const msg = ref(''); const showCards = ref(false)
 const interventions = ref([]); const supply = ref(null)
+const loaded = ref(false)
+const morningEmpty = ref(null); const morningNext = ref(null)
+const dueEmpty = ref(null); const dueNext = ref(null)
+const confirmNext = ref(null); const answerNext = ref(null)
 const supplyLabel = computed(() => supply.value?.label || '规则常驻')
 
 const load = async () => {
@@ -78,10 +109,15 @@ const load = async () => {
     interventions.value = iv?.data?.events || []
     supply.value = iv?.data?.supply || null
     candidates.value = m.data?.candidates || []
+    morningEmpty.value = m.data?.emptyState || null
+    morningNext.value = m.data?.nextAction || null
     selected.value = candidates.value.slice(0, 3).map((_, i) => i)
     alerts.value = m.data?.alerts || []
     growth.value = g.data || null
     dueCards.value = d.data?.cards || []
+    dueEmpty.value = d.data?.emptyState || null
+    dueNext.value = d.data?.nextAction || null
+    loaded.value = true
   } catch { /* 工作台面板失败不阻塞驾驶舱 */ }
 }
 const emit = defineEmits(['morning-confirmed', 'schedule-changed'])
@@ -91,6 +127,7 @@ const confirm = async () => {
     const items = selected.value.map(i => candidates.value[i])
     const r = await confirmMorning({ items })
     msg.value = r.message || '已排入今天'
+    confirmNext.value = r.data?.nextAction || null
     candidates.value = []; selected.value = []
     // 通知今日页立即刷新时间线，不再等手动刷新页面
     emit('morning-confirmed', r.data || { items })
@@ -100,7 +137,8 @@ const confirm = async () => {
 }
 const startFocus = (c) => router.push({ path: '/focus', query: { title: c.title, duration: 25 } })
 const answer = async (card, correct) => {
-  await answerReviewCard(card.id, correct)
+  const r = await answerReviewCard(card.id, correct)
+  answerNext.value = r?.data?.nextAction || null
   dueCards.value = dueCards.value.filter(x => x.id !== card.id)
   load()
 }
@@ -147,6 +185,7 @@ onBeforeUnmount(() => {
 .wb-primary:active:not(:disabled) { transform: scale(0.98); }
 .wb-primary:disabled { opacity: 0.4; cursor: not-allowed; }
 .wb-msg { margin-left: 0.625rem; font-size: 0.8125rem; font-weight: 600; color: var(--workbench-accent); }
+.wb-next { margin-top: 0.75rem; }
 .wb-growth { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 0.625rem; margin-top: 1rem; }
 .wb-growth div { text-align: center; padding: 0.75rem 0.25rem; border-radius: calc(var(--workbench-radius) - 0.35rem); border: 1px solid var(--workbench-border); background: var(--workbench-surface-muted); }
 .wb-growth b { display: block; font-size: 1.25rem; letter-spacing: -0.02em; }

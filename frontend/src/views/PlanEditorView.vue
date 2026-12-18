@@ -99,7 +99,7 @@
         </div>
         <div v-else-if="loadError" class="plan-load-error">
           <div class="text-lg font-semibold text-zinc-900 dark:text-white">{{ loadError.title }}</div>
-          <p class="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">{{ loadError.message }}</p>
+          <p class="mt-2 text-sm leading-6 text-muted-foreground">{{ loadError.message }}</p>
           <div class="mt-5 flex flex-wrap justify-center gap-2">
             <button type="button" class="btn-primary px-4 py-2 text-sm" @click="loadPlan">重试</button>
             <button type="button" class="btn-secondary px-4 py-2 text-sm" @click="router.push('/plan')">返回计划</button>
@@ -4840,7 +4840,7 @@ onBeforeUnmount(() => {
 }
 
 .plan-rail-empty {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   font-size: 0.73rem;
   line-height: 1.65;
 }
@@ -4946,7 +4946,7 @@ onBeforeUnmount(() => {
 
 .plan-inspector-timeline-item small {
   margin-top: 0.18rem;
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   font-size: 0.62rem;
 }
 
@@ -5057,7 +5057,7 @@ onBeforeUnmount(() => {
 }
 
 .plan-title-input::placeholder {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .plan-title-input {
@@ -5124,7 +5124,7 @@ onBeforeUnmount(() => {
 }
 
 .plan-meta-type-input::placeholder {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .plan-meta-type-input {
@@ -5327,7 +5327,7 @@ onBeforeUnmount(() => {
 
 .plan-empty-state {
   padding: 0.5rem 0 2rem 64px;
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
   font-size: 16px;
   cursor: text;
 }
@@ -5616,7 +5616,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .inline-ai-toolbar-link {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .inline-ai-toolbar-link:hover {
@@ -5905,7 +5905,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .slash-page-indicator {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .unscheduled-filter-field {
@@ -5938,7 +5938,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .unscheduled-filter-field {
-  color: rgb(161 161 170);
+  color: var(--workbench-text-muted);
 }
 
 .dark .unscheduled-filter-field input,
