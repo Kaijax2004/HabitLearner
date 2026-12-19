@@ -101,3 +101,34 @@ export const approveFollowRequest = (requestId) => api.post(`/social/follow-requ
 export const rejectFollowRequest = (requestId) => api.post(`/social/follow-requests/${enc(requestId)}/reject`, {})
 export const getMyGrowthProfile = () => api.get('/social/profile/me')
 export const getUserGrowthProfile = (username) => api.get(`/social/profile/${enc(username)}`)
+
+// —— G-P1 模板分享闭环 ——
+export const previewTemplate = (payload) => api.post('/social/templates/preview', payload)
+export const createTemplate = (payload) => api.post('/social/templates', payload)
+export const getMyTemplates = () => api.get('/social/templates/mine')
+export const getMyTemplateStats = () => api.get('/social/templates/mine/stats')
+export const getMyTemplateUses = () => api.get('/social/templates/mine/uses')
+export const getFavoriteTemplates = () => api.get('/social/templates/favorites')
+export const getUserTemplates = (userId) => api.get(`/social/templates/by-user/${enc(userId)}`)
+export const delistTemplate = (templateId) => api.post(`/social/templates/${enc(templateId)}/delist`, {})
+export const favoriteTemplate = (templateId) => api.post(`/social/templates/${enc(templateId)}/favorite`, {})
+export const unfavoriteTemplate = (templateId) => api.delete(`/social/templates/${enc(templateId)}/favorite`)
+export const adaptPreviewTemplate = (templateId, payload) => api.post(`/social/templates/${enc(templateId)}/adapt-preview`, payload)
+export const importTemplate = (templateId, payload) => api.post(`/social/templates/${enc(templateId)}/import`, payload)
+export const thankTemplate = (templateId) => api.post(`/social/templates/${enc(templateId)}/thank`, {})
+
+// —— G-P1 消息模块（通知聚合 + 会话 + 私聊仅互关，轮询）——
+export const getConversations = () => api.get('/social/messages/conversations')
+export const openConversation = (userId) => api.post('/social/messages/conversations', { userId })
+export const getMessagesUnread = () => api.get('/social/messages/unread')
+export const shareToFriend = (payload) => api.post('/social/messages/share-to', payload)
+export const getMessages = (conversationId, params = {}) => {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null)).toString()
+  return api.get(`/social/messages/conversations/${enc(conversationId)}/messages${qs ? `?${qs}` : ''}`)
+}
+export const sendMessage = (conversationId, payload) => api.post(`/social/messages/conversations/${enc(conversationId)}/messages`, payload)
+export const readConversation = (conversationId, upToMessageId) => api.post(`/social/messages/conversations/${enc(conversationId)}/read`, { upToMessageId })
+export const pinConversation = (conversationId, pinned) => api.put(`/social/messages/conversations/${enc(conversationId)}/pin`, { pinned })
+export const muteConversation = (conversationId, muted) => api.put(`/social/messages/conversations/${enc(conversationId)}/mute`, { muted })
+export const deleteConversation = (conversationId) => api.delete(`/social/messages/conversations/${enc(conversationId)}`)
+export const recallMessage = (messageId) => api.post(`/social/messages/${enc(messageId)}/recall`, {})

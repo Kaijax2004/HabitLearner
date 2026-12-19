@@ -84,11 +84,22 @@
           >
             {{ item.label }}
             <span v-if="item.key === 'friends' && incomingRequests.length" class="social-badge">{{ incomingRequests.length }}</span>
+            <span v-if="item.key === 'messages' && unreadTotal" class="social-badge">{{ unreadTotal > 99 ? '99+' : unreadTotal }}</span>
           </button>
         </nav>
 
+        <!-- ============ 消息（通知聚合置顶 + 私聊仅互关） ============ -->
+        <section v-if="tab === 'messages'" class="social-stack">
+          <MessagesPanel :friends="friends" @open-notifications="toggleNotifications" />
+        </section>
+
+        <!-- ============ 模板分享闭环 ============ -->
+        <section v-else-if="tab === 'templates'" class="social-stack">
+          <TemplatesPanel :friends="friends" :rooms="rooms" />
+        </section>
+
         <!-- ============ 关系（关注 / 粉丝 / 互关好友） ============ -->
-        <section v-if="tab === 'friends'" class="social-stack">
+        <section v-else-if="tab === 'friends'" class="social-stack">
           <div class="social-grid-2">
             <article class="social-panel">
               <div class="social-panel-head"><h2>按用户名搜索关注</h2></div>
@@ -551,6 +562,14 @@
                   </select>
                 </label>
               </div>
+              <label v-if="myTemplateUses.length">方案来源署名（可选）
+                <select v-model="shareForm.sourceTemplateId">
+                  <option value="">不标注</option>
+                  <option v-for="use in myTemplateUses" :key="use.templateId" :value="use.templateId">
+                    方案来自 {{ use.author?.nickname || use.author?.username }} @{{ use.author?.username }} · {{ use.title }}
+                  </option>
+                </select>
+              </label>
               <label class="social-check"><input v-model="shareForm.commentEnabled" type="checkbox" /> 允许受众评论 / 请教</label>
               <button type="submit" class="workbench-primary" :disabled="busyKey === 'create-share'">
                 {{ busyKey === 'create-share' ? '发布中…' : '确认发布' }}
@@ -585,6 +604,7 @@
                   </span>
                 </header>
                 <p class="social-share-body">{{ shareBodyText(share) }}</p>
+                <p v-if="share.sourceTemplate" class="social-muted">方案来自 {{ share.sourceTemplate.author?.nickname || share.sourceTemplate.author?.username }} @{{ share.sourceTemplate.author?.username }} · 「{{ share.sourceTemplate.title }}」</p>
                 <div v-if="share.evidence?.length" class="social-evidence-row">
                   <span v-for="(ev, i) in share.evidence" :key="i" class="social-chip">
                     {{ ev.label || evidenceTypeLabel(ev.type) }}{{ ev.value != null && ev.value !== '' ? ` ${ev.value}` : '' }}
@@ -806,6 +826,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast.js'
 import { confirmDialog } from '@/composables/useGlobalDialog.js'
 import { resolveMediaUrl } from '@/utils/media.js'
+import MessagesPanel from '@/components/social/MessagesPanel.vue'
+import TemplatesPanel from '@/components/social/TemplatesPanel.vue'
 import {
   getSocialOverview,
   updateSocialSettings,
@@ -848,7 +870,8 @@ import {
   unfollowUser,
   removeFollower,
   approveFollowRequest,
-  rejectFollowRequest
+  rejectFollowRequest,
+  getMyTemplateUses
 } from '@/api/social.js'
 
 const authStore = useAuthStore()
@@ -858,7 +881,9 @@ const router = useRouter()
 const myId = computed(() => authStore.user?.id ?? authStore.user?.userId ?? null)
 
 const tabs = [
+  { key: 'messages', label: '消息' },
   { key: 'friends', label: '关系' },
+  { key: 'templates', label: '模板' },
   { key: 'rooms', label: '房间' },
   { key: 'shares', label: '分享' },
   { key: 'settings', label: '设置' }
@@ -901,6 +926,8 @@ const incomingRequests = ref([])
 const outgoingRequests = ref([])
 const rooms = ref([])
 const unread = ref(0)
+const messagesUnread = ref(0)
+const unreadTotal = computed(() => unread.value + messagesUnread.value)
 const contact = ref(null)
 
 const showNotifications = ref(false)
@@ -926,7 +953,8 @@ const roomLoading = ref(false)
 const roomInviteCode = ref('')
 let presenceTimer = null
 
-const shareForm = reactive({ type: 'achievement', title: '', body: '', audienceType: 'friend_all', audienceId: '', expireDays: 30, commentEnabled: true })
+const shareForm = reactive({ type: 'achievement', title: '', body: '', audienceType: 'friend_all', audienceId: '', expireDays: 30, commentEnabled: true, sourceTemplateId: '' })
+const myTemplateUses = ref([])
 const shares = ref([])
 const sharesLoading = ref(false)
 const expandedShareId = ref(null)
@@ -1044,6 +1072,7 @@ const applyOverview = (data = {}) => {
   outgoingRequests.value = asArray(data.outgoingRequests)
   rooms.value = asArray(data.rooms)
   unread.value = data.notificationsUnread ?? data.unread ?? 0
+  messagesUnread.value = data.messagesUnread ?? 0
   if (data.contact !== undefined) contact.value = data.contact
 }
 
@@ -1073,7 +1102,10 @@ const loadAll = async () => {
 const switchTab = (key) => {
   tab.value = key
   if (!settings.socialEnabled) return
-  if (key === 'shares' && !shares.value.length) loadShares()
+  if (key === 'shares') {
+    if (!shares.value.length) loadShares()
+    getMyTemplateUses().then((r) => { if (r?.success) myTemplateUses.value = r.data }).catch(() => null)
+  }
   if (key === 'settings') {
     if (!visibilityList.value.length) loadVisibility()
     loadBlocks()
@@ -1093,9 +1125,17 @@ const notificationTitle = (item) => item.title || item.payload?.title || ({
   comment: '分享收到评论',
   question: '有人向你请教',
   question_resolved: '请教已解答',
-  report_result: '举报处理结果'
+  report_result: '举报处理结果',
+  template_used: '有人在用你的方案',
+  template_thanked: '有人感谢了你的方案',
+  sanction: '社交处罚通知',
+  reaction: '分享收到「有收获」'
 }[item.type] || '社交通知')
-const notificationBody = (item) => item.body || item.message || item.payload?.body || item.payload?.message || item.payload?.preset || ''
+const notificationBody = (item) => {
+  if (item.type === 'template_used') return `「${item.payload?.title || '你的方案'}」被导入了（匿名聚合，感谢后才实名）`
+  if (item.type === 'template_thanked') return `${item.payload?.from?.nickname || item.payload?.from?.username || '一位朋友'} @${item.payload?.from?.username || ''} 感谢你的方案「${item.payload?.title || ''}」`
+  return item.body || item.message || item.payload?.body || item.payload?.message || item.payload?.presetText || item.payload?.preset || ''
+}
 
 const toggleNotifications = async () => {
   showNotifications.value = !showNotifications.value
@@ -1456,6 +1496,7 @@ const submitShare = async () => {
   }
   if (shareForm.audienceType === 'room' || shareForm.audienceType === 'user') payload.audienceId = shareForm.audienceId
   if (shareForm.expireDays) payload.expireDays = shareForm.expireDays
+  if (shareForm.sourceTemplateId) payload.sourceTemplateId = shareForm.sourceTemplateId
   const data = await run('create-share', () => createShare(payload), '已发布，这是冻结快照，可随时撤回')
   if (data === null) return
   shareForm.title = ''
@@ -1624,7 +1665,7 @@ const submitReport = async () => {
 onMounted(() => {
   const q = route.query.tab
   if (q === 'notifications') { toggleNotifications() }
-  else if (['friends', 'rooms', 'shares', 'settings'].includes(q)) {
+  else if (['messages', 'friends', 'templates', 'rooms', 'shares', 'settings'].includes(q)) {
     tab.value = q
     if (route.query.rel && ['friends', 'following', 'followers'].includes(route.query.rel)) relationTab.value = route.query.rel
   }

@@ -216,6 +216,9 @@ const Share = sequelize.define('Share', {
   body_snapshot: { type: DataTypes.TEXT, allowNull: false },
   source_ref: { type: DataTypes.STRING(200), allowNull: true },
   comment_enabled: bool(true),
+  // G-P1 成果卡署名链：方案来自哪个模板/作者（再分享自动标注）
+  source_template_id: int(true),
+  source_author_id: int(true),
   expire_at: date(),
   revoked_at: date()
 }, {
@@ -267,7 +270,7 @@ const ShareReaction = sequelize.define('ShareReaction', {
 const Report = sequelize.define('Report', {
   id: id(),
   reporter_id: int(),
-  target_type: { type: DataTypes.ENUM('share', 'comment', 'room', 'user'), allowNull: false },
+  target_type: { type: DataTypes.ENUM('share', 'comment', 'room', 'user', 'template', 'message'), allowNull: false },
   target_id: int(),
   category: { type: DataTypes.STRING(40), allowNull: false },
   detail: { type: DataTypes.TEXT, allowNull: true },
@@ -323,6 +326,113 @@ const SocialAuditLog = sequelize.define('SocialAuditLog', {
   ]
 });
 
+// ================= G-P1 模板分享闭环 =================
+// 活模板：structure_json 只存脱敏后的相对结构（相对时段+偏移、习惯定义、计划块结构），
+// 不存具体日期/个人笔记正文/收集箱内容。audience: mutual|follower|users|room
+const Template = sequelize.define('Template', {
+  id: id(),
+  author_id: int(),
+  title: { type: DataTypes.STRING(100), allowNull: false },
+  description: { type: DataTypes.STRING(500), allowNull: true },
+  structure_json: { type: DataTypes.JSON, allowNull: false, defaultValue: {} },
+  version: int(false, 1),
+  audience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'mutual' },
+  audience_ids: { type: DataTypes.JSON, allowNull: true },
+  room_id: int(true),
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'active' } // active|delisted
+}, {
+  tableName: 'templates',
+  indexes: [{ fields: ['author_id', 'status'] }]
+});
+
+// 导入记录 = 回流聚合源；唯一键防重复导入刷量，自导入不计回流（聚合时排除作者）
+const TemplateUse = sequelize.define('TemplateUse', {
+  id: id(),
+  template_id: int(),
+  user_id: int(),
+  adapted_json: { type: DataTypes.JSON, allowNull: true },
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'active' }, // active|paused|abandoned
+  started_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+  last_active_at: date(),
+  thanked_at: date() // 点「感谢作者」才实名，默认只进匿名聚合
+}, {
+  tableName: 'template_uses',
+  indexes: [
+    { unique: true, fields: ['template_id', 'user_id'] },
+    { fields: ['user_id', 'status'] }
+  ]
+});
+
+const TemplateFavorite = sequelize.define('TemplateFavorite', {
+  id: id(),
+  user_id: int(),
+  template_id: int()
+}, {
+  tableName: 'template_favorites',
+  indexes: [
+    { unique: true, fields: ['user_id', 'template_id'] },
+    { fields: ['template_id'] }
+  ]
+});
+
+// ================= G-P1 消息模块（私聊仅互关，轮询一期） =================
+// direct 会话两人唯一：user_low_id < user_high_id
+const Conversation = sequelize.define('Conversation', {
+  id: id(),
+  type: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'direct' },
+  user_low_id: int(),
+  user_high_id: int(),
+  room_id: int(true),
+  last_message_id: int(true),
+  last_message_at: date()
+}, {
+  tableName: 'conversations',
+  indexes: [
+    { unique: true, fields: ['user_low_id', 'user_high_id'] },
+    { fields: ['user_high_id', 'last_message_at'] }
+  ]
+});
+
+// 置顶/免打扰/未读/删会话都是成员级状态
+const ConversationMember = sequelize.define('ConversationMember', {
+  id: id(),
+  conversation_id: int(),
+  user_id: int(),
+  pinned_at: date(),
+  muted: bool(false),
+  last_read_message_id: int(true),
+  cleared_at: date(),
+  hidden: bool(false)
+}, {
+  tableName: 'conversation_members',
+  indexes: [
+    { unique: true, fields: ['conversation_id', 'user_id'] },
+    { fields: ['user_id'] }
+  ]
+});
+
+// kind: text|card|poke|system；card 引用 shares 快照或 templates（撤回/下架后显已失效）
+// 明文存服务端（非端到端加密，协议明示）；client_msg_id 幂等防重试重复
+const Message = sequelize.define('Message', {
+  id: id(),
+  conversation_id: int(),
+  sender_id: int(),
+  kind: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'text' },
+  body: { type: DataTypes.TEXT, allowNull: true },
+  share_id: int(true),
+  template_id: int(true),
+  preset_code: { type: DataTypes.STRING(40), allowNull: true },
+  client_msg_id: { type: DataTypes.STRING(64), allowNull: true },
+  recalled_at: date()
+}, {
+  tableName: 'messages',
+  indexes: [
+    { fields: ['conversation_id', 'id'] },
+    { unique: true, fields: ['sender_id', 'client_msg_id'] },
+    { fields: ['sender_id', 'createdAt'] }
+  ]
+});
+
 module.exports = {
   SocialSettings,
   Follow,
@@ -343,5 +453,11 @@ module.exports = {
   Report,
   SocialSanction,
   SocialNotification,
-  SocialAuditLog
+  SocialAuditLog,
+  Template,
+  TemplateUse,
+  TemplateFavorite,
+  Conversation,
+  ConversationMember,
+  Message
 };

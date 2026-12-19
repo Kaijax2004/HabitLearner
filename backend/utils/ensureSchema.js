@@ -1212,6 +1212,26 @@ const ensureSocialFollowSchema = async (sequelize) => {
     }
   }
 
+  // G-P1：模板导入 source 标记列（habits/schedule_blocks/shares）+ reports 扩 template/message
+  for (const table of ['habits', 'schedule_blocks', 'shares']) {
+    if (await tableExists(qi, table)) {
+      const cols = await qi.describeTable(table);
+      await addColumnIfMissing(qi, table, 'source_template_id', { type: DataTypes.INTEGER, allowNull: true }, cols);
+      await addColumnIfMissing(qi, table, 'source_author_id', { type: DataTypes.INTEGER, allowNull: true }, cols);
+    }
+  }
+  if (isMysqlLike(sequelize)) {
+    if (await tableExists(qi, 'reports')) {
+      await sequelize.query("ALTER TABLE `reports` MODIFY COLUMN `target_type` ENUM('share','comment','room','user','template','message') NOT NULL");
+    }
+  } else {
+    await rebuildSqliteTableIfCheckLacks(sequelize, 'reports', 'template');
+    if (await tableExists(qi, 'reports')) {
+      await ensureIndexIfMissing(qi, 'reports', ['status', 'createdAt']);
+      await ensureIndexIfMissing(qi, 'reports', ['reporter_id', 'target_type', 'target_id']);
+    }
+  }
+
   const { Follow, Friendship, FriendRequest, UserBlock } = require('../models/social');
   const { Op } = require('sequelize');
   const blocked = new Set(

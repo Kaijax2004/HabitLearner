@@ -8,10 +8,10 @@
           type="button"
           class="growth-icon-btn"
           aria-label="消息"
-          @click="router.push({ path: '/social', query: { tab: 'notifications' } })"
+          @click="router.push({ path: '/social', query: { tab: 'messages' } })"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h8M8 8h8m-8 8h5M21 12a9 9 0 11-4.4-7.6L21 3l-1 4.4A8.96 8.96 0 0121 12z" /></svg>
-          <span v-if="profile.notificationsUnread" class="growth-dot">{{ profile.notificationsUnread > 99 ? '99+' : profile.notificationsUnread }}</span>
+          <span v-if="profile.unreadTotal ?? profile.notificationsUnread" class="growth-dot">{{ (profile.unreadTotal ?? profile.notificationsUnread) > 99 ? '99+' : (profile.unreadTotal ?? profile.notificationsUnread) }}</span>
         </button>
         <span v-else class="growth-topbar-spacer"></span>
         <button
@@ -137,6 +137,36 @@
           </div>
         </section>
 
+        <!-- 模板墙（按受众裁决） -->
+        <section v-if="profile.templates?.length || profile.isSelf" class="growth-panel">
+          <div class="growth-panel-head">
+            <h2>{{ profile.isSelf ? '我分享的模板' : 'TA 分享的模板' }}</h2>
+            <button v-if="profile.isSelf" type="button" class="workbench-secondary" @click="router.push({ path: '/social', query: { tab: 'templates' } })">+ 发布方案</button>
+          </div>
+          <p v-if="!profile.templates?.length" class="growth-muted">还没发布方案。把习惯/计划组合发布成活模板，好友导入后执行数据匿名回流。</p>
+          <div v-else class="growth-card-grid">
+            <article v-for="tpl in profile.templates" :key="tpl.id" class="growth-mini-card">
+              <header><strong>{{ tpl.title }}</strong><span class="growth-muted">{{ tpl.stats.label }}</span></header>
+              <p v-if="tpl.description" class="growth-share-body">{{ tpl.description }}</p>
+              <p class="growth-muted">{{ tpl.habitCount }} 个习惯 · {{ tpl.blockCount }} 个计划块{{ tpl.status === 'delisted' ? ' · 已下架' : '' }}</p>
+              <ul class="growth-tpl-items">
+                <li v-for="(h, i) in tpl.structure.habits" :key="'h' + i">{{ h.name }} · {{ h.relativeText }}</li>
+                <li v-for="(b, i) in tpl.structure.blocks" :key="'b' + i">{{ b.title }} · 第 {{ b.dayOffset + 1 }} 天 {{ b.relativeText }}</li>
+              </ul>
+              <div v-if="!tpl.isMine" class="growth-tpl-actions">
+                <button type="button" class="workbench-primary" :disabled="tpl.imported" @click="adaptId = tpl.id">
+                  {{ tpl.imported ? '已在用' : '用这个方案' }}
+                </button>
+                <button type="button" class="workbench-secondary" @click="toggleFavorite(tpl)">{{ tpl.favorited ? '已收藏' : '收藏' }}</button>
+                <button type="button" class="growth-link" @click="reportTemplate(tpl)">举报</button>
+              </div>
+              <div v-else-if="tpl.stats.thanked?.length" class="growth-muted">
+                感谢过你：{{ tpl.stats.thanked.map((u) => `${u.nickname || u.username} @${u.username}`).join('、') }}
+              </div>
+            </article>
+          </div>
+        </section>
+
         <!-- 公开成果卡墙 -->
         <section v-if="profile.shares?.length" class="growth-panel">
           <h2>成果卡</h2>
@@ -145,17 +175,20 @@
               <header><strong>{{ share.title }}</strong></header>
               <p class="growth-share-body">{{ share.body }}</p>
               <p class="growth-muted">{{ audienceLabel(share.audienceType) }} · 有收获 {{ share.reactionCount }} · 评论 {{ share.commentCount }}</p>
+              <p v-if="share.sourceTemplate" class="growth-muted">方案来自 {{ share.sourceTemplate.author?.nickname || share.sourceTemplate.author?.username }} @{{ share.sourceTemplate.author?.username }} · 「{{ share.sourceTemplate.title }}」</p>
             </article>
           </div>
         </section>
 
         <p
-          v-if="!profile.isSelf && profile.socialEnabled && !profile.identity && !profile.weekly && !profile.habitCards?.length && !profile.shares?.length"
+          v-if="!profile.isSelf && profile.socialEnabled && !profile.identity && !profile.weekly && !profile.habitCards?.length && !profile.shares?.length && !profile.templates?.length"
           class="growth-muted growth-empty-note"
         >
           对方暂未公开成果。关注后只能看到对方授权给关注者的内容，互关后按对方授权互看。
         </p>
       </template>
+
+      <TemplateAdaptModal v-if="adaptId" :template-id="adaptId" @close="adaptId = null" @imported="load" />
 
       <!-- 编辑昵称/签名 -->
       <div v-if="showEdit" class="modal-overlay" @click.self="showEdit = false">
@@ -188,7 +221,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
 import { resolveMediaUrl } from '@/utils/media.js'
-import { getMyGrowthProfile, getUserGrowthProfile, followUser, unfollowUser } from '@/api/social.js'
+import { getMyGrowthProfile, getUserGrowthProfile, followUser, unfollowUser, favoriteTemplate, unfavoriteTemplate, createReport } from '@/api/social.js'
+import TemplateAdaptModal from '@/components/social/TemplateAdaptModal.vue'
 import * as authAPI from '@/api/auth.js'
 
 const route = useRoute()
@@ -203,6 +237,7 @@ const busy = ref(false)
 const avatarFailed = ref(false)
 const showEdit = ref(false)
 const editForm = reactive({ nickname: '', signature: '' })
+const adaptId = ref(null)
 
 const isSelfView = computed(() => !route.params.username)
 const avatarUrl = computed(() => (avatarFailed.value ? '' : resolveMediaUrl(profile.value?.user?.avatar || '')))
@@ -305,6 +340,17 @@ const saveEdit = async () => {
   } finally { busy.value = false }
 }
 
+const toggleFavorite = async (tpl) => {
+  const r = tpl.favorited ? await unfavoriteTemplate(tpl.id) : await favoriteTemplate(tpl.id)
+  if (!r?.success) { toast.error(r?.error || '操作失败'); return }
+  tpl.favorited = !tpl.favorited
+}
+const reportTemplate = async (tpl) => {
+  const r = await createReport({ targetType: 'template', targetId: tpl.id, category: 'spam' })
+  if (!r?.success) { toast.error(r?.error || '举报失败'); return }
+  toast.success('已举报，处理结果会通过通知告诉你')
+}
+
 watch(() => route.params.username, load)
 onMounted(load)
 </script>
@@ -352,6 +398,10 @@ onMounted(load)
 .growth-evidence { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .growth-chip { font-size: 0.76rem; padding: 0.12rem 0.5rem; border-radius: 999px; border: 1px solid var(--workbench-border, #ddd6c4); }
 .growth-share-body { white-space: pre-wrap; word-break: break-word; }
+.growth-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.growth-tpl-items { margin: 0.4rem 0; padding-left: 1.1rem; opacity: 0.8; font-size: 0.88rem; display: grid; gap: 0.2rem; }
+.growth-tpl-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.6rem; }
+.growth-link { background: none; border: 0; color: inherit; opacity: 0.6; cursor: pointer; }
 .growth-empty { text-align: center; }
 .growth-empty-note { text-align: center; padding: 1rem; }
 .growth-edit { padding: 1.4rem; display: grid; gap: 1rem; }

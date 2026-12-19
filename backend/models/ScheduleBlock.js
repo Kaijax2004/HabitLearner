@@ -41,6 +41,8 @@ const ScheduleBlock = sequelize.define('ScheduleBlock', {
     allowNull: false,
     defaultValue: 60
   },
+  source_template_id: { type: DataTypes.INTEGER, allowNull: true },
+  source_author_id: { type: DataTypes.INTEGER, allowNull: true },
   status: {
     type: DataTypes.ENUM('scheduled', 'in_progress', 'completed', 'skipped'),
     allowNull: false,

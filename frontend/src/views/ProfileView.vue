@@ -1096,7 +1096,7 @@ import BaseCard from '@/components/BaseCard.vue'
 import Logo from '@/components/Logo.vue'
 import OpenApiPanel from '@/components/OpenApiPanel.vue'
 
-const appVersion = '1.6.0'
+const appVersion = '1.7.0'
 const MAX_ADMIN_MAIL_ASSET_BYTES = 28 * 1024 * 1024
 
 const ModalHeader = defineComponent({

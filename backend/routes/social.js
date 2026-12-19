@@ -65,6 +65,35 @@ router.post('/reports', socialController.createReport);
 router.get('/admin/reports', adminMiddleware, socialController.adminListReports);
 router.post('/admin/reports/:id/handle', adminMiddleware, socialController.adminHandleReport);
 
+// G-P1 模板分享闭环
+router.post('/templates/preview', socialController.previewTemplate);
+router.post('/templates', socialController.createTemplate);
+router.get('/templates/mine', socialController.listMyTemplates);
+router.get('/templates/mine/stats', socialController.myTemplateStats);
+router.get('/templates/mine/uses', socialController.listMyTemplateUses);
+router.get('/templates/favorites', socialController.listFavoriteTemplates);
+router.get('/templates/by-user/:userId', socialController.listUserTemplates);
+router.get('/templates/:id', socialController.getTemplate);
+router.post('/templates/:id/delist', socialController.delistTemplate);
+router.post('/templates/:id/favorite', socialController.favoriteTemplate);
+router.delete('/templates/:id/favorite', socialController.unfavoriteTemplate);
+router.post('/templates/:id/adapt-preview', socialController.adaptPreviewTemplate);
+router.post('/templates/:id/import', socialController.importTemplate);
+router.post('/templates/:id/thank', socialController.thankTemplate);
+
+// G-P1 消息模块（通知聚合 + 会话 + 私聊仅互关，轮询）
+router.get('/messages/conversations', socialController.listConversations);
+router.post('/messages/conversations', socialController.openConversation);
+router.get('/messages/unread', socialController.messagesUnread);
+router.post('/messages/share-to', socialController.shareToFriend);
+router.get('/messages/conversations/:id/messages', socialController.listMessages);
+router.post('/messages/conversations/:id/messages', socialController.sendMessage);
+router.post('/messages/conversations/:id/read', socialController.readConversation);
+router.put('/messages/conversations/:id/pin', socialController.pinConversation);
+router.put('/messages/conversations/:id/mute', socialController.muteConversation);
+router.delete('/messages/conversations/:id', socialController.deleteConversation);
+router.post('/messages/:id/recall', socialController.recallMessage);
+
 router.get('/notifications', socialController.listNotifications);
 router.post('/notifications/read', socialController.readNotifications);
 

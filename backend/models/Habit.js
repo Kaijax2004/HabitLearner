@@ -64,6 +64,9 @@ const Habit = sequelize.define('Habit', {
     allowNull: false,
     defaultValue: 0
   },
+  // G-P1 模板导入来源标记（回流计算/成果卡署名链）
+  source_template_id: { type: DataTypes.INTEGER, allowNull: true },
+  source_author_id: { type: DataTypes.INTEGER, allowNull: true },
   lastCompleted: {
     type: DataTypes.DATE,
     allowNull: true
