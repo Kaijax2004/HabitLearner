@@ -37,6 +37,7 @@ const ReviewCard = require('./ReviewCard');
 const InterventionEvent = require('./InterventionEvent');
 const AiQuota = require('./AiQuota');
 const AiGenerationCache = require('./AiGenerationCache');
+const socialModels = require('./social');
 
 User.hasMany(Habit, { foreignKey: 'user_id', as: 'habits' });
 Habit.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
@@ -178,5 +179,6 @@ module.exports = {
   WorkspaceDatabaseView,
   WorkspaceAiConversation,
   WorkspaceBootstrapSnapshot,
-  WorkspaceArchiveRecord
+  WorkspaceArchiveRecord,
+  ...socialModels
 };

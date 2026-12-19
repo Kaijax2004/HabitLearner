@@ -289,6 +289,7 @@ const navigationGroups = [
           { name: 'records-memo', label: '\u5907\u5fd8', type: 'memo', to: { path: '/records', query: { type: 'memo' } } }
         ]
       },
+      { name: 'social', label: '\u793e\u4ea4', to: '/social', icon: 'SocialIcon' },
       { name: 'feedback', label: '\u53cd\u9988', to: '/feedback', icon: 'FeedbackIcon' },
       { name: 'profile', label: '\u6211\u7684', to: '/profile', icon: 'UserIcon' }
     ]
@@ -337,6 +338,7 @@ const mobileWorkspaceGroups = computed(() => [
       { name: 'welcome', label: '\u4ea7\u54c1\u4ecb\u7ecd', to: '/welcome', icon: 'GuideIcon', description: '\u843d\u5730\u9875\u4e0e\u6838\u5fc3\u5356\u70b9' },
       { name: 'onboarding', label: '\u65b0\u624b\u95ee\u8bca', to: '/onboarding', icon: 'SparkIcon', description: '\u76ee\u6807\u95ee\u8bca\u4e0e 7 \u5929\u8ba1\u5212\u751f\u6210' },
       { name: 'weekly-report', label: '\u6210\u957f\u5468\u62a5\u5361', to: '/weekly-report', icon: 'InsightsIcon', description: '\u672c\u5468\u6210\u957f\u5206\u4eab\u5361' },
+      { name: 'social', label: '\u793e\u4ea4', to: '/social', icon: 'SocialIcon', description: '\u597d\u53cb\u4e92\u770b\u3001\u5171\u4fee\u623f\u95f4\u4e0e\u5206\u4eab' },
       { name: 'guide', label: '\u4f7f\u7528\u6559\u7a0b', to: '/guide', icon: 'GuideIcon', description: '\u529f\u80fd\u8bf4\u660e\u548c\u65e5\u5e38\u5de5\u4f5c\u6d41' },
       { name: 'feedback-center', label: '\u53cd\u9988\u5171\u521b', to: '/feedback', icon: 'FeedbackIcon', description: '\u5fae\u4fe1\u7fa4\u3001\u516c\u4f17\u53f7\u548c\u95ee\u9898\u53cd\u9988' },
       ...(isAdmin.value ? [
@@ -523,6 +525,14 @@ const UserIcon = {
   `
 }
 
+const SocialIcon = {
+  template: `
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 20v-1.5a4 4 0 00-4-4H6.5a4 4 0 00-4 4V20m13.5-13.5a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0zM21.5 20v-1.5a4 4 0 00-3-3.85M15.5 3.15a3.5 3.5 0 010 6.7" />
+    </svg>
+  `
+}
+
 export default {
   components: {
     HomeIcon,
@@ -537,7 +547,8 @@ export default {
     BrushIcon,
     BellIcon,
     FeedbackIcon,
-    GuideIcon
+    GuideIcon,
+    SocialIcon
   }
 }
 </script>

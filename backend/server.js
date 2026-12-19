@@ -28,6 +28,7 @@ const scheduleBlockRoutes = require('./routes/schedule-blocks');
 const editorRoutes = require('./routes/editor');
 const feedbackRoutes = require('./routes/feedback');
 const workbenchRoutes = require('./routes/workbench');
+const socialRoutes = require('./routes/social');
 const openRoutes = require('./routes/open');
 const { uploadDir } = require('./utils/upload');
 
@@ -131,7 +132,7 @@ const healthCheck = async (req, res) => {
     res.json({ 
       status: 'ok', 
       timestamp: new Date().toISOString(),
-      version: process.env.npm_package_version || '1.4.0',
+      version: process.env.npm_package_version || '1.5.0',
       environment: process.env.NODE_ENV || 'development',
       database: 'connected'
     });
@@ -175,6 +176,7 @@ app.use(`${API_BASE_PATH}/schedule-blocks`, scheduleBlockRoutes);
 app.use(`${API_BASE_PATH}/editor`, editorRoutes);
 app.use(`${API_BASE_PATH}/feedback`, feedbackRoutes);
 app.use(`${API_BASE_PATH}/workbench`, workbenchRoutes);
+app.use(`${API_BASE_PATH}/social`, socialRoutes);
 app.use(`${API_BASE_PATH}`, openRoutes); // /api/open/v1/* + /api/mcp（令牌鉴权）
 
 // 错误处理中间件

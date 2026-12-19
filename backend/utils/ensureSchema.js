@@ -1139,6 +1139,14 @@ const ensureLoginLogTable = async (sequelize) => {
   await queryInterface.addIndex('login_logs', ['user_id', 'createdAt']);
 };
 
+// 社交新表（S-P1）：生产 sync 只 validate 不建表，这里 force:false 只建缺失表、不 alter 存量
+const ensureSocialTables = async () => {
+  const socialModels = require('../models/social');
+  for (const model of Object.values(socialModels)) {
+    await model.sync({ force: false });
+  }
+};
+
 const ensureSchema = async (sequelize) => {
   await ensurePlanSchema(sequelize);
   await ensureHabitSchema(sequelize);
@@ -1153,6 +1161,7 @@ const ensureSchema = async (sequelize) => {
   await ensureAiConversationTables(sequelize);
   await ensureBootstrapSnapshotTables(sequelize);
   await ensureArchiveTables(sequelize);
+  await ensureSocialTables();
   await ensurePerformanceIndexes(sequelize);
 };
 

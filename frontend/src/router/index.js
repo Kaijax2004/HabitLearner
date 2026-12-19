@@ -22,6 +22,7 @@ const routes = [
   { path: '/review', name: 'Review', component: () => import('@/views/ReviewView.vue'), meta: { requiresAuth: true, loadingText: '正在准备复盘' } },
   { path: '/review-cards', name: 'ReviewCards', component: () => import('@/views/ReviewCardsView.vue'), meta: { requiresAuth: true, loadingText: '正在准备复习卡' } },
   { path: '/insights', name: 'Insights', component: () => import('@/views/InsightsView.vue'), meta: { requiresAuth: true, loadingText: '正在生成洞察' } },
+  { path: '/social', name: 'Social', component: () => import('@/views/SocialView.vue'), meta: { requiresAuth: true, loadingText: '正在打开社交' } },
   { path: '/habit/create', name: 'HabitCreate', component: () => import('@/views/HabitFormView.vue'), meta: { requiresAuth: true } },
   { path: '/habit/:id', name: 'HabitDetail', component: () => import('@/views/HabitDetailView.vue'), meta: { requiresAuth: true } },
   { path: '/habit/:id/edit', name: 'HabitEdit', component: () => import('@/views/HabitFormView.vue'), meta: { requiresAuth: true } },
@@ -115,6 +116,7 @@ const routeTitles = {
   Review: '复盘｜习知',
   ReviewCards: '复习｜习知',
   Insights: '洞察｜习知',
+  Social: '社交｜习知',
   Profile: '个人中心｜习知',
   UsageGuide: '使用指南｜习知',
   NotFound: '页面不存在｜习知 HabitLearner'
