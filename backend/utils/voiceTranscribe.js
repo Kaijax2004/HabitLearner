@@ -5,7 +5,7 @@
 // 音频只在内存里处理，绝不落盘、不写日志；Key 只进 Authorization 头，不回显。
 const { resolveActiveProvider } = require('./workspaceAiProviders');
 const { transcribeSelfHosted } = require('./selfHostedAsr');
-const { polishTranscript } = require('./voicePolish');
+const { polishTranscript, warmupPolish } = require('./voicePolish');
 const { safeFetch } = require('./ssrf');
 // safeFetch 透传 options 给 global fetch，body 为 FormData 可直接用；
 // 同时保留 DNS 校验 + 重定向逐跳校验，防 SSRF（与聊天接口同一通道）。
@@ -137,6 +137,7 @@ async function transcribeAudio(userId, audio, onStage) {
   const prefs = voicePreferences(byok);
   let result;
   stage('transcribing', { done: 0, total: 1 });
+  if (prefs.polish === 'rule') warmupPolish(); // 与转写并行预热润色模型
   if (prefs.source === 'byok') {
     if (!byok) {
       throw voiceError('尚未配置可用的 AI 供应商，转写不可用。', 428, 'VOICE_AI_NOT_CONFIGURED', NOT_CONFIGURED_HINT);

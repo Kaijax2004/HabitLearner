@@ -77,8 +77,11 @@ function rulePolish(input) {
   return text;
 }
 
-// 短提示词：CPU 小模型 prefill 占润色延迟大头，提示词越短出字越快（v1.9.7 提速）
-const AI_POLISH_PROMPT = '把口述整理成精简成文：去语气词、口头禅、重复废话，纠同音错字，补标点，长文分段；保留全部事实数字时间，不加新信息；只输出整理后文字。';
+const AI_POLISH_PROMPT = `你是语音输入整理助手。把用户口述转写整理成精简成文，像智能输入法一样：
+1. 去掉语气词、口头禅、重复和自我修正的废话；
+2. 精简冗余表达，但保留全部事实、数字、时间和原意，不添加原文没有的信息；
+3. 纠正同音错字，补齐标点，长内容合理分段，条目化内容可用序号；
+4. 只输出整理后的文字，不要解释、不要引号包裹。`;
 
 // 润色结果缓存：相同口述重复出现（私聊转文字、重试）直接命中，省一次小模型推理
 const polishCache = new Map();
@@ -131,6 +134,25 @@ async function selfHostedPolish(text) {
   }
 }
 
+
+// 预热：转写进行时并行把系统提示词喂进 llama.cpp prompt cache，
+// 润色正式请求免算 prefill（与转写并行，不增加总时长）
+let lastWarmAt = 0;
+function warmupPolish() {
+  const base = String(process.env.VOICE_POLISH_LLM_URL || '').trim().replace(/\/+$/, '');
+  if (!base || Date.now() - lastWarmAt < 60000) return;
+  lastWarmAt = Date.now();
+  fetch(`${base}/chat/completions`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: process.env.VOICE_POLISH_LLM_MODEL || 'qwen3.5-2b',
+      messages: [{ role: 'system', content: AI_POLISH_PROMPT }, { role: 'user', content: '好' }],
+      temperature: 0, max_tokens: 1, cache_prompt: true,
+      enable_thinking: false, chat_template_kwargs: { enable_thinking: false }
+    })
+  }).catch(() => {});
+}
+
 async function aiPolish(userId, text) {
   const result = await requestChatCompletion({
     userId,
@@ -155,12 +177,6 @@ async function polishTranscript(userId, rawText, mode = 'rule') {
   }
   const ruled = rulePolish(raw);
   if (mode === 'rule' && process.env.VOICE_POLISH_LLM_URL) {
-    // 短句且规则已整理干净（无语气词残留、改动极小）：跳过小模型，
-    // 省约 4-5 秒润色等待，效果与 AI 润色基本一致（v1.9.7 提速）
-    const fillerLeft = /(嗯|呃|那个|就是说|然后呢|你知道吧)/.test(ruled);
-    if (raw.length <= 36 && !fillerLeft && Math.abs(ruled.length - raw.length) <= 4) {
-      return { text: ruled, rawText: raw, polishedText: ruled, polishMode: 'rule-fast' };
-    }
     const cached = cacheGet(raw);
     if (cached) return { text: cached, rawText: raw, polishedText: cached, polishMode: 'self-llm-cache' };
     try {
@@ -183,4 +199,4 @@ async function polishTranscript(userId, rawText, mode = 'rule') {
   return { text: ruled, rawText: raw, polishedText: ruled, polishMode: 'rule' };
 }
 
-module.exports = { rulePolish, polishTranscript, _internals: { aiPolish } };
+module.exports = { rulePolish, polishTranscript, warmupPolish, _internals: { aiPolish } };
