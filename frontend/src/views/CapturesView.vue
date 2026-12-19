@@ -341,6 +341,7 @@ const draft = reactive({
 const voiceState = ref('idle') // idle|requesting|recording|transcribing|unsupported
 const lastVoice = ref(null) // { rawText, polishedText, base }
 const voiceShowRaw = ref(false)
+const voiceStageText = ref('')
 let cloudRecorder = null
 let voiceBase = ''
 
@@ -358,7 +359,12 @@ const finishCloudRecording = async (recordedPromise) => {
   voiceState.value = 'transcribing'
   try {
     const recorded = await recordedPromise
-    const result = await transcribeCloudAudioFull(recorded)
+    const result = await transcribeCloudAudioFull(recorded, null, (stageName, extra) => {
+      if (stageName === 'recorded') voiceStageText.value = '语音已录入'
+      else if (stageName === 'transcribing') voiceStageText.value = extra?.total > 1 ? `正在转成文字 ${extra.done}/${extra.total}` : '正在转成文字…'
+      else if (stageName === 'polishing') voiceStageText.value = extra?.mode === 'ai' ? 'AI 润色中…' : '智能整理中…'
+      else if (stageName === 'done') voiceStageText.value = '完成'
+    })
     lastVoice.value = { rawText: result.rawText || result.text, polishedText: result.polishedText || result.text, base: voiceBase }
     voiceShowRaw.value = false
     appendVoiceText(result.text)

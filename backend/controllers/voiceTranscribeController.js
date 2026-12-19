@@ -31,6 +31,24 @@ const transcribe = async (req, res) => {
     if (buffer.length > MAX_AUDIO_BYTES) {
       return fail(res, 413, 'VOICE_AUDIO_TOO_LARGE', '录音过大，请控制在 60 秒内再试。');
     }
+    if (req.body?.stream) {
+      // NDJSON 阶段流：recorded → transcribing(分段进度) → polishing → done/error
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('X-Accel-Buffering', 'no');
+      const send = (obj) => res.write(`${JSON.stringify(obj)}\n`);
+      send({ stage: 'recorded' });
+      try {
+        const result = await transcribeAudio(req.userId, { buffer, mimeType: mime, filename },
+          (stage, extra) => send({ stage, ...extra }));
+        send({ stage: 'result', success: true, data: result });
+      } catch (error) {
+        const status = Number(error.statusCode) || 500;
+        send({ stage: 'error', success: false, status, errorCode: error.code || 'VOICE_TRANSCRIBE_FAILED',
+          error: status >= 500 && !error.code ? '转写失败，请稍后重试。' : error.message, hint: error.hint || '' });
+      }
+      return res.end();
+    }
     const result = await transcribeAudio(req.userId, { buffer, mimeType: mime, filename });
     return res.json({ success: true, data: result, message: '转写成功', code: 200 });
   } catch (error) {

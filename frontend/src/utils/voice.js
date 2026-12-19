@@ -148,8 +148,8 @@ export async function blobToWav16k(blob) {
  * 把录音发给后端转写（默认自托管，可在 AI 设置换自己的 AI），返回完整结果
  * { text, rawText, polishedText, polishMode, source }。失败抛 Error。
  */
-export async function transcribeCloudAudioFull({ blob, mimeType, filename }, poster) {
-  const post = poster || (await import('@/api/workspace.js')).transcribeVoice
+export async function transcribeCloudAudioFull({ blob, mimeType, filename }, poster, onStage) {
+  const stage = (name, extra) => { try { onStage && onStage(name, extra) } catch { /* ignore */ } }
   let sendBlob = blob
   let sendMime = mimeType
   let sendName = filename
@@ -161,15 +161,68 @@ export async function transcribeCloudAudioFull({ blob, mimeType, filename }, pos
     } catch { /* 解码失败按原格式发，BYOK 供应商可处理 */ }
   }
   const audioBase64 = await blobToBase64(sendBlob)
+  stage('recorded')
+  // 阶段流：recorded → transcribing(分段进度) → polishing → done
+  if (!poster && typeof fetch !== 'undefined') {
+    try {
+      const { API_BASE_URL } = await import('./apiBase.js')
+      const token = window.localStorage.getItem('token')
+      const response = await fetch(`${API_BASE_URL}/workspace/voice/transcribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: 'include',
+        body: JSON.stringify({ audioBase64, mimeType: sendMime, filename: sendName, stream: true })
+      })
+      if (response.ok && response.body?.getReader) {
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let finalResult = null
+        let streamError = null
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+          for (const line of lines) {
+            if (!line.trim()) continue
+            const event = JSON.parse(line)
+            if (event.stage === 'result') finalResult = event.data
+            else if (event.stage === 'error') streamError = event
+            else stage(event.stage, event)
+          }
+        }
+        if (streamError) {
+          const err = new Error(streamError.error || '转写失败，请稍后重试')
+          err.hint = streamError.hint || ''
+          err.errorCode = streamError.errorCode || ''
+          throw err
+        }
+        if (finalResult) {
+          const text = String(finalResult.text || '').trim()
+          if (!text) throw new Error('没听清这段录音，请靠近麦克风再说一次')
+          stage('done')
+          return { ...finalResult, text }
+        }
+      }
+    } catch (e) {
+      if (e.errorCode || /没听清/.test(e.message || '')) throw e
+      // 流式不可用（旧后端/网络）落回普通请求
+    }
+  }
+  const post = poster || (await import('@/api/workspace.js')).transcribeVoice
+  stage('transcribing', { done: 0, total: 1 })
   const res = await post({ audioBase64, mimeType: sendMime, filename: sendName })
   if (!res?.success) {
-    const err = new Error(res?.error || res?.message || '云端转写失败，请稍后重试')
+    const err = new Error(res?.error || res?.message || '转写失败，请稍后重试')
     err.hint = res?.hint || res?.details?.hint || ''
     err.errorCode = res?.errorCode || res?.details?.errorCode || ''
     throw err
   }
   const text = String(res.data?.text || '').trim()
   if (!text) throw new Error('没听清这段录音，请靠近麦克风再说一次')
+  stage('done')
   return { ...res.data, text }
 }
 

@@ -197,7 +197,7 @@ const asrError = (message, statusCode, code, hint) => {
   return error;
 };
 
-async function transcribeSelfHosted({ buffer, mimeType = '' } = {}) {
+async function transcribeSelfHosted({ buffer, mimeType = '' } = {}, onProgress) {
   const samples = decodeWav(buffer);
   if (!samples) {
     throw asrError('自托管转写只支持 WAV 录音，这段语音格式不支持。', 415, 'VOICE_FORMAT_UNSUPPORTED',
@@ -217,12 +217,23 @@ async function transcribeSelfHosted({ buffer, mimeType = '' } = {}) {
         '首次启用需下载模型（约几分钟），语音已保留，稍后点转文字即可；也可到「AI 设置」换成自己的 AI 转写。');
     }
   }
-  const run = () => {
-    const stream = recognizer.createStream();
-    stream.acceptWaveform({ sampleRate: 16000, samples });
-    recognizer.decode(stream);
-    const result = recognizer.getResult(stream);
-    return String(result?.text || '').replace(/<\|[^|]*\|>/g, '').trim();
+  const run = async () => {
+    // 长语音分段处理（15 秒/段）带进度；短语音一段完成
+    const chunkSize = 16000 * 15;
+    const total = Math.max(1, Math.ceil(samples.length / chunkSize));
+    const parts = [];
+    for (let i = 0; i < total; i += 1) {
+      const stream = recognizer.createStream();
+      stream.acceptWaveform({ sampleRate: 16000, samples: samples.subarray(i * chunkSize, (i + 1) * chunkSize) });
+      recognizer.decode(stream);
+      const result = recognizer.getResult(stream);
+      const part = String(result?.text || '').replace(/<\|[^|]*\|>/g, '').trim();
+      if (part) parts.push(part);
+      if (onProgress) onProgress(i + 1, total);
+      // 让出事件循环，分段进度能及时推给前端，后端其他请求不被堵死
+      await new Promise((r) => setImmediate(r));
+    }
+    return parts.join('');
   };
   // 并发队列 1：排队推理，不抢资源；解码同步执行，单段最长 60 秒音频约数秒
   const task = queue.then(run, run);

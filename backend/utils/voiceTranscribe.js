@@ -126,7 +126,8 @@ const voicePreferences = (provider) => {
   };
 };
 
-async function transcribeAudio(userId, audio) {
+async function transcribeAudio(userId, audio, onStage) {
+  const stage = (name, extra) => { try { onStage && onStage(name, extra); } catch { /* 阶段提示失败不影响转写 */ } };
   let byok = null;
   try {
     byok = await resolveActiveProvider(userId);
@@ -135,15 +136,18 @@ async function transcribeAudio(userId, audio) {
   }
   const prefs = voicePreferences(byok);
   let result;
+  stage('transcribing', { done: 0, total: 1 });
   if (prefs.source === 'byok') {
     if (!byok) {
       throw voiceError('尚未配置可用的 AI 供应商，转写不可用。', 428, 'VOICE_AI_NOT_CONFIGURED', NOT_CONFIGURED_HINT);
     }
     result = { ...(await transcribeWithProvider(byok, audio)), source: 'byok' };
   } else {
-    result = { ...(await transcribeSelfHosted(audio)), source: 'self-hosted' };
+    result = { ...(await transcribeSelfHosted(audio, (done, total) => stage('transcribing', { done, total }))), source: 'self-hosted' };
   }
+  stage('polishing', { mode: prefs.polish });
   const polished = await polishTranscript(userId, result.text, prefs.polish);
+  stage('done', {});
   return { ...result, ...polished };
 }
 
