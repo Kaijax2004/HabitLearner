@@ -438,7 +438,7 @@ const editorDocument = useEditorDocument()
 const editorHistory = useEditorHistory()
 const editorPersistence = useEditorPersistence()
 const { exportPlan, exportWorkspaceBackup, importPlan } = useImportExport()
-const { success: showSuccess, error: showError, info: showInfo } = useToast()
+const { success: showSuccess, successWithUndo, error: showError, info: showInfo } = useToast()
 
 const planId = computed(() => route.params.id)
 const isLoading = ref(false)
@@ -2278,7 +2278,7 @@ const runAiWorkspaceChat = async () => {
         aiChatMessages.value.forEach((item) => {
           if (Array.isArray(item.actions)) item.actions = item.actions.filter((a) => a?.action !== 'fill_plan_outline')
         })
-        showSuccess(payload.executedAction.message || '已填充到计划')
+        successWithUndo(payload.executedAction.message || '已填充到计划', payload.executedAction, loadPlan)
         const targetPlanId = payload.executedAction.entity?.id
         if (targetPlanId && String(targetPlanId) !== String(planId.value)) router.push(`/plan/${targetPlanId}`)
         else await loadPlan()
@@ -2322,7 +2322,7 @@ const runAiChatAction = async (message, action) => {
       message.actions = message.actions.filter((item) => item !== action)
       void saveAiConversation()
     }
-    showSuccess(result.message || '已填充到计划')
+    successWithUndo(result.message || '已填充到计划', result, loadPlan)
     const targetPlanId = result.entity?.id
     if (targetPlanId && String(targetPlanId) !== String(planId.value)) {
       router.push(`/plan/${targetPlanId}`)

@@ -1395,38 +1395,48 @@ exports.saveEveningReview = async (req, res, next) => {
     const tomorrow = addDays(date, 1);
     const moveIds = (Array.isArray(req.body.moveUnfinishedIds) ? req.body.moveUnfinishedIds : [])
       .map(Number).filter(Boolean).slice(0, 50);
-    let moved = 0;
-    if (moveIds.length) {
-      const [count] = await ScheduleBlock.update(
-        { scheduled_date: tomorrow, status: 'scheduled' },
-        { where: { id: moveIds, user_id: req.userId, scheduled_date: date, status: ['scheduled', 'in_progress'] } }
-      );
-      moved = count;
-    }
     const priorities = (Array.isArray(req.body.tomorrowPriorities) ? req.body.tomorrowPriorities : [])
       .map((item) => normalizePriorityItem(typeof item === 'string' ? { title: item, sourceType: 'evening_review' } : item))
       .filter(Boolean).slice(0, 3);
-    if (priorities.length) {
-      const state = await ensureWorkspaceStateRecord(req.userId);
-      const summary = state.summary && typeof state.summary === 'object' ? { ...state.summary } : {};
-      summary.todayPriorities = { date: tomorrow, items: priorities, updatedAt: new Date().toISOString() };
-      state.summary = summary;
-      await state.save();
-    }
-    const [entry] = await ReviewEntry.findOrCreate({
-      where: { user_id: req.userId, review_date: date, type: 'daily' },
-      defaults: { user_id: req.userId, review_date: date, type: 'daily', completed: '', blocked: '', next_step: '', mood: '', summary_snapshot: {} }
+    // 拖明日 + 明日3件 + 复盘条目同一事务：任一步失败整体回滚，
+    // 不再出现「复盘已保存、明日没排上」的部分成功；三步本身幂等，失败原样重试即可。
+    const { entry, moved } = await ScheduleBlock.sequelize.transaction(async (transaction) => {
+      let movedCount = 0;
+      if (moveIds.length) {
+        const [count] = await ScheduleBlock.update(
+          { scheduled_date: tomorrow, status: 'scheduled' },
+          { where: { id: moveIds, user_id: req.userId, scheduled_date: date, status: ['scheduled', 'in_progress'] }, transaction }
+        );
+        movedCount = count;
+      }
+      if (priorities.length) {
+        const [state] = await WorkspaceState.findOrCreate({
+          where: { user_id: req.userId },
+          defaults: { user_id: req.userId, summary: {} },
+          transaction
+        });
+        const summary = state.summary && typeof state.summary === 'object' ? { ...state.summary } : {};
+        summary.todayPriorities = { date: tomorrow, items: priorities, updatedAt: new Date().toISOString() };
+        state.summary = summary;
+        await state.save({ transaction });
+      }
+      const [row] = await ReviewEntry.findOrCreate({
+        where: { user_id: req.userId, review_date: date, type: 'daily' },
+        defaults: { user_id: req.userId, review_date: date, type: 'daily', completed: '', blocked: '', next_step: '', mood: '', summary_snapshot: {} },
+        transaction
+      });
+      if (req.body.completed !== undefined) row.completed = String(req.body.completed || '');
+      if (req.body.blocked !== undefined) row.blocked = String(req.body.blocked || '');
+      if (priorities.length) row.next_step = priorities[0].title;
+      row.summary_snapshot = {
+        ...(row.summary_snapshot || {}),
+        eveningDoneAt: new Date().toISOString(),
+        eveningMovedIds: moveIds,
+        tomorrowPriorities: priorities.map((item) => item.title)
+      };
+      await row.save({ transaction });
+      return { entry: row, moved: movedCount };
     });
-    if (req.body.completed !== undefined) entry.completed = String(req.body.completed || '');
-    if (req.body.blocked !== undefined) entry.blocked = String(req.body.blocked || '');
-    if (priorities.length) entry.next_step = priorities[0].title;
-    entry.summary_snapshot = {
-      ...(entry.summary_snapshot || {}),
-      eveningDoneAt: new Date().toISOString(),
-      eveningMovedIds: moveIds,
-      tomorrowPriorities: priorities.map((p) => p.title)
-    };
-    await entry.save();
     await safeRecordEvent({
       userId: req.userId, clientMutationId: req.body.clientMutationId,
       eventType: 'workspace.evening_review.save', entityType: 'review_entry', entityId: entry.id,

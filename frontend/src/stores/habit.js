@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import * as habitAPI from '@/api/habits.js'
 import { getIsNewUser, hasCompletedOnboarding } from '@/api/index.js'
 import { formatLocalDateKey } from '@/utils/date.js'
+import { mondayWeekRange } from '@/utils/week.js'
 import { useAuthStore } from '@/stores/auth.js'
 
 export const useHabitStore = defineStore('habit', () => {
@@ -574,14 +575,7 @@ export const useHabitStore = defineStore('habit', () => {
   const getWeeklyProgress = (habit) => {
     if (!habit.checkIns) return 0
     
-    const now = new Date()
-    const startOfWeek = new Date(now)
-    startOfWeek.setDate(now.getDate() - now.getDay())
-    startOfWeek.setHours(0, 0, 0, 0)
-    
-    const endOfWeek = new Date(now)
-    endOfWeek.setDate(now.getDate() - now.getDay() + 6)
-    endOfWeek.setHours(23, 59, 59, 999)
+    const { startOfWeek, endOfWeek } = mondayWeekRange()
     
     return habit.checkIns
       .filter(checkIn => {

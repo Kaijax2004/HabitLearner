@@ -21,7 +21,8 @@
 <input v-model="nextStep" placeholder="下周最重要的一件事" />
 <button type="submit" :disabled="applying || !nextStep.trim()">{{ applying ? '落库中...' : '确认应用调整' }}</button>
 </form>
-<p v-if="adjustMsg" class="wp-adjust-msg">{{ adjustMsg }}</p>
+<p v-if="adjustMsg" class="wp-adjust-msg">{{ adjustMsg }}
+<button v-if="adjustUndo" type="button" class="wp-undo" @click="undoAdjustment">撤销这次调整</button></p>
 </section>
 <section v-if="showDemo" class="wp-demo">
 <h2>卡片还是空的？</h2>
@@ -40,11 +41,21 @@ import Logo from '@/components/Logo.vue'
 import WeeklyShareCard from '@/components/WeeklyShareCard.vue'
 import DemoDataButton from '@/components/DemoDataButton.vue'
 import { ref } from 'vue'
-import { runMascotAssistantAction } from '@/api/workspace.js'
+import { rollbackWorkspaceEvent, runMascotAssistantAction } from '@/api/workspace.js'
 const completed = ref('')
 const nextStep = ref('')
 const applying = ref(false)
 const adjustMsg = ref('')
+const adjustUndo = ref(null)
+const undoAdjustment = async () => {
+  if (!adjustUndo.value) return
+  const eventId = adjustUndo.value
+  adjustUndo.value = null
+  try {
+    const r = await rollbackWorkspaceEvent(eventId)
+    adjustMsg.value = r?.success ? '已撤销这次调整' : (r?.error || '撤销失败')
+  } catch (e) { adjustMsg.value = e?.message || '撤销失败' }
+}
 const applyAdjustment = async () => {
   applying.value = true
   try {
@@ -55,6 +66,7 @@ const applyAdjustment = async () => {
       adjustments: [{ kind: 'add_block', title: nextStep.value, date, durationMinutes: 45 }]
     } })
     adjustMsg.value = r?.success ? (r.message || '调整已落库') : (r?.error || '落库失败')
+    adjustUndo.value = r?.success && r.data?.undoable ? r.data.eventId : null
     if (r?.success) { completed.value = ''; nextStep.value = '' }
   } catch (e) { adjustMsg.value = e?.message || '落库失败' } finally { applying.value = false }
 }

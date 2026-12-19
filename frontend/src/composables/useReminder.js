@@ -3,6 +3,7 @@ import { useHabitStore } from '@/stores/habit'
 import { useAuthStore } from '@/stores/auth'
 import { resolveMediaUrl, isRenderableMediaUrl } from '@/utils/media.js'
 import { formatLocalDateKey } from '@/utils/date.js'
+import { mondayWeekRange } from '@/utils/week.js'
 import { useWorkbenchSound } from '@/composables/useWorkbenchSound.js'
 import {
   NOTIFICATION_SETTINGS_UPDATED_EVENT,
@@ -76,13 +77,7 @@ const getCurrentPeriodProgress = (habit) => {
   if (habit.frequency === 'daily') return getTodayProgress(habit)
 
   if (!habit?.checkIns || !Array.isArray(habit.checkIns)) return getTodayProgress(habit)
-  const now = new Date()
-  const startOfWeek = new Date(now)
-  startOfWeek.setDate(now.getDate() - now.getDay())
-  startOfWeek.setHours(0, 0, 0, 0)
-  const endOfWeek = new Date(now)
-  endOfWeek.setDate(now.getDate() - now.getDay() + 6)
-  endOfWeek.setHours(23, 59, 59, 999)
+  const { startOfWeek, endOfWeek } = mondayWeekRange()
 
   const weekProgress = habit.checkIns
     .filter(checkIn => {

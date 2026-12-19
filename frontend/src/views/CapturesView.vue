@@ -305,7 +305,7 @@ import { listPlans } from '@/api/plans.js'
 import { useToast } from '@/composables/useToast'
 
 const router = useRouter()
-const { success, error } = useToast()
+const { success, successWithUndo, error } = useToast()
 const captures = ref([])
 const totals = ref({ pending: 0, linked: 0, archived: 0 })
 const habits = ref([])
@@ -781,7 +781,7 @@ const confirmBatchClassify = async () => {
   try {
     const r = await runMascotAssistantAction({ action: 'classify_captures', payload: { items: batchClassifyItems.value } })
     if (!r?.success) throw new Error(r?.error || '批量分类落库失败')
-    success(r.message || '批量分类完成')
+    successWithUndo(r.message || '批量分类完成', r.data, loadCaptures)
     batchClassifyItems.value = []
     await loadCaptures()
   } catch (e) {

@@ -511,7 +511,7 @@ const submitEvening = async () => {
     evening.value = res?.data || res
     success('晚间复盘已保存，明日作战台已备好')
     await loadCurrentReview()
-  } catch { error('晚间复盘保存失败') } finally { eveningSaving.value = false }
+  } catch { error('晚间复盘没保存上', { description: '内容还在表单里，检查网络后点保存重试即可，不会重复排明日。' }) } finally { eveningSaving.value = false }
 }
 
 onMounted(async () => {

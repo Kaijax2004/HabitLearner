@@ -42,6 +42,14 @@
         </div>
 
         <button
+          v-if="actionLabel"
+          type="button"
+          class="flex-shrink-0 ml-3 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 transition-opacity hover:opacity-80"
+          @click.stop="emit('action')"
+        >
+          {{ actionLabel }}
+        </button>
+        <button
           @click.stop="close"
           :class="[
             'flex-shrink-0 ml-3 p-1 rounded-full transition-colors duration-200',
@@ -90,10 +98,14 @@ const props = defineProps({
   closable: {
     type: Boolean,
     default: true
+  },
+  actionLabel: {
+    type: String,
+    default: ''
   }
 })
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'action'])
 
 const progress = ref(100)
 let progressTimer = null

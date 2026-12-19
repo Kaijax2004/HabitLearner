@@ -1,5 +1,6 @@
 import { ref, reactive } from 'vue'
 import { useWorkbenchSound } from '@/composables/useWorkbenchSound.js'
+import { rollbackWorkspaceEvent } from '@/api/workspace.js'
 
 // 全局Toast状态管理
 const toasts = ref([])
@@ -54,6 +55,26 @@ export const useToast = () => {
     })
   }
   
+  // AI 落库成功提示带一键撤销（8 秒窗口，竞品同款 undo toast 模式）。
+  // result 为 assistant/action 返回体；不可撤销时退化为普通 success。
+  const successWithUndo = (message, result, onUndone) => {
+    if (!result?.undoable || !result?.eventId) return success(message)
+    return success(message, {
+      duration: 8000,
+      actionLabel: '撤销',
+      action: async () => {
+        try {
+          const r = await rollbackWorkspaceEvent(result.eventId)
+          if (!r?.success) throw new Error(r?.error || '撤销失败')
+          success('已撤销这次落库')
+          if (onUndone) await onUndone()
+        } catch (e) {
+          error('撤销失败', { description: e?.message || '请稍后重试' })
+        }
+      }
+    })
+  }
+
   const error = (message, options = {}) => {
     if (options.sound !== false) {
       const { playWorkbenchSound } = useWorkbenchSound()
@@ -103,6 +124,7 @@ export const useToast = () => {
   return {
     toasts,
     success,
+    successWithUndo,
     error,
     warning,
     info,

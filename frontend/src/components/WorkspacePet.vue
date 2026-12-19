@@ -87,6 +87,10 @@
           </div>
         </div>
 
+        <div v-if="lastUndo" class="workspace-pet-action-bar" aria-label="落库撤销">
+          <button type="button" :disabled="isAsking" @click="undoLastAction">{{ lastUndo.label || '撤销这次落库' }}</button>
+        </div>
+
         <div v-if="lastAssistantText" class="workspace-pet-action-bar" aria-label="回复动作条">
           <button type="button" :disabled="isAsking" @click="replyAction('fill')">填充计划</button>
           <button type="button" :disabled="isAsking" @click="replyAction('habit')">建习惯</button>
@@ -145,7 +149,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { generatePlanOutlineAI } from '@/api/plans.js'
-import { chatWithMascotAssistant, listAiProviders, listWorkspacePets, runMascotAssistantAction } from '@/api/workspace.js'
+import { chatWithMascotAssistant, listAiProviders, listWorkspacePets, rollbackWorkspaceEvent, runMascotAssistantAction } from '@/api/workspace.js'
 import { useWorkspaceAiStore } from '@/stores/workspaceAi.js'
 import {
   DEFAULT_PET_SETTINGS,
@@ -400,6 +404,7 @@ const messagesBody = ref(null)
 const draft = ref('')
 const isAsking = ref(false)
 const lastActions = ref([])
+const lastUndo = ref(null)
 const lastSource = ref('')
 const lastAssistantText = ref('')
 const planFlow = ref(null)
@@ -1290,7 +1295,24 @@ const runPetBackendAction = async (action, payload = {}) => {
   if (!response?.success) {
     throw new Error(response?.error || response?.message || 'pet action failed')
   }
-  return response.data || {}
+  const data = response.data || {}
+  lastUndo.value = data.undoable && data.eventId
+    ? { eventId: data.eventId, label: data.undoLabel || '撤销这次落库' }
+    : null
+  return data
+}
+
+const undoLastAction = async () => {
+  if (!lastUndo.value || isAsking.value) return
+  const { eventId } = lastUndo.value
+  lastUndo.value = null
+  try {
+    const r = await rollbackWorkspaceEvent(eventId)
+    if (!r?.success) throw new Error(r?.error || '撤销失败')
+    await startAssistantMessage('已撤销这次落库，数据回到执行前。')
+  } catch (error) {
+    await startAssistantMessage(`撤销失败：${error.message || '请稍后重试'}。`)
+  }
 }
 
 const runSuggestedBackendAction = async (action) => {
@@ -1472,6 +1494,12 @@ const submitQuestion = async () => {
     lastAssistantText.value = answer
     planFlow.value = payload.planFlow || null
     if (planFlow.value) { lastPlanGoal.value = question; planFlowValues.value = {} }
+    if (payload.executedAction?.undoable && payload.executedAction?.eventId) {
+      lastUndo.value = {
+        eventId: payload.executedAction.eventId,
+        label: payload.executedAction.undoLabel || '撤销这次落库'
+      }
+    }
     if (payload.executedAction?.entity?.id) {
       router.push(`/plan/${payload.executedAction.entity.id}`)
     }

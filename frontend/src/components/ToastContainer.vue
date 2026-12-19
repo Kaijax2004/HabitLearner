@@ -10,7 +10,9 @@
           :description="toast.description"
           :duration="toast.duration"
           :closable="toast.closable"
+          :action-label="toast.actionLabel || ''"
           @close="removeToast(toast.id)"
+          @action="runToastAction(toast)"
         />
       </TransitionGroup>
     </div>
@@ -22,6 +24,10 @@ import { useToast } from '@/composables/useToast'
 import Toast from './Toast.vue'
 
 const { toasts, removeToast } = useToast()
+const runToastAction = async (toast) => {
+  removeToast(toast.id)
+  try { await toast.action?.() } catch { /* action 自行提示失败 */ }
+}
 </script>
 
 <style scoped>

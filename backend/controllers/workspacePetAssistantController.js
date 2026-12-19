@@ -68,11 +68,18 @@ const parsePositiveId = (value) => {
 
 const safeRecordEvent = async (payload) => {
   try {
-    await recordWorkspaceEvent(payload);
+    return await recordWorkspaceEvent(payload);
   } catch (_error) {
     // Assistant actions must not fail just because analytics logging failed.
+    return null;
   }
 };
+
+// 撤销描述符：handler 返回 undo.ops，存入 WorkspaceEvent.payload.undo，
+// 前端凭 eventId 调 POST /workspace/events/:id/rollback 一键反转。
+const undoOf = (label, ops) => (ops && ops.length ? { label, ops } : null);
+const del = (model, id) => ({ op: 'delete', model, id });
+const restore = (model, id, fields) => ({ op: 'restore', model, id, fields });
 
 const getBlockTitle = (block) => {
   const content = block?.content || {};
@@ -171,6 +178,7 @@ const createHabitAction = async (userId, payload = {}) => {
 
   return {
     entity: serialize(habit),
+    undo: undoOf(`撤销创建习惯「${habit.name}」`, [del('Habit', habit.id)]),
     message: `已创建习惯「${habit.name}」。`,
     actionState: 'done',
     suggestions: [{ type: 'navigate', label: '查看习惯', title: habit.name, to: `/habit/${habit.id}` }]
@@ -229,6 +237,7 @@ const createPlanAction = async (userId, payload = {}) => {
 
   return {
     entity: { ...serialize(result.plan), editor_page_id: result.page.id },
+    undo: undoOf(`撤销创建计划「${result.plan.title}」`, [{ op: 'delete_plan', id: result.plan.id }]),
     message: `已创建计划「${result.plan.title}」。`,
     actionState: 'done',
     suggestions: [{ type: 'navigate', label: '打开计划', title: result.plan.title, to: `/plan/${result.plan.id}` }]
@@ -336,7 +345,7 @@ const fillPlanOutlineAction = async (userId, payload = {}) => {
       createdBlocks.push(legacyBlock);
     }
 
-    return { plan, page, created, blockCount: createdBlocks.length };
+    return { plan, page, created, blockCount: createdBlocks.length, createdBlockIds: createdBlocks.map((b) => b.id) };
   });
 
   return {
@@ -346,6 +355,9 @@ const fillPlanOutlineAction = async (userId, payload = {}) => {
       block_count: result.blockCount,
       created: result.created
     },
+    undo: result.created
+      ? undoOf(`撤销新建计划「${result.plan.title}」`, [{ op: 'delete_plan', id: result.plan.id }])
+      : undoOf(`撤销填充的 ${result.blockCount} 个大纲块`, [{ op: 'delete_plan_blocks', ids: result.createdBlockIds }]),
     message: result.created
       ? `已创建计划「${result.plan.title}」并填充 ${result.blockCount} 个大纲块。`
       : `已把 ${result.blockCount} 个大纲块填充到「${result.plan.title}」。`,
@@ -374,6 +386,7 @@ const createCaptureAction = async (userId, payload = {}) => {
 
   return {
     entity: serialize(capture),
+    undo: undoOf('撤销这条收集', [del('QuickCapture', capture.id)]),
     message: `已加入收集箱：${trimText(capture.content, 80)}`,
     actionState: 'done',
     suggestions: [{ type: 'navigate', label: '查看收集箱', title: '打开收集页', to: '/captures' }]
@@ -394,6 +407,14 @@ const saveReviewAction = async (userId, payload = {}) => {
     summary_snapshot: payload.summary_snapshot && typeof payload.summary_snapshot === 'object' ? payload.summary_snapshot : {}
   };
 
+  const existing = await ReviewEntry.findOne({
+    where: { user_id: userId, review_date: reviewDate, type }
+  });
+  const before = existing ? {
+    completed: existing.completed, blocked: existing.blocked,
+    next_step: existing.next_step, mood: existing.mood,
+    summary_snapshot: existing.summary_snapshot
+  } : null;
   const [entry, created] = await ReviewEntry.findOrCreate({
     where: { user_id: userId, review_date: reviewDate, type },
     defaults: values
@@ -402,6 +423,9 @@ const saveReviewAction = async (userId, payload = {}) => {
 
   return {
     entity: serialize(entry),
+    undo: undoOf('撤销这次复盘保存', [
+      created ? del('ReviewEntry', entry.id) : restore('ReviewEntry', entry.id, before)
+    ]),
     message: '复盘已保存。',
     actionState: 'review',
     suggestions: [{ type: 'navigate', label: '打开复盘', title: '进入复盘页', to: '/review' }]
@@ -428,6 +452,7 @@ const completeTodayScheduleBlockAction = async (userId, payload = {}) => {
       throw error;
     }
 
+    const beforeStatus = schedule.status;
     schedule.status = 'completed';
     await schedule.save({ transaction });
 
@@ -435,6 +460,7 @@ const completeTodayScheduleBlockAction = async (userId, payload = {}) => {
     if (schedule.plan_block_id) {
       planBlock = await findUserPlanBlock(schedule.plan_block_id, userId, transaction);
       if (planBlock?.type === 'todo') {
+        planBlock._beforeContent = planBlock.content;
         planBlock.content = {
           ...(planBlock.content && typeof planBlock.content === 'object' ? planBlock.content : {}),
           done: true
@@ -444,7 +470,7 @@ const completeTodayScheduleBlockAction = async (userId, payload = {}) => {
       }
     }
 
-    return { schedule, planBlock };
+    return { schedule, planBlock, beforeStatus };
   });
 
   return {
@@ -452,6 +478,11 @@ const completeTodayScheduleBlockAction = async (userId, payload = {}) => {
       schedule: serialize(result.schedule),
       planBlock: result.planBlock ? serialize(result.planBlock) : null
     },
+    undo: undoOf(`撤销完成「${result.schedule.title}」`, [
+      restore('ScheduleBlock', result.schedule.id, { status: result.beforeStatus }),
+      ...(result.planBlock?._beforeContent !== undefined
+        ? [restore('PlanBlock', result.planBlock.id, { content: result.planBlock._beforeContent })] : [])
+    ]),
     message: `已完成「${result.schedule.title}」。`,
     actionState: 'done',
     suggestions: [{ type: 'navigate', label: '查看今日', title: '回到今日时间线', to: '/dashboard' }]
@@ -517,6 +548,7 @@ const schedulePlanBlockTodayAction = async (userId, payload = {}) => {
       })),
       conflict_count: conflicts.length
     },
+    undo: undoOf('撤销这次排程', [del('ScheduleBlock', schedule.id)]),
     message: conflicts.length ? '已安排到今天，但存在时间重叠。' : '已安排到今天。',
     actionState: 'done',
     suggestions: [{ type: 'navigate', label: '查看今日', title: title, to: '/dashboard' }]
@@ -600,6 +632,7 @@ const startFocusSessionAction = async (userId, payload = {}) => {
     ]
   });
 
+  const linkedBeforeStatus = linkedSchedule?.status || null;
   if (linkedSchedule && linkedSchedule.status === 'scheduled') {
     linkedSchedule.status = 'in_progress';
     await linkedSchedule.save();
@@ -607,6 +640,11 @@ const startFocusSessionAction = async (userId, payload = {}) => {
 
   return {
     entity: serialize(session),
+    undo: undoOf('撤销这次专注', [
+      del('PomodoroSession', session.id),
+      ...(linkedSchedule && linkedBeforeStatus !== linkedSchedule.status
+        ? [restore('ScheduleBlock', linkedSchedule.id, { status: linkedBeforeStatus })] : [])
+    ]),
     message: `已开始 ${durationMinutes} 分钟专注：${title}`,
     actionState: 'running',
     suggestions: [{ type: 'navigate', label: '打开专注', title, to: '/focus' }]
@@ -639,6 +677,7 @@ const createReviewCardsAction = async (userId, payload = {}) => {
     return rows;
   });
   return { entity: { cards: created.map(serialize), count: created.length, next_review_date: nextDate },
+    undo: undoOf(`撤销生成的 ${created.length} 张复习卡`, created.map((c) => del('ReviewCard', c.id))),
     message: `已生成 ${created.length} 张复习卡，${nextDate} 到期。`, actionState: 'done',
     suggestions: [{ type: 'navigate', label: '去复习', title: '复习卡', to: '/review' }] };
 };
@@ -647,11 +686,16 @@ const createReviewCardsAction = async (userId, payload = {}) => {
 const classifyCapturesAction = async (userId, payload = {}) => {
   const items = normalizeClassifyItems(payload.items);
   if (!items.length) throw err('没有可分类的收集项。');
+  const undoOps = [];
   const results = await sequelize.transaction(async (transaction) => {
     const out = [];
     for (const item of items) {
       const capture = await QuickCapture.findOne({ where: { id: item.captureId, user_id: userId, status: 'pending' }, transaction });
       if (!capture) { out.push({ captureId: item.captureId, skipped: true }); continue; }
+      undoOps.push(restore('QuickCapture', capture.id, {
+        status: capture.status, linked_type: capture.linked_type,
+        linked_id: capture.linked_id, metadata: capture.metadata
+      }));
       const title = item.title || trimText(capture.content, 80);
       let linkedType = null; let linkedId = null;
       if (item.destination === 'archive') {
@@ -659,17 +703,21 @@ const classifyCapturesAction = async (userId, payload = {}) => {
       } else if (item.destination === 'habit') {
         const habit = await Habit.create({ user_id: userId, name: title, description: trimText(capture.content, 500), icon: 'pin', color: '#18181b', category: '收集箱', frequency: 'daily', target: 1, streak: 0 }, { transaction });
         linkedType = 'habit'; linkedId = habit.id;
+        undoOps.push(del('Habit', habit.id));
       } else if (item.destination === 'schedule') {
         const s = await ScheduleBlock.create({ user_id: userId, source_type: 'quick_capture', title, scheduled_date: toDayKey(), duration_minutes: 30, status: 'scheduled' }, { transaction });
         linkedType = 'schedule_block'; linkedId = s.id;
+        undoOps.push(del('ScheduleBlock', s.id));
       } else if (item.destination === 'review') {
-        const [entry] = await ReviewEntry.findOrCreate({ where: { user_id: userId, review_date: toDayKey(), type: 'daily' }, defaults: { user_id: userId, review_date: toDayKey(), type: 'daily', completed: trimText(capture.content, 1600) }, transaction });
+        const [entry, entryCreated] = await ReviewEntry.findOrCreate({ where: { user_id: userId, review_date: toDayKey(), type: 'daily' }, defaults: { user_id: userId, review_date: toDayKey(), type: 'daily', completed: trimText(capture.content, 1600) }, transaction });
         linkedType = 'review'; linkedId = entry.id;
+        if (entryCreated) undoOps.push(del('ReviewEntry', entry.id));
       } else if (item.destination === 'note' || item.destination === 'memo') {
         const { page } = await recordsInternals.createRecordPage(userId, {
           page_type: item.destination, title, content: capture.content
         }, transaction);
         linkedType = item.destination; linkedId = page.id;
+        undoOps.push({ op: 'delete_page', id: page.id });
         capture.metadata = { ...(capture.metadata || {}), recordPageId: page.id, archivedTo: item.destination };
       } else { // plan
         const plan = await Plan.create({ user_id: userId, title, status: 'not_started', priority: 'medium', type: 'project' }, { transaction });
@@ -678,6 +726,7 @@ const classifyCapturesAction = async (userId, payload = {}) => {
         const lb = await PlanBlock.create({ plan_id: plan.id, type: 'text', content, order: 1 }, { transaction });
         await WorkspaceBlock.create({ page_id: page.id, legacy_block_id: lb.id, type: 'text', content: { ...content, document: null }, position: 1 }, { transaction });
         linkedType = 'plan'; linkedId = plan.id;
+        undoOps.push({ op: 'delete_plan', id: plan.id });
       }
       if (item.destination !== 'archive') {
         await capture.update({ status: 'linked', linked_type: linkedType, linked_id: linkedId,
@@ -688,7 +737,8 @@ const classifyCapturesAction = async (userId, payload = {}) => {
     return out;
   });
   const done = results.filter((r) => !r.skipped).length;
-  return { entity: { results, count: done }, message: `已批量分类 ${done} 条收集项。`, actionState: 'done',
+  return { entity: { results, count: done }, undo: undoOf(`撤销批量分类 ${done} 条`, undoOps),
+    message: `已批量分类 ${done} 条收集项。`, actionState: 'done',
     suggestions: [{ type: 'navigate', label: '查看收集箱', title: '收集箱', to: '/captures' }] };
 };
 
@@ -698,6 +748,11 @@ const rescueHabitAction = async (userId, payload = {}) => {
   if (!norm) throw err('请选择要救援的习惯。');
   const habit = await Habit.findOne({ where: { id: norm.habitId, user_id: userId } });
   if (!habit) throw err('习惯不存在。', 404);
+  const before = {
+    target: habit.target, description: habit.description,
+    reminderEnabled: habit.reminderEnabled, reminderTime: habit.reminderTime,
+    reminderTimes: habit.reminderTimes
+  };
   const updates = {};
   if (norm.strategy === 'minimum') {
     updates.target = 1;
@@ -712,7 +767,8 @@ const rescueHabitAction = async (userId, payload = {}) => {
   if (norm.target) updates.target = norm.target;
   await habit.update(updates);
   const label = { minimum: '已切到最小版，先保住不断链', reschedule: `提醒已改到 ${norm.reminderTime}`, pause: '已暂停提醒，习惯保留' }[norm.strategy];
-  return { entity: serialize(habit), message: `「${habit.name}」${label}。`, actionState: 'done',
+  return { entity: serialize(habit), undo: undoOf(`撤销「${habit.name}」救援调整`, [restore('Habit', habit.id, before)]),
+    message: `「${habit.name}」${label}。`, actionState: 'done',
     suggestions: [{ type: 'navigate', label: '查看习惯', title: habit.name, to: `/habit/${habit.id}` }] };
 };
 
@@ -720,6 +776,7 @@ const rescueHabitAction = async (userId, payload = {}) => {
 const applyReviewAdjustmentAction = async (userId, payload = {}) => {
   const norm = normalizeReviewAdjustment(payload);
   if (!norm) throw err('没有可应用的复盘调整。');
+  const undoOps = [];
   const result = await sequelize.transaction(async (transaction) => {
     let entry = null;
     const { review, adjustments } = norm;
@@ -729,40 +786,57 @@ const applyReviewAdjustmentAction = async (userId, payload = {}) => {
         defaults: { user_id: userId, review_date: toDayKey(), type: review.type,
           completed: review.completed || null, blocked: review.blocked || null,
           next_step: review.nextStep || null, mood: review.mood || null }, transaction });
-      if (!created) await row.update({ completed: review.completed || row.completed, blocked: review.blocked || row.blocked, next_step: review.nextStep || row.next_step, mood: review.mood || row.mood }, { transaction });
+      if (created) {
+        undoOps.push(del('ReviewEntry', row.id));
+      } else {
+        undoOps.push(restore('ReviewEntry', row.id, {
+          completed: row.completed, blocked: row.blocked, next_step: row.next_step, mood: row.mood
+        }));
+        await row.update({ completed: review.completed || row.completed, blocked: review.blocked || row.blocked, next_step: review.nextStep || row.next_step, mood: review.mood || row.mood }, { transaction });
+      }
       entry = row;
     }
     const applied = [];
     for (const adj of adjustments) {
       if (adj.kind === 'add_block') {
         let plan = adj.planId ? await Plan.findOne({ where: { id: adj.planId, user_id: userId }, transaction }) : null;
+        const planCreated = !plan;
         if (!plan) plan = await Plan.create({ user_id: userId, title: adj.title.slice(0, 80) || '复盘调整计划', status: 'not_started', priority: 'medium', type: 'goal' }, { transaction });
+        if (planCreated) undoOps.push({ op: 'delete_plan', id: plan.id });
         const maxOrder = await PlanBlock.max('order', { where: { plan_id: plan.id }, transaction }) || 0;
         const content = { text: adj.title, html: '', done: false };
         const lb = await PlanBlock.create({ plan_id: plan.id, type: 'todo', content, order: maxOrder + 1 }, { transaction });
         const page = await WorkspacePage.findOne({ where: { user_id: userId, source_plan_id: plan.id, status: 'active' }, transaction })
           || await WorkspacePage.create({ user_id: userId, title: plan.title, source_plan_id: plan.id, properties: {}, position: 1 }, { transaction });
         await WorkspaceBlock.create({ page_id: page.id, legacy_block_id: lb.id, type: 'todo', content, position: maxOrder + 1 }, { transaction });
-        if (adj.date) await ScheduleBlock.create({ user_id: userId, source_type: 'plan_block', plan_id: plan.id, plan_block_id: lb.id, title: adj.title, scheduled_date: adj.date, start_time: adj.startTime, duration_minutes: adj.durationMinutes, status: 'scheduled' }, { transaction });
+        if (!planCreated) undoOps.push({ op: 'delete_plan_blocks', ids: [lb.id] });
+        if (adj.date) {
+          const sb = await ScheduleBlock.create({ user_id: userId, source_type: 'plan_block', plan_id: plan.id, plan_block_id: lb.id, title: adj.title, scheduled_date: adj.date, start_time: adj.startTime, duration_minutes: adj.durationMinutes, status: 'scheduled' }, { transaction });
+          if (!planCreated) undoOps.push(del('ScheduleBlock', sb.id));
+        }
         applied.push({ kind: adj.kind, planId: plan.id, planBlockId: lb.id });
       } else if (adj.kind === 'schedule_block' && adj.planBlockId) {
         const block = await findUserPlanBlock(adj.planBlockId, userId, transaction);
         if (!block) continue;
         const s = await ScheduleBlock.create({ user_id: userId, source_type: 'plan_block', plan_id: block.plan_id, plan_block_id: block.id, title: adj.title || getBlockTitle(block), scheduled_date: adj.date || addDaysKey(toDayKey(), 1), start_time: adj.startTime, duration_minutes: adj.durationMinutes, status: 'scheduled' }, { transaction });
+        undoOps.push(del('ScheduleBlock', s.id));
         applied.push({ kind: adj.kind, scheduleId: s.id });
       } else if (adj.kind === 'habit_intensity' && adj.habitId) {
         const habit = await Habit.findOne({ where: { id: adj.habitId, user_id: userId }, transaction });
         if (!habit) continue;
+        undoOps.push(restore('Habit', habit.id, { target: habit.target, frequency: habit.frequency }));
         await habit.update({ target: adj.target || 1, frequency: adj.frequency }, { transaction });
         applied.push({ kind: adj.kind, habitId: habit.id });
       } else if (adj.kind === 'create_habit' && adj.title) {
         const habit = await Habit.create({ user_id: userId, name: adj.title, icon: 'pin', color: '#18181b', category: '复盘调整', frequency: adj.frequency, target: adj.target || 1, streak: 0 }, { transaction });
+        undoOps.push(del('Habit', habit.id));
         applied.push({ kind: adj.kind, habitId: habit.id });
       }
     }
     return { entry, applied };
   });
   return { entity: { review: result.entry ? serialize(result.entry) : null, applied: result.applied },
+    undo: undoOf('撤销复盘与调整', undoOps),
     message: `复盘已保存，${result.applied.length} 项调整已落库。`, actionState: 'review',
     suggestions: [{ type: 'navigate', label: '打开复盘', title: '复盘', to: '/review' }] };
 };
@@ -784,6 +858,7 @@ const scheduleBlocksAction = async (userId, payload = {}) => {
   });
   if (!created.length) throw err('计划块不存在或无权访问。', 404);
   return { entity: { schedules: created.map(serialize), count: created.length },
+    undo: undoOf(`撤销排程 ${created.length} 个块`, created.map((s) => del('ScheduleBlock', s.id))),
     message: `已排程 ${created.length} 个计划块。`, actionState: 'done',
     suggestions: [{ type: 'navigate', label: '查看今日', title: '今日', to: '/dashboard' }] };
 };
@@ -791,11 +866,13 @@ const scheduleBlocksAction = async (userId, payload = {}) => {
 const updateBlocksAction = async (userId, payload = {}) => {
   const items = normalizeUpdateBlocks(payload.items);
   if (!items.length) throw err('没有可修改的计划块。');
+  const undoOps = [];
   const updated = await sequelize.transaction(async (transaction) => {
     const out = [];
     for (const item of items) {
       const block = await findUserPlanBlock(item.planBlockId, userId, transaction);
       if (!block) continue;
+      undoOps.push(restore('PlanBlock', block.id, { content: block.content }));
       const content = { ...(block.content && typeof block.content === 'object' ? block.content : {}) };
       if (item.text) { content.text = item.text; content.html = ''; }
       if (item.done !== undefined) content.done = item.done;
@@ -808,6 +885,7 @@ const updateBlocksAction = async (userId, payload = {}) => {
   });
   if (!updated.length) throw err('计划块不存在或无权访问。', 404);
   return { entity: { blocks: updated.map(serialize), count: updated.length },
+    undo: undoOf(`撤销修改 ${updated.length} 个块`, undoOps),
     message: `已更新 ${updated.length} 个计划块。`, actionState: 'done', suggestions: [] };
 };
 
@@ -819,6 +897,7 @@ const summarizePageAction = async (userId, payload = {}) => {
   if (!page || page.status === 'archived') throw err('页面不存在。', 404);
   const result = await recordsInternals.summarizePage(userId, page, { text: payload.text });
   return { entity: { summary: result.summary, source: result.source, recordPageId: page.id },
+    undo: result.block ? undoOf('撤销插入的摘要', [{ op: 'delete_workspace_blocks', ids: [result.block.id] }]) : null,
     message: '摘要已插入页首。', actionState: 'done',
     suggestions: [{ type: 'navigate', label: '打开记录', title: page.title, to: `/records/${page.id}` }] };
 };
@@ -832,6 +911,9 @@ const splitPageTasksAction = async (userId, payload = {}) => {
     text: payload.text, create_plan: Boolean(payload.createPlan || payload.create_plan)
   });
   return { entity: { tasks: result.tasks, source: result.source, recordPageId: result.targetPage.id, planId: result.plan?.id || null },
+    undo: result.plan
+      ? undoOf('撤销拆出的计划', [{ op: 'delete_plan', id: result.plan.id }])
+      : undoOf(`撤销拆出的 ${result.tasks.length} 条待办`, [{ op: 'delete_workspace_blocks', ids: (result.blocks || []).map((b) => b.id) }]),
     message: `已拆出 ${result.tasks.length} 条待办并落库。`, actionState: 'done',
     suggestions: [{ type: 'navigate', label: '打开记录', title: result.targetPage.title, to: `/records/${result.targetPage.id}` }] };
 };
@@ -855,12 +937,37 @@ const handlers = {
   split_page_tasks: splitPageTasksAction
 };
 
+// 落库事件统一记录：undo 描述符进 payload，前端凭 eventId 一键撤销。
+// 事件记录失败时 undoable=false 如实返回，不假装可撤销。
+const recordAssistantAction = async (userId, action, payload, result, { clientMutationId, source } = {}) => {
+  const recorded = await safeRecordEvent({
+    userId,
+    clientMutationId,
+    eventType: 'workspace.assistant.action',
+    entityType: 'assistant_action',
+    action,
+    after: result.entity || null,
+    payload: { action, payload, undo: result.undo || null },
+    metadata: { source: source || 'workspace_pet', actionState: result.actionState || 'done' }
+  });
+  const eventId = recorded?.event?.id || null;
+  return {
+    ...result,
+    eventId,
+    undoable: Boolean(eventId && result.undo?.ops?.length),
+    undoLabel: result.undo?.label || null
+  };
+};
+
 // 供聊天确认意图直执行复用（同一套落库逻辑，避免两处实现漂移）
-exports.executeAssistantAction = async (userId, action, payload = {}) => {
+exports.executeAssistantAction = async (userId, action, payload = {}, options = {}) => {
   if (!VALID_ACTIONS.has(action)) throw err('小安 暂不支持这个动作。', 400);
   const result = await handlers[action](userId, payload || {});
+  const withEvent = await recordAssistantAction(userId, action, payload || {}, result, {
+    clientMutationId: options.clientMutationId, source: options.source || 'assistant_chat'
+  });
   invalidateUserCache(userId);
-  return result;
+  return withEvent;
 };
 
 exports.runAction = async (req, res, next) => {
@@ -871,16 +978,9 @@ exports.runAction = async (req, res, next) => {
     }
 
     const payload = req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
-    const result = await handlers[action](req.userId, payload);
-    await safeRecordEvent({
-      userId: req.userId,
-      clientMutationId: req.body.clientMutationId,
-      eventType: 'workspace.assistant.action',
-      entityType: 'assistant_action',
-      action,
-      after: result.entity || null,
-      payload: { action, payload },
-      metadata: { source: 'workspace_pet', actionState: result.actionState || 'done' }
+    const raw = await handlers[action](req.userId, payload);
+    const result = await recordAssistantAction(req.userId, action, payload, raw, {
+      clientMutationId: req.body.clientMutationId, source: req.body.source || 'workspace_pet'
     });
     invalidateUserCache(req.userId);
 

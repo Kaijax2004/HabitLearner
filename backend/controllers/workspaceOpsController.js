@@ -1,12 +1,21 @@
 const { Op } = require('sequelize');
 const {
+  sequelize,
+  Habit,
+  Plan,
+  PlanBlock,
+  PomodoroSession,
   QuickCapture,
+  ReviewCard,
   ReviewEntry,
   ScheduleBlock,
+  WorkspaceBlock,
+  WorkspacePage,
   WorkspaceEvent,
   WorkspaceMemory,
   WorkspaceDecision
 } = require('../models');
+const { invalidateUserCache } = require('../utils/cache');
 const {
   ensureWorkspaceState,
   getWorkspaceStateSnapshot,
@@ -228,6 +237,102 @@ const applyWorkspaceOp = async (req, res) => {
   }
 };
 
+/* ---------- AI 落库一键撤销：执行 handler 存入事件 payload.undo 的反转描述 ----------
+   ops 由服务端 handler 生成（非客户端传入）；执行时仍逐条校验归属与字段白名单，
+   全部 op 同一事务，任一失败整体回滚，事件保持 applied 可重试。 */
+const UNDO_USER_MODELS = { Habit, QuickCapture, ReviewCard, ReviewEntry, ScheduleBlock, PomodoroSession };
+const UNDO_RESTORE_FIELDS = {
+  Habit: ['name', 'description', 'target', 'frequency', 'reminderEnabled', 'reminderTime', 'reminderTimes'],
+  QuickCapture: ['status', 'linked_type', 'linked_id', 'metadata'],
+  ReviewEntry: ['completed', 'blocked', 'next_step', 'mood', 'summary_snapshot'],
+  ScheduleBlock: ['status', 'scheduled_date', 'title', 'start_time', 'duration_minutes'],
+  PomodoroSession: ['status'],
+  PlanBlock: ['content']
+};
+
+const applyUndoOps = async (userId, ops, transaction) => {
+  let applied = 0;
+  for (const op of ops.slice(0, 200)) {
+    const id = Number(op?.id);
+    if (op?.op === 'delete' && UNDO_USER_MODELS[op.model] && id > 0) {
+      applied += await UNDO_USER_MODELS[op.model].destroy(
+        { where: { id, user_id: userId }, transaction });
+    } else if (op?.op === 'restore' && UNDO_RESTORE_FIELDS[op.model] && id > 0) {
+      const fields = {};
+      for (const key of UNDO_RESTORE_FIELDS[op.model]) {
+        if (op.fields && key in op.fields) fields[key] = op.fields[key];
+      }
+      if (!Object.keys(fields).length) continue;
+      if (op.model === 'PlanBlock') {
+        const block = await PlanBlock.findOne({
+          where: { id }, include: [{ model: Plan, as: 'plan', where: { user_id: userId } }], transaction
+        });
+        if (!block) continue;
+        await block.update(fields, { transaction });
+        const editor = await WorkspaceBlock.findOne({ where: { legacy_block_id: id }, transaction });
+        if (editor) await editor.update({ content: fields.content, version: Number(editor.version || 0) + 1 }, { transaction });
+        applied += 1;
+      } else {
+        const [count] = await UNDO_USER_MODELS[op.model].update(
+          fields, { where: { id, user_id: userId }, transaction });
+        applied += count;
+      }
+    } else if (op?.op === 'delete_plan' && id > 0) {
+      const plan = await Plan.findOne({ where: { id, user_id: userId }, transaction });
+      if (!plan) continue;
+      const pages = await WorkspacePage.findAll(
+        { where: { user_id: userId, source_plan_id: id }, attributes: ['id'], transaction });
+      if (pages.length) {
+        await WorkspaceBlock.destroy({ where: { page_id: pages.map((p) => p.id) }, transaction });
+        await WorkspacePage.destroy({ where: { id: pages.map((p) => p.id), user_id: userId }, transaction });
+      }
+      await ScheduleBlock.destroy({ where: { user_id: userId, plan_id: id }, transaction });
+      await PlanBlock.destroy({ where: { plan_id: id }, transaction });
+      applied += await plan.destroy({ transaction }).then(() => 1);
+    } else if (op?.op === 'delete_page' && id > 0) {
+      const page = await WorkspacePage.findOne({ where: { id, user_id: userId }, transaction });
+      if (!page) continue;
+      await WorkspaceBlock.destroy({ where: { page_id: id }, transaction });
+      applied += await page.destroy({ transaction }).then(() => 1);
+    } else if (op?.op === 'delete_plan_blocks' && Array.isArray(op.ids)) {
+      const ids = op.ids.map(Number).filter((x) => x > 0).slice(0, 100);
+      if (!ids.length) continue;
+      const owned = await PlanBlock.findAll({
+        where: { id: ids }, attributes: ['id'],
+        include: [{ model: Plan, as: 'plan', where: { user_id: userId } }], transaction
+      });
+      const ownedIds = owned.map((b) => b.id);
+      if (!ownedIds.length) continue;
+      await WorkspaceBlock.destroy({ where: { legacy_block_id: ownedIds }, transaction });
+      await ScheduleBlock.destroy({ where: { user_id: userId, plan_block_id: ownedIds }, transaction });
+      applied += await PlanBlock.destroy({ where: { id: ownedIds }, transaction });
+    } else if (op?.op === 'delete_workspace_blocks' && Array.isArray(op.ids)) {
+      const ids = op.ids.map(Number).filter((x) => x > 0).slice(0, 100);
+      if (!ids.length) continue;
+      const blocks = await WorkspaceBlock.findAll({ where: { id: ids }, transaction });
+      const pages = await WorkspacePage.findAll({
+        where: { id: [...new Set(blocks.map((b) => b.page_id))], user_id: userId },
+        attributes: ['id'], transaction
+      });
+      const ownedPageIds = new Set(pages.map((p) => p.id));
+      const owned = blocks.filter((b) => ownedPageIds.has(b.page_id));
+      if (!owned.length) continue;
+      const legacyIds = owned.map((b) => b.legacy_block_id).filter(Boolean);
+      applied += await WorkspaceBlock.destroy({ where: { id: owned.map((b) => b.id) }, transaction });
+      if (legacyIds.length) {
+        const ownedLegacy = await PlanBlock.findAll({
+          where: { id: legacyIds }, attributes: ['id'],
+          include: [{ model: Plan, as: 'plan', where: { user_id: userId } }], transaction
+        });
+        if (ownedLegacy.length) {
+          await PlanBlock.destroy({ where: { id: ownedLegacy.map((b) => b.id) }, transaction });
+        }
+      }
+    }
+  }
+  return applied;
+};
+
 const rollbackEvent = async (req, res, next) => {
   try {
     const event = await WorkspaceEvent.findOne({
@@ -238,7 +343,41 @@ const rollbackEvent = async (req, res, next) => {
     });
 
     if (!event) return res.status(404).json({ success: false, error: '事件不存在', code: 404 });
-    if (event.status === 'rolled_back') return res.status(400).json({ success: false, error: '事件已经回滚', code: 400 });
+    if (event.status === 'rolled_back') return res.status(400).json({ success: false, error: '事件已经撤销', code: 400 });
+
+    // AI 落库撤销：payload.undo.ops 事务反转（计划/习惯/收集/复习/复盘等）
+    const undoOps = event.payload?.undo?.ops;
+    if (Array.isArray(undoOps) && undoOps.length) {
+      const applied = await sequelize.transaction(async (transaction) => {
+        const count = await applyUndoOps(req.userId, undoOps, transaction);
+        event.status = 'rolled_back';
+        await event.save({ transaction });
+        return count;
+      });
+      const rollback = await recordWorkspaceEvent({
+        userId: req.userId,
+        clientMutationId: `rollback_${event.id}_${Date.now()}`,
+        eventType: 'workspace.assistant_action.rollback',
+        entityType: 'assistant_action',
+        entityId: event.entity_id,
+        action: 'rollback',
+        riskLevel: 'medium',
+        payload: { rollbackOf: event.id, applied },
+        metadata: { source: 'undo' }
+      }).catch(() => null);
+      if (rollback?.event) {
+        event.rollback_event_id = rollback.event.id;
+        await event.save().catch(() => {});
+      }
+      invalidateUserCache(req.userId);
+      return res.json({
+        success: true,
+        data: { event: serialize(event), applied, undone: true },
+        message: '已撤销这次落库',
+        code: 200
+      });
+    }
+
     if (!SAFE_ROLLBACK_ENTITIES.has(event.entity_type)) {
       return res.status(400).json({ success: false, error: '该事件暂不支持回滚', code: 400 });
     }
