@@ -249,6 +249,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { confirmDialog } from '@/composables/useGlobalDialog'
 import AppLayout from '@/components/AppLayout.vue'
 import {
   deleteAiProvider,
@@ -577,7 +578,7 @@ const testAiProviderConfig = async (providerId) => {
 }
 
 const disableAiProvider = async (provider) => {
-  if (!provider?.id || !window.confirm(`确定停用“${provider.name || '该供应商'}”吗？`)) return
+  if (!provider?.id || !await confirmDialog(`确定停用“${provider.name || '该供应商'}”吗？`)) return
 
   try {
     const response = await deleteAiProvider(provider.id)

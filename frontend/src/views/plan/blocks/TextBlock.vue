@@ -95,6 +95,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { promptDialog } from '@/utils/customPickers'
 
 const props = defineProps({
   modelValue: { type: Object, default: () => ({ text: '', html: '' }) },
@@ -497,9 +498,9 @@ const insertLink = async () => {
   if (!editor.contains(range.commonAncestorContainer)) return
 
   const selectedText = selection.toString().trim()
-  const href = window.prompt('输入链接地址', 'https://')
+  const href = await promptDialog('输入链接地址', 'https://')
   if (!href) return
-  const label = window.prompt('输入链接显示名称', selectedText || '链接文本')
+  const label = await promptDialog('输入链接显示名称', selectedText || '链接文本')
   if (label === null) return
 
   const anchor = document.createElement('a')

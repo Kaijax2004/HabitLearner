@@ -154,6 +154,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { confirmDialog } from '@/composables/useGlobalDialog'
 import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
 import { useToast } from '@/composables/useToast'
@@ -381,7 +382,7 @@ const saveCurrentSetting = async () => {
 
 const deletePet = async (pet) => {
   if (!pet?.id || pet.sourceType === 'builtin') return
-  if (!window.confirm(`确定删除「${pet.name}」吗？删除后对应后端文件也会清理。`)) return
+  if (!await confirmDialog(`确定删除「${pet.name}」吗？删除后对应后端文件也会清理。`)) return
 
   isDeletingId.value = pet.id
   try {

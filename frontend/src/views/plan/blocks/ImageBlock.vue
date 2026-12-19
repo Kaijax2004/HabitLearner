@@ -61,6 +61,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { confirmDialog } from '@/composables/useGlobalDialog'
 import { uploadImage } from '@/api/uploads.js'
 
 const props = defineProps({
@@ -101,8 +102,8 @@ const triggerFileInput = () => {
   fileInputRef.value?.click()
 }
 
-const deleteImage = () => {
-  if (!window.confirm('确定要删除这张图片吗？')) return
+const deleteImage = async () => {
+  if (!await confirmDialog('确定要删除这张图片吗？')) return
   emit('update:modelValue', { url: '', alt: '', displayStyle: 'full-width' })
   emit('delete-block')
 }

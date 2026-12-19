@@ -885,7 +885,7 @@ const deleteCategory = async (category) => {
     ? customCategories.value.find(item => item.name === category)?.id || categoryName
     : category.id || category.name
 
-  if (!categoryName || !confirm(`确定要删除分类“${categoryName}”吗？`)) return
+  if (!categoryName || !await confirmDialog(`确定要删除分类“${categoryName}”吗？`)) return
 
   try {
     const response = await categoriesAPI.deleteCategory(categoryId)
@@ -903,7 +903,7 @@ const deleteCategory = async (category) => {
 
 const deleteSelectedCategories = async () => {
   if (selectedCategories.value.length === 0) return
-  if (!confirm(`确定要删除选中的 ${selectedCategories.value.length} 个分类吗？`)) return
+  if (!await confirmDialog(`确定要删除选中的 ${selectedCategories.value.length} 个分类吗？`)) return
 
   try {
     await Promise.all(selectedCategories.value.map(name => {
@@ -921,7 +921,7 @@ const deleteSelectedCategories = async () => {
 
 const clearAllCustomCategories = async () => {
   if (customCategories.value.length === 0) return
-  if (!confirm('确定要删除全部自定义分类吗？此操作不可撤销。')) return
+  if (!await confirmDialog('确定要删除全部自定义分类吗？此操作不可撤销。')) return
 
   try {
     await Promise.all(customCategories.value.map(category => categoriesAPI.deleteCategory(category.id || category.name)))
@@ -1049,7 +1049,7 @@ const deleteCustomIcon = async (index) => {
   if (!icon) return
 
   const iconName = icon.content || icon.filename || icon.name || `图标 ${index + 1}`
-  if (!confirm(`确定要删除图标“${iconName}”吗？`)) return
+  if (!await confirmDialog(`确定要删除图标“${iconName}”吗？`)) return
 
   try {
     if (icon.id) {
@@ -1066,7 +1066,7 @@ const deleteCustomIcon = async (index) => {
 
 const deleteSelectedIcons = async () => {
   if (selectedIcons.value.length === 0) return
-  if (!confirm(`确定要删除选中的 ${selectedIcons.value.length} 个图标吗？`)) return
+  if (!await confirmDialog(`确定要删除选中的 ${selectedIcons.value.length} 个图标吗？`)) return
 
   try {
     const sortedIndexes = [...selectedIcons.value].sort((a, b) => b - a)
@@ -1087,7 +1087,7 @@ const deleteSelectedIcons = async () => {
 
 const clearAllCustomIcons = async () => {
   if (customIcons.value.length === 0) return
-  if (!confirm('确定要清空全部自定义图标吗？此操作不可撤销。')) return
+  if (!await confirmDialog('确定要清空全部自定义图标吗？此操作不可撤销。')) return
 
   try {
     if (typeof categoriesAPI.clearAllIcons === 'function') {

@@ -6,6 +6,8 @@ import { useThemeStore } from './stores/theme'
 import { showAPIConnectionStatus } from './utils/apiTest'
 import './styles/main.css'
 import './styles/enhanced-ui.css'
+import './styles/custom-pickers.css'
+import { installCustomPickers } from './utils/customPickers'
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -22,6 +24,7 @@ if (import.meta.env.DEV) {
   showAPIConnectionStatus()
 }
 
+installCustomPickers()
 app.mount('#app')
 
 // PWA：注册 Service Worker（离线壳 + 通知），失败不影响主流程

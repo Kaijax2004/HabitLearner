@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { alertDialog, confirmDialog } from '@/composables/useGlobalDialog'
+import { promptDialog } from '@/utils/customPickers'
 
 export function useModal() {
   const showModal = ref(false)
@@ -75,11 +76,7 @@ export const globalModal = {
   },
   
   prompt: (message, defaultValue = '', title = '输入信息') => {
-    return new Promise((resolve) => {
-      // 这里可以集成全局弹窗组件
-      const result = window.prompt(`${title}\n\n${message}`, defaultValue)
-      resolve(result)
-    })
+    return promptDialog(message, defaultValue, title)
   },
 
   alert: (message, title = '提示') => {

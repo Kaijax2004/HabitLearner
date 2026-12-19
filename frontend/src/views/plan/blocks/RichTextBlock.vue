@@ -29,6 +29,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { promptDialog } from '@/utils/customPickers'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
@@ -149,10 +150,10 @@ const toggle = (mark) => {
   if (mark === 'highlight') chain.toggleHighlight().run()
 }
 
-const setLink = () => {
+const setLink = async () => {
   if (!editor.value) return
   const currentHref = editor.value.getAttributes('link').href || 'https://'
-  const href = window.prompt('输入链接地址', currentHref)
+  const href = await promptDialog('输入链接地址', currentHref)
   if (href === null) return
   if (!href.trim()) {
     editor.value.chain().focus().unsetLink().run()

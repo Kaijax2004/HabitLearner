@@ -372,6 +372,7 @@
 
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { promptDialog } from '@/utils/customPickers'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import BlockTypeSelector from '@/components/BlockTypeSelector.vue'
@@ -1474,7 +1475,7 @@ const applyLinkTextFormat = async () => {
   const block = getBlockById(context.blockId)
   if (!block) return
 
-  const url = window.prompt('请输入链接地址', 'https://')
+  const url = await promptDialog('请输入链接地址', 'https://')
   if (!url) return
 
   const normalizedUrl = /^(https?:\/\/|mailto:)/i.test(url) ? url : `https://${url}`
@@ -1482,7 +1483,7 @@ const applyLinkTextFormat = async () => {
   const start = context.rangeStart || 0
   const end = context.rangeEnd || 0
   const selected = currentText.slice(start, end)
-  const label = window.prompt('请输入链接显示名称', selected || '链接文本')
+  const label = await promptDialog('请输入链接显示名称', selected || '链接文本')
   if (label === null) return
   const linkLabel = label.trim() || selected || normalizedUrl
   const linkText = `[${linkLabel}](${normalizedUrl})`
