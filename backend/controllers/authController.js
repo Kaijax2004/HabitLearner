@@ -16,7 +16,6 @@ const objectStorage = require('../utils/objectStorage');
 const { ensureNewUserDefaults, WELCOME_NEXT_ACTION } = require('../utils/newUserDefaults');
 const { checkContent } = require('../utils/contentFilter');
 const { safeFetch } = require('../utils/ssrf');
-const { NATIVE_PROVIDERS, nativeConfigStatus, exchangeNativeCredential } = require('../utils/nativeSocialAuth');
 
 const VERIFY_CODE_TYPES = new Set(['password_change', 'password_reset', 'email_verify', 'email_login', 'email_bind', 'email_unbind', 'account_delete', 'other']);
 
@@ -360,7 +359,6 @@ const buildSocialIdentityPayload = (identity, user = null) => ({
   username: user?.username || null,
   profileComplete: user ? isProfileComplete(user) : false,
   provider: identity.provider,
-  source: identity.source || 'juhe',
   nickname: identity.nickname || null,
   avatar: identity.avatar || null,
   lastLoginAt: identity.last_login_at || null,
@@ -417,12 +415,11 @@ const transferSocialAvatar = async (provider, socialUid, avatarUrl, existingAvat
 const upsertSocialIdentity = async (provider, profile = {}, req = null, options = {}) => {
   const socialUid = String(profile.social_uid || '').trim();
   if (!socialUid) {
-    throw new Error('第三方登录未返回可用的身份标识');
+    throw new Error('聚合登录未返回可用的第三方身份标识');
   }
 
-  const source = options.source === 'native' ? 'native' : 'juhe';
   let identity = await UserSocialIdentity.findOne({
-    where: { provider, source, social_uid: socialUid }
+    where: { provider, social_uid: socialUid }
   });
 
   const action = options.action === 'bind' ? 'bind' : 'login';
@@ -460,7 +457,7 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
       throw error;
     }
 
-    const existingForUser = await UserSocialIdentity.findOne({ where: { user_id: bindUserId, provider, source } });
+    const existingForUser = await UserSocialIdentity.findOne({ where: { user_id: bindUserId, provider } });
     if (existingForUser && String(existingForUser.social_uid) !== socialUid) {
       const error = new Error('当前账户已绑定另一个同平台账号，请先解绑后再绑定新的。');
       error.statusCode = 409;
@@ -470,7 +467,6 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
       identity = await UserSocialIdentity.create({
         user_id: bindUserId,
         provider,
-        source,
         social_uid: socialUid
       });
     }
@@ -499,7 +495,6 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
     identity = await UserSocialIdentity.create({
       user_id: user.id,
       provider,
-      source,
       social_uid: socialUid
     });
   }
@@ -1442,67 +1437,6 @@ exports.handleJuheCallback = async (req, res, next) => {
     return redirectToFrontendAuth(res, { error: err.message || '快捷登录失败' });
   }
 };
-
-
-// ── 手机端微信/QQ 原生 SDK 登录 ─────────────────────────────────────────────
-// App 拉起微信/QQ 授权后把 code（微信）或 access_token+openid（QQ）交后端，
-// 后端向官方校验换身份；标识与聚合登录对不上，按 source='native' 独立存，
-// 同一账号登录后在「绑定」里各绑一份即可跨端同一账号，见 nativeSocialAuth.js。
-exports.getNativeSocialConfig = async (req, res) => success(res, {
-  providers: nativeConfigStatus()
-}, '原生登录配置');
-
-const handleNativeSocial = async (req, res, next, action) => {
-  const provider = normalizeProvider(req.params.type);
-  try {
-    if (!provider || !NATIVE_PROVIDERS.has(provider)) {
-      return badRequest(res, '原生登录仅支持微信 / QQ');
-    }
-    if (action === 'bind' && !req.userId) {
-      return unauthorized(res, '请先登录习知账号，再绑定微信/QQ');
-    }
-    const profile = await exchangeNativeCredential(provider, {
-      code: String(req.body?.code || '').trim(),
-      accessToken: String(req.body?.accessToken || req.body?.access_token || '').trim(),
-      openid: String(req.body?.openid || '').trim()
-    });
-    const isNewIdentity = !(await UserSocialIdentity.findOne({
-      where: { provider, source: 'native', social_uid: profile.social_uid }
-    }));
-    const { user, identity } = await upsertSocialIdentity(provider, profile, req, {
-      action,
-      source: 'native',
-      bindUserId: action === 'bind' ? req.userId : null
-    });
-    const profileComplete = isProfileComplete(user) && Boolean(user.privacyPolicyAcceptedAt);
-    return success(res, {
-      token: profileComplete ? generateToken(user.id, user.tokenVersion) : '',
-      profileTicket: profileComplete ? '' : createSocialProfileTicket(user.id),
-      complete: profileComplete,
-      provider,
-      source: 'native',
-      action,
-      isNewIdentity,
-      user: await buildProfilePayload(user, req),
-      identity: buildSocialIdentityPayload(identity, user),
-      // 首次原生登录建的是新号；若网页端已有账号，提示登录旧账号后绑定合并，避免双号
-      mergeHint: action === 'login' && isNewIdentity
-        ? '若你在网页端已有习知账号，请先用原方式登录，再到账号设置绑定微信/QQ，即可跨端同一账号；直接继续将创建新账号。'
-        : null
-    }, action === 'bind' ? '微信/QQ 已绑定' : '快捷登录成功');
-  } catch (err) {
-    await recordLogin(req, req.userId || null, provider || 'native', false, String(err.message || 'native_failed').slice(0, 80));
-    Logger.error('Native social login error', { error: err.message, type: req.params.type, action });
-    if (err.statusCode === 409) return conflict(res, err.message);
-    if (err.statusCode === 401) return unauthorized(res, err.message);
-    if (err.statusCode === 400) return badRequest(res, err.message);
-    if (err.statusCode === 503) return res.status(503).json({ success: false, error: err.message, code: 503 });
-    return next(err);
-  }
-};
-
-exports.nativeSocialLogin = (req, res, next) => handleNativeSocial(req, res, next, 'login');
-exports.nativeSocialBind = (req, res, next) => handleNativeSocial(req, res, next, 'bind');
 
 exports.completeSocialProfile = async (req, res, next) => {
   try {
