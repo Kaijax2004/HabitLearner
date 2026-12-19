@@ -23,8 +23,8 @@ const normalizeReminderTimes = (source = {}) => {
 
   return [...new Set(candidateTimes
     .map((time) => (typeof time === 'string' ? time.trim() : ''))
-    .filter((time) => /^\d{2}:\d{2}$/.test(time))
-  )].sort();
+    .filter((time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+  )].sort().slice(0, 5); // 多提醒最多 5 个，双端一致
 };
 
 const mapCheckInRecord = (checkIn) => ({
@@ -53,6 +53,24 @@ const normalizeHabitIcon = (value) => {
   return icon;
 };
 
+const normalizeFrequency = (value) => (value === 'weekly' ? 'weekly' : 'daily');
+const normalizeTarget = (value) => {
+  const target = Math.round(Number(value));
+  return Number.isFinite(target) && target >= 1 ? Math.min(target, 999) : 1;
+};
+const normalizeShortText = (value, limit) => {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  return String(value).trim().slice(0, limit) || null;
+};
+// 本周（周一至周日，Asia/Shanghai 业务日）完成数
+const weekRangeKeys = () => {
+  const today = todayKey();
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const weekStart = addDays(today, dow === 0 ? -6 : 1 - dow);
+  return { weekStart, weekEnd: addDays(weekStart, 6) };
+};
+
 const serializeHabit = (habit, extra = {}) => {
   const reminderTimes = normalizeReminderTimes(habit);
 
@@ -71,6 +89,23 @@ const serializeHabit = (habit, extra = {}) => {
     streak: currentStreakOfHabit(habit), // 统一口径：断连后归零（statsCore）
     lastCompleted: habit.lastCompleted,
     todayCount: extra.todayCount ?? 0,
+    // 周期口径：daily 按今日 target，weekly 按本周（周一至周日）target
+    ...(() => {
+      const { weekStart, weekEnd } = weekRangeKeys();
+      const weekCount = (extra.checkIns || [])
+        .filter((checkIn) => checkIn.date >= weekStart && checkIn.date <= weekEnd)
+        .reduce((sum, checkIn) => sum + Number(checkIn.count || 0), 0);
+      const periodCount = habit.frequency === 'weekly' ? weekCount : (extra.todayCount ?? 0);
+      return {
+        weekStart,
+        weekEnd,
+        weekCount,
+        weekTarget: habit.frequency === 'weekly' ? habit.target : null,
+        periodCount,
+        periodTarget: habit.target,
+        periodDone: periodCount >= habit.target
+      };
+    })(),
     category: habit.category,
     checkIns: extra.checkIns || [],
     dailyComments: extra.dailyComments || [],
@@ -176,12 +211,15 @@ exports.createHabit = async (req, res, next) => {
       reminderTime
     } = req.body;
 
-    if (!name || !frequency || !target) {
+    if (!name || !frequency || target === undefined || target === null || target === '') {
       return res.status(400).json({
         success: false,
         error: '参数错误：name、frequency、target不能为空',
         code: 400
       });
+    }
+    if (!['daily', 'weekly'].includes(frequency)) {
+      return res.status(400).json({ success: false, error: 'frequency 必须是 daily 或 weekly', code: 400 });
     }
 
     const normalizedReminderTimes = Boolean(reminderEnabled)
@@ -193,14 +231,14 @@ exports.createHabit = async (req, res, next) => {
       name,
       description,
       icon: normalizeHabitIcon(icon),
-      color,
+      color: normalizeShortText(color, 50),
       enableComments: Boolean(enableComments),
       reminderEnabled: Boolean(reminderEnabled),
       reminderTime: normalizedReminderTimes[0] || null,
       reminderTimes: normalizedReminderTimes.length ? JSON.stringify(normalizedReminderTimes) : null,
-      frequency,
-      target,
-      category,
+      frequency: normalizeFrequency(frequency),
+      target: normalizeTarget(target),
+      category: normalizeShortText(category, 100),
       streak: 0
     });
     invalidateUserCache(req.userId);
@@ -247,10 +285,15 @@ exports.updateHabit = async (req, res, next) => {
     if (name) habit.name = name;
     if (description !== undefined) habit.description = description;
     if (icon !== undefined) habit.icon = normalizeHabitIcon(icon);
-    if (color !== undefined) habit.color = color;
-    if (frequency) habit.frequency = frequency;
-    if (target !== undefined) habit.target = target;
-    if (category !== undefined) habit.category = category;
+    if (color !== undefined) habit.color = normalizeShortText(color, 50);
+    if (frequency !== undefined) {
+      if (!['daily', 'weekly'].includes(frequency)) {
+        return res.status(400).json({ success: false, error: 'frequency 必须是 daily 或 weekly', code: 400 });
+      }
+      habit.frequency = frequency;
+    }
+    if (target !== undefined) habit.target = normalizeTarget(target);
+    if (category !== undefined) habit.category = normalizeShortText(category, 100);
     if (enableComments !== undefined) habit.enableComments = Boolean(enableComments);
     if (reminderEnabled !== undefined) {
       habit.reminderEnabled = Boolean(reminderEnabled);
