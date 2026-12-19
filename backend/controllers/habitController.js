@@ -43,6 +43,16 @@ const mapCommentRecord = (comment) => ({
   content: comment.content
 });
 
+// 习惯图标双端同步字段 habits.icon：内置图标存 emoji 字符，自定义上传存图片 URL
+// （对象存储绝对 URL 或 /uploads/icons/... 相对路径，客户端按 API 域名解析）。拒绝 data: 内嵌图。
+const normalizeHabitIcon = (value) => {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const icon = String(value).trim().slice(0, 500);
+  if (!icon || /^data:/i.test(icon)) return null;
+  return icon;
+};
+
 const serializeHabit = (habit, extra = {}) => {
   const reminderTimes = normalizeReminderTimes(habit);
 
@@ -182,7 +192,7 @@ exports.createHabit = async (req, res, next) => {
       user_id: req.userId,
       name,
       description,
-      icon,
+      icon: normalizeHabitIcon(icon),
       color,
       enableComments: Boolean(enableComments),
       reminderEnabled: Boolean(reminderEnabled),
@@ -236,7 +246,7 @@ exports.updateHabit = async (req, res, next) => {
 
     if (name) habit.name = name;
     if (description !== undefined) habit.description = description;
-    if (icon !== undefined) habit.icon = icon;
+    if (icon !== undefined) habit.icon = normalizeHabitIcon(icon);
     if (color !== undefined) habit.color = color;
     if (frequency) habit.frequency = frequency;
     if (target !== undefined) habit.target = target;
