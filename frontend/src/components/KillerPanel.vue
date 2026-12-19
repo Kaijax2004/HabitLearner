@@ -48,8 +48,9 @@
     <!-- 3 语音速记 -->
     <div v-if="tab === 'voice'" class="killer-body">
       <div class="killer-row">
-        <button class="killer-primary" :disabled="!speechSupported" @click="toggleVoice">{{ listening ? '停止录音' : '开始语音速记' }}</button>
+        <button class="killer-primary" :disabled="!speechSupported || requestingMic" @click="toggleVoice">{{ listening ? '停止录音' : requestingMic ? '申请麦克风权限中…' : '开始语音速记' }}</button>
         <span v-if="!speechSupported" class="killer-note">当前浏览器不支持语音识别，可直接打字粘贴</span>
+        <span v-else-if="requestingMic" class="killer-note">请在浏览器弹窗里点「允许」使用麦克风</span>
         <span v-else-if="listening" class="killer-note">正在听…说完点停止</span>
       </div>
       <textarea v-model="transcript" rows="3" class="killer-input" placeholder="语音转文字会出现在这里，也可以直接输入：明天记得交周报。然后想到一个选题灵感"></textarea>
@@ -82,6 +83,7 @@ import { ref } from 'vue'
 import { goalPlanPreview, goalPlanConfirm, importSchedulePreview, importScheduleConfirm, voicePreview, voiceConfirm, rescuePreview, rescueConfirm } from '@/api/workbench.js'
 import EmptyState from '@/components/EmptyState.vue'
 import NextActionCard from '@/components/NextActionCard.vue'
+import { ensureMicrophonePermission, getSpeechRecognition } from '@/utils/voice.js'
 
 const tabs = [
   { key: 'goal', label: '一句话生成计划' },
@@ -93,10 +95,10 @@ const tab = ref('goal'); const busy = ref(false); const msg = ref('')
 const goal = ref(''); const days = ref(90); const minutes = ref(60)
 const planPreview = ref(null); const planSource = ref(''); const planDegraded = ref('')
 const importText = ref(''); const importItems = ref([]); const importSelected = ref([]); const hasImage = ref(false)
-const transcript = ref(''); const voiceResult = ref(null); const listening = ref(false)
+const transcript = ref(''); const voiceResult = ref(null); const listening = ref(false); const requestingMic = ref(false)
 const rescueItems = ref([]); const rescueChecked = ref(false)
 const lastNext = ref(null)
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+const SpeechRecognition = getSpeechRecognition()
 const speechSupported = !!SpeechRecognition
 let recognition = null
 
@@ -130,14 +132,20 @@ const confirmImport = () => run(async () => {
   msg.value = r.message; importItems.value = []; importSelected.value = []
   notifyScheduleChanged('import-confirm')
 })
-const toggleVoice = () => {
+const toggleVoice = async () => {
   if (listening.value) { recognition?.stop(); return }
+  if (requestingMic.value) return
+  // 先主动申请麦克风权限（弹浏览器权限框），允许后再启动识别
+  requestingMic.value = true; msg.value = ''
+  const perm = await ensureMicrophonePermission()
+  requestingMic.value = false
+  if (!perm.ok) { msg.value = `${perm.title}：${perm.description}`; return }
   recognition = new SpeechRecognition()
   recognition.lang = 'zh-CN'; recognition.interimResults = true; recognition.continuous = true
   recognition.onresult = (e) => { transcript.value = Array.from(e.results).map(r => r[0].transcript).join('') }
   recognition.onend = () => { listening.value = false }
-  recognition.onerror = () => { listening.value = false; msg.value = '语音识别出错，可直接打字' }
-  recognition.start(); listening.value = true
+  recognition.onerror = (e) => { listening.value = false; msg.value = (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') ? '未允许麦克风权限：点地址栏左侧锁/设置图标 → 网站设置 → 麦克风改为「允许」，刷新后再试' : '语音识别出错，可直接打字' }
+  try { recognition.start(); listening.value = true } catch { listening.value = false; msg.value = '语音识别启动失败，可直接打字' }
 }
 const previewVoice = () => run(async () => {
   const r = unwrap(await voicePreview(transcript.value))

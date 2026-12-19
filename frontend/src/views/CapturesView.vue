@@ -48,7 +48,7 @@
             ></textarea>
 
             <button class="capture-voice-button w-full" type="button" @click="toggleVoice">
-              {{ voiceState === 'listening' ? '正在听…点一下结束' : voiceState === 'unsupported' ? '此浏览器不支持语音速记' : '语音速记（说完自动填入）' }}
+              {{ voiceState === 'listening' ? '正在听…点一下结束' : voiceState === 'requesting' ? '申请麦克风权限中…请在弹窗点「允许」' : voiceState === 'unsupported' ? '此浏览器不支持语音速记' : '语音速记（说完自动填入）' }}
             </button>
             <button class="capture-primary-button w-full" type="button" :disabled="isCreating" @click="submitCapture">
               {{ isCreating ? '收集中...' : '加入收集箱' }}
@@ -306,6 +306,7 @@ import { getHabits } from '@/api/habits.js'
 import { organizeCapture, batchOrganizeCaptures, batchArchiveCaptures } from '@/api/workbench.js'
 import { listPlans } from '@/api/plans.js'
 import { useToast } from '@/composables/useToast'
+import { ensureMicrophonePermission, getSpeechRecognition } from '@/utils/voice.js'
 
 const router = useRouter()
 const { success, successWithUndo, error } = useToast()
@@ -335,10 +336,15 @@ const draft = reactive({
 // 语音速记：浏览器 Web Speech API（Chrome/Edge 可用；不支持时如实提示，不造假）
 const voiceState = ref('idle')
 let recognition = null
-const toggleVoice = () => {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-  if (!SpeechRecognition) { voiceState.value = 'unsupported'; error('此浏览器不支持语音识别', { description: '可用 Chrome/Edge，或手机端输入法语音' }); return }
+const toggleVoice = async () => {
   if (voiceState.value === 'listening') { recognition?.stop(); return }
+  if (voiceState.value === 'requesting') return
+  const SpeechRecognition = getSpeechRecognition()
+  if (!SpeechRecognition) { voiceState.value = 'unsupported'; error('此浏览器不支持语音识别', { description: '可用 Chrome/Edge，或手机端输入法语音' }); return }
+  // 先主动申请麦克风权限（弹浏览器权限框），允许后再启动识别
+  voiceState.value = 'requesting'
+  const perm = await ensureMicrophonePermission()
+  if (!perm.ok) { voiceState.value = 'idle'; error(perm.title, { description: perm.description }); return }
   recognition = new SpeechRecognition()
   recognition.lang = 'zh-CN'
   recognition.interimResults = true
@@ -349,9 +355,9 @@ const toggleVoice = () => {
     draft.content = (base + text).slice(0, 1200)
   }
   recognition.onend = () => { voiceState.value = 'idle'; if (draft.content.trim()) success('已转成文字，确认后加入收集箱') }
-  recognition.onerror = (event) => { voiceState.value = 'idle'; error('语音识别失败', { description: event.error === 'not-allowed' ? '请允许麦克风权限' : '请重试或手动输入' }) }
+  recognition.onerror = (event) => { voiceState.value = 'idle'; error(event.error === 'not-allowed' || event.error === 'service-not-allowed' ? '未允许麦克风权限' : '语音识别失败', { description: event.error === 'not-allowed' || event.error === 'service-not-allowed' ? '点地址栏左侧锁/设置图标 → 网站设置 → 麦克风改为「允许」，刷新后再试' : '请重试或手动输入' }) }
   voiceState.value = 'listening'
-  recognition.start()
+  try { recognition.start() } catch { voiceState.value = 'idle'; error('语音识别启动失败', { description: '请重试或手动输入' }) }
 }
 
 
