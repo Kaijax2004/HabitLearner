@@ -742,7 +742,7 @@ const closeDetail = () => {
 }
 
 const openMailCenter = () => {
-  router.push({ path: '/profile', query: { panel: 'admin-mail' } })
+  router.push({ path: '/settings', query: { panel: 'admin-mail' } })
 }
 
 onMounted(() => {

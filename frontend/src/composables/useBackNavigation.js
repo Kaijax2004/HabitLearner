@@ -43,9 +43,11 @@ export function resolveParentPath(path = '', params = {}) {
   if (/^\/records\/[^/]+$/.test(cleanPath) || /^\/workspace\/pages\/[^/]+$/.test(cleanPath)) return '/records'
 
   // 我的下级设置、管理、教程 → 我的
+  if (cleanPath.startsWith('/settings/')) return '/settings'
   if (cleanPath.startsWith('/profile/')) return '/profile'
-  if (cleanPath.startsWith('/admin/')) return '/profile'
-  if (cleanPath === '/guide') return '/profile'
+  if (cleanPath.startsWith('/u/')) return '/profile'
+  if (cleanPath.startsWith('/admin/')) return '/settings'
+  if (cleanPath === '/guide') return '/settings'
 
   // 一级页 → 今日
   if (TOP_LEVEL_PATHS.has(cleanPath)) return '/dashboard'

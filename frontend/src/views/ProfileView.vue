@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="我的">
+  <AppLayout title="设置">
     <div class="profile-page-shell">
       <section class="profile-hero-panel">
         <div class="profile-hero-glow"></div>
@@ -9,7 +9,7 @@
           </div>
           <div>
             <p class="profile-kicker">HabitLearner Account</p>
-            <h1>我的工作台</h1>
+            <h1>设置</h1>
           </div>
         </div>
 
@@ -33,8 +33,9 @@
               <h2>{{ userDisplayName }}</h2>
               <div class="profile-username-row">
                 <span class="profile-username-tag">用户名</span>
-                <strong class="profile-username-value">{{ user?.username || '未命名' }}</strong>
+                <strong class="profile-username-value">@{{ user?.username || '未命名' }}</strong>
               </div>
+              <p v-if="user?.signature">{{ user.signature }}</p>
               <p>{{ user?.email || '未绑定邮箱' }}</p>
             </div>
             <span class="summary-badge summary-badge-success">已登录</span>
@@ -291,7 +292,7 @@
               class="input-apple"
               readonly
             />
-            <p class="mt-2 text-xs leading-5 text-muted-foreground">用户名是唯一身份铭牌，注册完成后不可修改。</p>
+            <p class="mt-2 text-xs leading-5 text-muted-foreground">用户名是唯一身份铭牌，注册完成后不可修改；别人靠用户名精确搜索关注你。</p>
           </div>
 
           <div>
@@ -303,6 +304,18 @@
               class="input-apple"
               placeholder="请输入昵称"
             />
+          </div>
+
+          <div>
+            <label class="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-200">一句话签名</label>
+            <input
+              v-model.trim="editForm.signature"
+              type="text"
+              maxlength="60"
+              class="input-apple"
+              placeholder="比如：先把今天过稳"
+            />
+            <p class="mt-2 text-xs leading-5 text-muted-foreground">昵称可重名，展示以昵称为主 + @用户名。</p>
           </div>
         </div>
         <div class="modal-footer">
@@ -1083,7 +1096,7 @@ import BaseCard from '@/components/BaseCard.vue'
 import Logo from '@/components/Logo.vue'
 import OpenApiPanel from '@/components/OpenApiPanel.vue'
 
-const appVersion = '1.5.1'
+const appVersion = '1.6.0'
 const MAX_ADMIN_MAIL_ASSET_BYTES = 28 * 1024 * 1024
 
 const ModalHeader = defineComponent({
@@ -1257,6 +1270,7 @@ const syncProfilePanelFromRoute = () => {
 
 const editForm = ref({
   nickname: '',
+  signature: '',
   avatar: ''
 })
 
@@ -1392,6 +1406,20 @@ const soundPresetOptions = SOUND_PRESET_OPTIONS
 
 const settingItems = computed(() => [
   {
+    title: '社交与隐私',
+    description: '关注/互关、主页逐项授权、私密账号、拉黑名单。默认私密。',
+    iconClass: 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-white/8 dark:text-zinc-100',
+    icon: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75',
+    action: () => { router.push({ path: '/social', query: { tab: 'settings' } }) }
+  },
+  {
+    title: '成长主页',
+    description: '昵称、关注/粉丝/好友、连续天数与本周成果。',
+    iconClass: 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-white/8 dark:text-zinc-100',
+    icon: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z',
+    action: () => { router.push('/profile') }
+  },
+  {
     title: '产品介绍',
     description: '查看习知落地页与核心卖点，已登录也可随时回看。',
     iconClass: 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-white/8 dark:text-zinc-100',
@@ -1424,14 +1452,14 @@ const settingItems = computed(() => [
     description: '导入自定义宠物形象，并切换大 / 中 / 小显示尺寸。',
     iconClass: 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-white/8 dark:text-white',
     icon: 'M12 3c3.866 0 7 2.91 7 6.5 0 2.01-.984 3.8-2.514 4.986L17 21l-5-2.5L7 21l.514-6.514C5.984 13.3 5 11.51 5 9.5 5 5.91 8.134 3 12 3zm-3 7h.01M15 10h.01M10 13c.667.667 3.333.667 4 0',
-    action: () => { router.push('/profile/pet-settings') }
+    action: () => { router.push('/settings/pet') }
   },
   {
     title: '外观与主题',
     description: '自定义强调色、背景图、模糊材质和工作台布局密度。',
     iconClass: 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-white/8 dark:text-zinc-100',
     icon: 'M4 7h16M4 12h10M4 17h16m12-5l2-2 2 2-2 2-2-2z',
-    action: () => { router.push('/profile/appearance') }
+    action: () => { router.push('/settings/appearance') }
   },
   {
     title: '通知设置',
@@ -1775,7 +1803,7 @@ const loadAiProviders = async () => {
 }
 
 const openAiProviderModal = async () => {
-  router.push('/profile/ai-providers')
+  router.push('/settings/ai')
 }
 
 const closeAiProviderModal = () => {
@@ -1948,7 +1976,8 @@ const startVerifyCodeCountdown = () => {
 
 const initUserData = () => {
   editForm.value = {
-    nickname: user.value?.nickname || user.value?.name || '',
+    nickname: user.value?.nickname || '',
+    signature: user.value?.signature || '',
     avatar: user.value?.avatar || ''
   }
     avatarPreview.value = resolveAvatarUrl(user.value?.avatarUrl || user.value?.avatar || '')
@@ -2056,7 +2085,7 @@ const startSocialBind = async (providerKey) => {
 
   bindingSocialProvider.value = providerKey
   try {
-    const target = await authAPI.getSocialBindUrl(providerKey, '/profile')
+    const target = await authAPI.getSocialBindUrl(providerKey, '/settings')
     const url = typeof target === 'string' ? target : target?.url
     if (target?.qrcode) { wxQr.value = target; bindingSocialProvider.value = ''; return }
     if (!url) {
@@ -2082,7 +2111,7 @@ const startSocialUnlink = async (providerKey) => {
 
   bindingSocialProvider.value = providerKey
   try {
-    const target = await authAPI.getSocialUnlinkUrl(providerKey, '/profile')
+    const target = await authAPI.getSocialUnlinkUrl(providerKey, '/settings')
     const url = typeof target === 'string' ? target : target?.url
     if (target?.qrcode) { wxQr.value = target; bindingSocialProvider.value = ''; return }
     if (!url) {
@@ -2216,7 +2245,7 @@ const requestDeletion = async () => {
   isRequestingDeletion.value = true
   try {
     const method = deleteForm.value.method
-    const payload = { redirect: '/profile' }
+    const payload = { redirect: '/settings' }
     if (method === 'password') payload.password = deleteForm.value.password
     if (method === 'email') payload.emailCode = deleteForm.value.emailCode
     if (method.startsWith('social:')) payload.socialProvider = method.replace('social:', '')
@@ -2399,6 +2428,7 @@ const saveProfile = async () => {
   try {
     const formData = new FormData()
     formData.append('nickname', editForm.value.nickname || '')
+    formData.append('signature', editForm.value.signature || '')
 
     if (avatarFile.value) {
       formData.append('avatar', avatarFile.value)

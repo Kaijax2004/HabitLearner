@@ -353,9 +353,9 @@ const mobileWorkspaceGroups = computed(() => [
         { name: 'admin-users', label: '\u7528\u6237\u7ba1\u7406', to: '/admin/users', icon: 'UserIcon', description: '\u589e\u957f\u3001\u6d3b\u8dc3\u548c\u7528\u6237\u753b\u50cf' },
         { name: 'admin-feedback', label: '\u5171\u521b\u7ef4\u62a4', to: '/feedback#admin-maintenance', icon: 'FeedbackIcon', description: '\u66ff\u6362\u7fa4\u4e8c\u7ef4\u7801\u548c\u516c\u4f17\u53f7\u622a\u56fe' }
       ] : []),
-      { name: 'ai-providers', label: 'AI \u8bbe\u7f6e', to: '/profile/ai-providers', icon: 'SparkIcon', description: '\u7edf\u4e00\u4f9b\u5e94\u5546\u548c\u6a21\u578b' },
-      { name: 'appearance', label: '\u5916\u89c2\u4e3b\u9898', to: '/profile/appearance', icon: 'BrushIcon', description: '\u80cc\u666f\u3001\u914d\u8272\u548c\u5bc6\u5ea6' },
-      { name: 'notifications', label: '\u901a\u77e5\u58f0\u97f3', to: { path: '/profile', query: { panel: 'notifications' } }, icon: 'BellIcon', description: '\u63d0\u9192\u3001\u97f3\u6548\u548c\u514d\u6253\u6270' }
+      { name: 'ai-providers', label: 'AI \u8bbe\u7f6e', to: '/settings/ai', icon: 'SparkIcon', description: '\u7edf\u4e00\u4f9b\u5e94\u5546\u548c\u6a21\u578b' },
+      { name: 'appearance', label: '\u5916\u89c2\u4e3b\u9898', to: '/settings/appearance', icon: 'BrushIcon', description: '\u80cc\u666f\u3001\u914d\u8272\u548c\u5bc6\u5ea6' },
+      { name: 'notifications', label: '\u901a\u77e5\u58f0\u97f3', to: { path: '/settings', query: { panel: 'notifications' } }, icon: 'BellIcon', description: '\u63d0\u9192\u3001\u97f3\u6548\u548c\u514d\u6253\u6270' }
     ]
   }
 ])
@@ -374,7 +374,7 @@ const isActive = (path) => {
 
 const isMobileWorkspaceItemActive = (item) => {
   if (item.name === 'notifications') {
-    return route.path === '/profile' && route.query.panel === 'notifications'
+    return route.path === '/settings' && route.query.panel === 'notifications'
   }
   return isActive(item.to)
 }

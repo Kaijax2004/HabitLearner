@@ -7,7 +7,7 @@
           <p class="social-kicker">Social · 熟人闭环</p>
           <h1>把做到的成果，给指定的人看</h1>
           <p class="social-hero-copy">
-            好友互看成果卡、共修房间同修、成就卡与笔记片段请教。默认全私密，逐项授权；
+            用户名搜索关注、回关互关好友、共修房间同修、成就卡与笔记片段请教。默认全私密，逐项授权；
             自报与系统佐证只是来源标记，不分高下。没有广场、没有排行榜、没有陌生人推荐。
           </p>
           <p v-if="contactLine" class="social-contact-line">公开联系方式：{{ contactLine }}</p>
@@ -31,7 +31,7 @@
           </button>
         </div>
         <p v-if="notificationsLoading" class="social-muted">正在加载通知…</p>
-        <p v-else-if="!notifications.length" class="social-muted">暂无通知。好友申请、戳鼓励和评论请教会出现在这里。</p>
+        <p v-else-if="!notifications.length" class="social-muted">暂无通知。关注、回关、戳鼓励和评论请教会出现在这里。</p>
         <ul v-else class="social-notify-list">
           <li v-for="item in notifications" :key="item.id" :class="{ 'is-unread': !item.readAt && !item.read }">
             <div>
@@ -58,14 +58,14 @@
         <p class="social-kicker">默认私密</p>
         <h2>社交还没开启</h2>
         <p class="social-muted social-empty-copy">
-          开启后才能加好友、进共修房间、分享成就卡。开启本身不会公开任何数据：
+          开启后才能搜索关注朋友、进共修房间、分享成就卡。开启本身不会公开任何数据：
           好友互看、逐习惯可见、证据展示、同修在场都要你再逐项打开；
           关掉总开关，所有对外可见性立即失效（数据不删，恢复后按原授权）。
         </p>
         <ul class="social-empty-points">
           <li>好友看到的是成果卡：做了什么、自报或系统佐证、连续性——看不到计划、笔记正文和专注任务。</li>
           <li>线下完成的习惯自报即可，系统佐证只是把 App 内行为自动附上。</li>
-          <li>只能靠邀请码或精确用户名加好友，没有陌生人发现。</li>
+          <li>只能靠精确用户名搜索关注（昵称可重名、不可搜），没有陌生人发现。</li>
         </ul>
         <button type="button" class="workbench-primary" :disabled="busyKey === 'enable-social'" @click="enableSocial">
           {{ busyKey === 'enable-social' ? '开启中…' : '开启社交' }}
@@ -87,59 +87,75 @@
           </button>
         </nav>
 
-        <!-- ============ 好友 ============ -->
+        <!-- ============ 关系（关注 / 粉丝 / 互关好友） ============ -->
         <section v-if="tab === 'friends'" class="social-stack">
           <div class="social-grid-2">
             <article class="social-panel">
-              <div class="social-panel-head"><h2>邀请好友</h2></div>
-              <p class="social-muted">生成邀请码发给朋友，对方在下方输入即可向你申请（仍需你同意）。</p>
-              <div class="social-inline">
-                <button type="button" class="workbench-primary" :disabled="busyKey === 'friend-invite'" @click="makeFriendInvite">
-                  {{ busyKey === 'friend-invite' ? '生成中…' : '生成好友邀请码' }}
-                </button>
-                <template v-if="friendInviteCode">
-                  <code class="social-code">{{ friendInviteCode }}</code>
-                  <button type="button" class="social-link-btn" @click="copyText(friendInviteCode, '邀请码已复制')">复制</button>
-                </template>
-              </div>
+              <div class="social-panel-head"><h2>按用户名搜索关注</h2></div>
+              <p class="social-muted">加好友唯一通道：精确用户名搜索关注，对方回关后互关 = 好友。昵称可重名，不能用来搜索。关注本身不授予任何数据可见性。</p>
               <div class="social-form">
-                <label>用邀请码加好友
-                  <input v-model.trim="codeInput" type="text" placeholder="输入对方的邀请码" maxlength="32" />
+                <label>用户名
+                  <input v-model.trim="usernameInput" type="text" placeholder="对方的精确用户名（不是昵称）" maxlength="64" @keyup.enter="searchByUsername" />
                 </label>
-                <label>附言（可选，50 字内）
-                  <input v-model.trim="requestMessage" type="text" placeholder="比如：一起晨跑打卡" maxlength="50" />
-                </label>
-                <button type="button" class="workbench-secondary" :disabled="!codeInput || busyKey === 'request-code'" @click="requestByCode">
-                  发送申请
+                <button type="button" class="workbench-primary" :disabled="!usernameInput || busyKey === 'search-username'" @click="searchByUsername">
+                  搜索
                 </button>
+              </div>
+              <div v-if="searchResult" class="social-sub-block">
+                <ul class="social-person-list">
+                  <li>
+                    <span class="social-avatar">
+                      <img v-if="avatarOf(searchResult.user)" :src="avatarOf(searchResult.user)" alt="" />
+                      <i v-else>{{ initialOf(searchResult.user.nickname || searchResult.user.username) }}</i>
+                    </span>
+                    <div class="social-person-main">
+                      <strong>{{ searchResult.user.nickname || searchResult.user.username }}</strong>
+                      <p class="social-muted">@{{ searchResult.user.username }} · 关注 {{ searchResult.counts?.following ?? 0 }} · 粉丝 {{ searchResult.counts?.followers ?? 0 }} · 好友 {{ searchResult.counts?.friends ?? 0 }}</p>
+                    </div>
+                    <div class="social-inline">
+                      <button type="button" class="workbench-secondary social-btn-sm" @click="goUserProfile(searchResult.user.username)">主页</button>
+                      <button
+                        v-if="searchResult.relation === 'stranger' || searchResult.relation === 'follower'"
+                        type="button" class="workbench-primary social-btn-sm"
+                        :disabled="busyKey === 'follow-search'"
+                        @click="followSearchResult"
+                      >{{ searchResult.relation === 'follower' ? '回关' : '关注' }}</button>
+                      <span v-else class="social-muted">{{ relationText(searchResult.relation) }}</span>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+              <div v-if="outgoingRequests.length" class="social-sub-block">
+                <h3>我发出的关注请求（私密账号）</h3>
+                <ul class="social-plain-list">
+                  <li v-for="req in outgoingRequests" :key="req.id">
+                    <span>{{ personName(req, 'to') }}</span>
+                    <span class="social-muted">等待对方批准</span>
+                  </li>
+                </ul>
               </div>
             </article>
 
             <article class="social-panel">
-              <div class="social-panel-head"><h2>按用户名找好友</h2></div>
-              <p class="social-muted">精确用户名搜索；对方开启「允许通过用户名找到我」时才能搜到。</p>
-              <div class="social-form">
-                <label>用户名
-                  <input v-model.trim="usernameInput" type="text" placeholder="对方的精确用户名" maxlength="64" @keyup.enter="requestByUsername" />
-                </label>
-                <button type="button" class="workbench-secondary" :disabled="!usernameInput || busyKey === 'request-username'" @click="requestByUsername">
-                  发送申请
-                </button>
+              <div class="social-panel-head"><h2>我的主页</h2></div>
+              <p class="social-muted">把主页链接发给朋友，对方登录后关注你，你回关即成好友。没有绕过关注的直达通道。</p>
+              <div class="social-inline">
+                <button type="button" class="workbench-secondary" @click="router.push('/profile')">打开成长主页</button>
+                <button type="button" class="social-link-btn" @click="copyMyProfileLink">复制主页链接</button>
               </div>
-              <div v-if="outgoingRequests.length" class="social-sub-block">
-                <h3>我发出的申请</h3>
-                <ul class="social-plain-list">
-                  <li v-for="req in outgoingRequests" :key="req.id">
-                    <span>{{ personName(req, 'to') }}</span>
-                    <span class="social-muted">{{ req.message || '等待对方同意' }}</span>
-                  </li>
-                </ul>
+              <div class="social-form">
+                <label>存量好友邀请码（宽限兑换，转为关注）
+                  <input v-model.trim="codeInput" type="text" placeholder="输入对方的旧邀请码" maxlength="32" />
+                </label>
+                <button type="button" class="workbench-secondary" :disabled="!codeInput || busyKey === 'request-code'" @click="requestByCode">
+                  兑换并关注
+                </button>
               </div>
             </article>
           </div>
 
           <article v-if="incomingRequests.length" class="social-panel">
-            <div class="social-panel-head"><h2>好友申请</h2><span class="social-muted">{{ incomingRequests.length }} 条待处理</span></div>
+            <div class="social-panel-head"><h2>关注请求</h2><span class="social-muted">{{ incomingRequests.length }} 条待批准（私密账号）</span></div>
             <ul class="social-person-list">
               <li v-for="req in incomingRequests" :key="req.id">
                 <span class="social-avatar">
@@ -148,22 +164,66 @@
                 </span>
                 <div class="social-person-main">
                   <strong>{{ personName(req, 'from') }}</strong>
-                  <p class="social-muted">{{ req.message || '想和你互看打卡成果' }}</p>
+                  <p class="social-muted">想关注你。批准后对方成为关注者，仍只能看到你授权公开的内容。</p>
                 </div>
                 <div class="social-inline">
-                  <button type="button" class="workbench-primary social-btn-sm" :disabled="busyKey === `accept-${req.id}`" @click="handleRequest(req, true)">同意</button>
+                  <button type="button" class="workbench-primary social-btn-sm" :disabled="busyKey === `accept-${req.id}`" @click="handleRequest(req, true)">批准</button>
                   <button type="button" class="workbench-secondary social-btn-sm" :disabled="busyKey === `reject-${req.id}`" @click="handleRequest(req, false)">拒绝</button>
                 </div>
               </li>
             </ul>
           </article>
 
+          <nav class="social-tabs" aria-label="关系列表">
+            <button v-for="item in relationTabs" :key="item.key" type="button" :class="{ 'is-active': relationTab === item.key }" @click="relationTab = item.key">
+              {{ item.label }} {{ item.count }}
+            </button>
+          </nav>
+
+          <article v-if="relationTab === 'following'" class="social-panel">
+            <div class="social-panel-head"><h2>我关注的</h2><span class="social-muted">单向关注只看对方授权给关注者的内容</span></div>
+            <p v-if="!following.length" class="social-muted">还没有关注任何人。搜朋友的用户名关注他吧。</p>
+            <ul v-else class="social-person-list">
+              <li v-for="person in following" :key="person.userId">
+                <span class="social-avatar"><img v-if="avatarOf(person)" :src="avatarOf(person)" alt="" /><i v-else>{{ initialOf(person.nickname || person.username) }}</i></span>
+                <div class="social-person-main">
+                  <strong>{{ person.nickname || person.username }}</strong>
+                  <p class="social-muted">@{{ person.username }}{{ person.isMutual ? ' · 互关好友' : '' }}</p>
+                </div>
+                <div class="social-inline">
+                  <button type="button" class="workbench-secondary social-btn-sm" @click="goUserProfile(person.username)">主页</button>
+                  <button type="button" class="social-link-btn is-danger" @click="confirmUnfollow(person)">取关</button>
+                </div>
+              </li>
+            </ul>
+          </article>
+
+          <article v-else-if="relationTab === 'followers'" class="social-panel">
+            <div class="social-panel-head"><h2>关注我的</h2><span class="social-muted">回关后互关 = 好友；也可移除关注者（不通知对方）</span></div>
+            <p v-if="!followers.length" class="social-muted">还没有人关注你。把主页链接发给朋友吧。</p>
+            <ul v-else class="social-person-list">
+              <li v-for="person in followers" :key="person.userId">
+                <span class="social-avatar"><img v-if="avatarOf(person)" :src="avatarOf(person)" alt="" /><i v-else>{{ initialOf(person.nickname || person.username) }}</i></span>
+                <div class="social-person-main">
+                  <strong>{{ person.nickname || person.username }}</strong>
+                  <p class="social-muted">@{{ person.username }}{{ person.isMutual ? ' · 互关好友' : '' }}</p>
+                </div>
+                <div class="social-inline">
+                  <button v-if="!person.iFollow" type="button" class="workbench-primary social-btn-sm" :disabled="busyKey === `follow-${person.userId}`" @click="followBack(person)">回关</button>
+                  <button type="button" class="workbench-secondary social-btn-sm" @click="goUserProfile(person.username)">主页</button>
+                  <button type="button" class="social-link-btn is-danger" @click="confirmRemoveFollower(person)">移除</button>
+                </div>
+              </li>
+            </ul>
+          </article>
+
+          <template v-else>
           <article class="social-panel">
             <div class="social-panel-head">
-              <h2>我的好友</h2>
+              <h2>互关好友</h2>
               <span class="social-muted">{{ friends.length }} 人 · 今日进度只统计对方已授权公开的习惯</span>
             </div>
-            <p v-if="!friends.length" class="social-muted">还没有好友。生成邀请码发给一位朋友，一起打卡吧。</p>
+            <p v-if="!friends.length" class="social-muted">还没有互关好友。关注朋友、等他回关，或回关关注你的人。</p>
             <div v-else class="social-friend-grid">
               <article v-for="friend in friends" :key="friend.userId" class="social-friend-card" :class="{ 'is-selected': selectedFriend?.userId === friend.userId }">
                 <header>
@@ -186,9 +246,10 @@
                 </p>
                 <div class="social-inline social-wrap">
                   <button type="button" class="workbench-secondary social-btn-sm" @click="openFriendToday(friend)">今日成果</button>
+                  <button type="button" class="social-link-btn" @click="goUserProfile(friend.username)">主页</button>
                   <button type="button" class="social-link-btn" @click="togglePokePicker(friend.userId, 'remind')">戳鼓励</button>
                   <button type="button" class="social-link-btn" @click="togglePokePicker(friend.userId, 'cheer')">夸一下</button>
-                  <button type="button" class="social-link-btn is-danger" @click="confirmRemoveFriend(friend)">删除</button>
+                  <button type="button" class="social-link-btn is-danger" @click="confirmUnfollow(friend)">取关</button>
                   <button type="button" class="social-link-btn is-danger" @click="confirmBlock(friend.userId, friend.nickname || friend.username)">拉黑</button>
                 </div>
                 <div v-if="pokePicker?.userId === friend.userId" class="social-preset-row">
@@ -257,6 +318,7 @@
               </article>
             </div>
           </article>
+          </template>
         </section>
 
         <!-- ============ 房间 ============ -->
@@ -442,7 +504,7 @@
           <article class="social-panel">
             <div class="social-panel-head"><h2>发一张分享卡</h2></div>
             <p class="social-muted">
-              分享的是冻结快照：发出后原文改动不影响它，你可随时撤回。没有「公开」选项，受众只能是好友、某个房间或仅自己。
+              分享的是冻结快照：发出后原文改动不影响它，你可随时撤回。没有全网公开选项，受众只能是互关好友、关注者、某个房间、指定好友或仅自己。
               笔记片段请先检查人名、账号、金额等敏感信息。
             </p>
             <form class="social-form" @submit.prevent="submitShare">
@@ -462,9 +524,10 @@
               <div class="social-form-row">
                 <label>受众
                   <select v-model="shareForm.audienceType">
-                    <option value="friend_all">全部好友</option>
+                    <option value="friend_all">互关好友</option>
+                    <option value="follower_all">关注者可见</option>
                     <option value="room">某个房间</option>
-                    <option value="user">指定好友</option>
+                    <option value="user">指定互关好友</option>
                     <option value="self">仅自己存档</option>
                   </select>
                 </label>
@@ -604,6 +667,22 @@
                   <option value="none">不接受评论</option>
                 </select>
               </label>
+              <label class="social-switch-row">
+                <span><strong>主页连续天数</strong><small>成长主页身份卡对谁可见（默认互关好友）</small></span>
+                <select v-model="settings.profileStreakAudience" class="social-select" :disabled="busyKey === 'settings'" @change="saveSettings">
+                  <option value="mutual">互关好友</option>
+                  <option value="follower">关注者</option>
+                  <option value="none">不公开</option>
+                </select>
+              </label>
+              <label class="social-switch-row">
+                <span><strong>主页本周成果</strong><small>专注/复习/打卡/计划块汇总对谁可见（默认不公开）</small></span>
+                <select v-model="settings.profileWeeklyAudience" class="social-select" :disabled="busyKey === 'settings'" @change="saveSettings">
+                  <option value="none">不公开</option>
+                  <option value="mutual">互关好友</option>
+                  <option value="follower">关注者</option>
+                </select>
+              </label>
             </div>
           </article>
 
@@ -625,7 +704,8 @@
                   <strong>{{ item.habitName || '习惯' }}</strong>
                   <select v-model="item.audience" aria-label="可见范围">
                     <option value="none">不公开</option>
-                    <option value="friend">好友可见</option>
+                    <option value="friend">互关好友可见</option>
+                    <option value="follower">关注者可见</option>
                     <option value="room">房间可见</option>
                   </select>
                 </header>
@@ -656,7 +736,7 @@
                 <h2>拉黑名单</h2>
                 <button type="button" class="social-link-btn" :disabled="blocksLoading" @click="loadBlocks">刷新</button>
               </div>
-              <p class="social-muted">拉黑即双向不可见、自动解除好友，戳与分享随之失效；不通知对方。</p>
+              <p class="social-muted">拉黑即双向不可见、自动解除双向关注，戳与分享随之失效；不通知对方。</p>
               <p v-if="blocksLoading" class="social-muted">正在加载…</p>
               <p v-else-if="!blocks.length" class="social-muted">没有拉黑任何人。</p>
               <ul v-else class="social-person-list">
@@ -720,6 +800,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast.js'
@@ -761,15 +842,23 @@ import {
   createReport,
   getSocialNotifications,
   markSocialNotificationsRead,
-  getSocialContact
+  getSocialContact,
+  searchSocialUser,
+  followUser,
+  unfollowUser,
+  removeFollower,
+  approveFollowRequest,
+  rejectFollowRequest
 } from '@/api/social.js'
 
 const authStore = useAuthStore()
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
 const myId = computed(() => authStore.user?.id ?? authStore.user?.userId ?? null)
 
 const tabs = [
-  { key: 'friends', label: '好友' },
+  { key: 'friends', label: '关系' },
   { key: 'rooms', label: '房间' },
   { key: 'shares', label: '分享' },
   { key: 'settings', label: '设置' }
@@ -787,17 +876,27 @@ const settings = reactive({
   friendCheckinVisible: false,
   showStreak: false,
   pokeEnabled: true,
-  commentPolicy: 'audience'
+  commentPolicy: 'audience',
+  privateAccount: false,
+  followNotifyMuted: false,
+  profileStreakAudience: 'mutual',
+  profileWeeklyAudience: 'none'
 })
 const settingSwitches = [
   { key: 'socialEnabled', label: '社交总开关', hint: '关掉后所有好友/房间可见性立即失效，戳也收不到（数据不删）' },
-  { key: 'discoverable', label: '允许通过用户名找到我', hint: '关时只能靠邀请码加好友；搜到只显示昵称与头像' },
-  { key: 'friendCheckinVisible', label: '好友互看打卡', hint: '开后仍要逐习惯勾选公开范围，不勾习惯好友什么也看不到' },
-  { key: 'showStreak', label: '公开连续天数', hint: '随互看展示连续性；关掉只公开今日状态' },
-  { key: 'pokeEnabled', label: '接收戳鼓励', hint: '好友的戳/夸会聚合进通知，默认无声' }
+  { key: 'discoverable', label: '允许通过用户名找到我', hint: '关时别人搜不到你、关注不了你；搜到只显示昵称与头像' },
+  { key: 'privateAccount', label: '私密账号', hint: '开后关注需你批准；关时关注即时生效，但关注者默认看不到任何数据' },
+  { key: 'friendCheckinVisible', label: '互关好友互看打卡', hint: '开后仍要逐习惯勾选公开范围，不勾习惯好友什么也看不到' },
+  { key: 'showStreak', label: '互看卡公开连续天数', hint: '随互看成果卡展示连续性；关掉只公开今日状态' },
+  { key: 'pokeEnabled', label: '接收戳鼓励', hint: '互关好友的戳/夸会聚合进通知，默认无声' },
+  { key: 'followNotifyMuted', label: '新关注通知静音', hint: '开后有人关注/回关你不再进通知' }
 ]
 
 const friends = ref([])
+const following = ref([])
+const followers = ref([])
+const relationTab = ref('friends')
+const searchResult = ref(null)
 const incomingRequests = ref([])
 const outgoingRequests = ref([])
 const rooms = ref([])
@@ -808,10 +907,8 @@ const showNotifications = ref(false)
 const notifications = ref([])
 const notificationsLoading = ref(false)
 
-const friendInviteCode = ref('')
 const codeInput = ref('')
 const usernameInput = ref('')
-const requestMessage = ref('')
 const selectedFriend = ref(null)
 const friendCards = ref([])
 const friendTodayLoading = ref(false)
@@ -941,6 +1038,8 @@ const applyOverview = (data = {}) => {
     ...friend,
     userId: friend.userId ?? friend.id
   }))
+  following.value = asArray(data.following).map((x) => ({ ...x, userId: x.userId ?? x.id }))
+  followers.value = asArray(data.followers).map((x) => ({ ...x, userId: x.userId ?? x.id }))
   incomingRequests.value = asArray(data.incomingRequests)
   outgoingRequests.value = asArray(data.outgoingRequests)
   rooms.value = asArray(data.rooms)
@@ -985,8 +1084,12 @@ const switchTab = (key) => {
 // —— 通知 ——
 const notificationTitle = (item) => item.title || item.payload?.title || ({
   poke: '好友戳了你',
-  request: '新的好友申请',
-  friend_request: '新的好友申请',
+  follow: '有人关注了你',
+  follow_back: '对方回关了你，已互关好友',
+  follow_request: '新的关注请求',
+  follow_approved: '关注请求已批准',
+  request: '新的关注请求',
+  friend_request: '新的关注请求',
   comment: '分享收到评论',
   question: '有人向你请教',
   question_resolved: '请教已解答',
@@ -1041,32 +1144,51 @@ const enableSocial = async () => {
 }
 
 // —— 好友 ——
-const makeFriendInvite = async () => {
-  const data = await run('friend-invite', () => createSocialInvite({ type: 'friend' }))
-  if (data === null) return
-  friendInviteCode.value = data.code || data.inviteCode || ''
-  if (friendInviteCode.value) toast.success('好友邀请码已生成')
-  else toast.error('邀请码没生成成功，请稍后重试')
+const relationTabs = computed(() => [
+  { key: 'friends', label: '好友', count: friends.value.length },
+  { key: 'following', label: '关注', count: following.value.length },
+  { key: 'followers', label: '粉丝', count: followers.value.length }
+])
+const relationText = (relation) => ({
+  mutual: '互关好友', following: '已关注', follower: '关注了你', self: '这是你自己'
+}[relation] || '')
+const goUserProfile = (username) => { if (username) router.push(`/u/${username}`) }
+const copyMyProfileLink = () => {
+  const username = authStore.user?.username
+  if (!username) { toast.error('还没设置用户名'); return }
+  copyText(`${window.location.origin}/u/${username}`, '主页链接已复制')
 }
-const requestByCode = async () => {
-  const data = await run('request-code', () => requestFriend({ code: codeInput.value, message: requestMessage.value || undefined }), '申请已发送，等对方同意')
+const searchByUsername = async () => {
+  searchResult.value = null
+  const data = await run('search-username', () => searchSocialUser(usernameInput.value))
   if (data === null) return
-  codeInput.value = ''
-  requestMessage.value = ''
+  searchResult.value = data
+}
+const followSearchResult = async () => {
+  const data = await run('follow-search', () => followUser({ username: searchResult.value.user.username }))
+  if (data === null) return
+  toast.success(data.kind === 'follow_request' ? '已发送关注请求，等对方批准' : (data.relation === 'mutual' ? '已互关，成为好友' : '已关注'))
+  searchResult.value = null
+  usernameInput.value = ''
   loadAll()
 }
-const requestByUsername = async () => {
-  const data = await run('request-username', () => requestFriend({ username: usernameInput.value, message: requestMessage.value || undefined }), '申请已发送，等对方同意')
+const followBack = async (person) => {
+  const data = await run(`follow-${person.userId}`, () => followUser({ userId: person.userId }),
+    '已回关，互关成为好友。对方仍只能看到你授权公开的内容')
+  if (data !== null) loadAll()
+}
+const requestByCode = async () => {
+  const data = await run('request-code', () => requestFriend({ code: codeInput.value }))
   if (data === null) return
-  usernameInput.value = ''
-  requestMessage.value = ''
+  toast.success(data.kind === 'room' ? '已加入房间' : (data.kind === 'follow_request' ? '已发送关注请求，等对方批准' : '已关注对方，等对方回关'))
+  codeInput.value = ''
   loadAll()
 }
 const handleRequest = async (req, accept) => {
   const data = await run(
     `${accept ? 'accept' : 'reject'}-${req.id}`,
-    () => (accept ? acceptFriendRequest(req.id) : rejectFriendRequest(req.id)),
-    accept ? '已成为好友' : '已拒绝这条申请'
+    () => (accept ? approveFollowRequest(req.id) : rejectFollowRequest(req.id)),
+    accept ? '已批准关注' : '已拒绝这条请求'
   )
   if (data !== null) loadAll()
 }
@@ -1100,20 +1222,30 @@ const sendPoke = async (friend, kind, preset) => {
   )
   if (data !== null) pokePicker.value = null
 }
-const confirmRemoveFriend = async (friend) => {
+const confirmUnfollow = async (person) => {
   const ok = await confirmDialog({
-    title: '删除好友',
-    message: `删除 ${friend.nickname || friend.username || '这位好友'} 后，对方不会收到通知，互看与历史分享可见性随之失效。`,
-    confirmText: '删除'
+    title: '取关',
+    message: `取关 ${person.nickname || person.username || '这位朋友'} 后不通知对方；若原本互关，好友关系解除，互看与好友受众分享立即失效。`,
+    confirmText: '取关'
   })
   if (!ok) return
-  const data = await run(`remove-${friend.userId}`, () => removeFriend(friend.userId), '好友已删除')
+  const data = await run(`unfollow-${person.userId}`, () => unfollowUser(person.userId), '已取关')
   if (data === null) return
-  if (selectedFriend.value?.userId === friend.userId) {
+  if (selectedFriend.value?.userId === person.userId) {
     selectedFriend.value = null
     friendCards.value = []
   }
   loadAll()
+}
+const confirmRemoveFollower = async (person) => {
+  const ok = await confirmDialog({
+    title: '移除关注者',
+    message: `移除后 ${person.nickname || person.username || '对方'} 不再关注你，不通知对方，7 天内不能再关注你。`,
+    confirmText: '移除'
+  })
+  if (!ok) return
+  const data = await run(`remove-follower-${person.userId}`, () => removeFollower(person.userId), '已移除关注者')
+  if (data !== null) loadAll()
 }
 const confirmBlock = async (userId, name) => {
   if (userId == null) return
@@ -1405,16 +1537,20 @@ const loadVisibility = async () => {
       toast.error(response?.error || '习惯可见性加载失败，请稍后重试')
       return
     }
-    visibilityList.value = asArray(response.data, ['habits', 'list', 'items']).map((item) => ({
-      habitId: item.habitId ?? item.id,
-      habitName: item.habitName ?? item.name,
-      icon: item.icon,
-      audience: item.audience || 'none',
-      showStreak: !!item.showStreak,
-      showEvidence: !!item.showEvidence,
-      showSelfNote: item.showSelfNote !== false,
-      evidenceTypes: Array.isArray(item.evidenceTypes) ? [...item.evidenceTypes] : []
-    }))
+    visibilityList.value = asArray(response.data, ['habits', 'list', 'items']).map((item) => {
+      const vis = item.visibility || {}
+      const current = vis.friend || vis.follower || vis.room || item
+      return {
+        habitId: item.habitId ?? item.id,
+        habitName: item.habitName ?? item.name,
+        icon: item.icon,
+        audience: current.audience || 'none',
+        showStreak: !!current.showStreak,
+        showEvidence: !!current.showEvidence,
+        showSelfNote: current.showSelfNote !== false,
+        evidenceTypes: Array.isArray(current.evidenceTypes) ? [...current.evidenceTypes] : []
+      }
+    })
   } finally {
     visibilityLoading.value = false
   }
@@ -1427,13 +1563,24 @@ const toggleEvidenceType = (item, type, checked) => {
 const saveVisibility = async (item) => {
   const data = await run(
     `visibility-${item.habitId}`,
-    () => updateHabitVisibility(item.habitId, {
-      audience: item.audience,
-      showStreak: item.showStreak,
-      showEvidence: item.showEvidence,
-      evidenceTypes: item.evidenceTypes,
-      showSelfNote: item.showSelfNote
-    }),
+    async () => {
+      if (item.audience === 'none') {
+        // 不公开 = 清除全部受众授权
+        let last = null
+        for (const audience of ['friend', 'follower', 'room']) {
+          last = await updateHabitVisibility(item.habitId, { audience, enabled: false })
+          if (!last?.success) return last
+        }
+        return last
+      }
+      return updateHabitVisibility(item.habitId, {
+        audience: item.audience,
+        showStreak: item.showStreak,
+        showEvidence: item.showEvidence,
+        evidenceTypes: item.evidenceTypes,
+        showSelfNote: item.showSelfNote
+      })
+    },
     `「${item.habitName || '习惯'}」的可见性已保存`
   )
   return data
@@ -1474,7 +1621,15 @@ const submitReport = async () => {
   if (data !== null) reportTarget.value = null
 }
 
-onMounted(loadAll)
+onMounted(() => {
+  const q = route.query.tab
+  if (q === 'notifications') { toggleNotifications() }
+  else if (['friends', 'rooms', 'shares', 'settings'].includes(q)) {
+    tab.value = q
+    if (route.query.rel && ['friends', 'following', 'followers'].includes(route.query.rel)) relationTab.value = route.query.rel
+  }
+  loadAll().then(() => { if (tab.value === 'settings') switchTab('settings'); if (tab.value === 'shares') switchTab('shares') })
+})
 onBeforeUnmount(stopPresencePolling)
 </script>
 

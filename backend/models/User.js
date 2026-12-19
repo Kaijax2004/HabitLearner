@@ -17,6 +17,11 @@ const User = sequelize.define('User', {
     type: DataTypes.STRING(120),
     allowNull: true
   },
+  // 一句话签名（成长主页头部展示；昵称可重名，用户名唯一不可改）
+  signature: {
+    type: DataTypes.STRING(120),
+    allowNull: true
+  },
   email: {
     type: DataTypes.STRING(255),
     allowNull: true,

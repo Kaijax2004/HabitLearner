@@ -12,6 +12,8 @@ const bool = (defaultValue) => ({ type: DataTypes.BOOLEAN, allowNull: false, def
 const date = () => ({ type: DataTypes.DATE, allowNull: true });
 
 // 社交与可见性设置（每用户一行，全部默认关/最严，戳默认开）
+// G-P0：连续天数默认对互关好友可见（profileStreakAudience=mutual，老大拍板）；
+// 本周成果默认不对外（profileWeeklyAudience=none），逐项授权后才下发。
 const SocialSettings = sequelize.define('SocialSettings', {
   id: id(),
   user_id: { type: DataTypes.INTEGER, allowNull: false, unique: true },
@@ -20,15 +22,54 @@ const SocialSettings = sequelize.define('SocialSettings', {
   friendCheckinVisible: bool(false),
   showStreak: bool(false),
   pokeEnabled: bool(true),
-  commentPolicy: { type: DataTypes.ENUM('audience', 'none'), allowNull: false, defaultValue: 'audience' }
+  commentPolicy: { type: DataTypes.ENUM('audience', 'none'), allowNull: false, defaultValue: 'audience' },
+  privateAccount: bool(false),
+  followNotifyMuted: bool(false),
+  profileStreakAudience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'mutual' },
+  profileWeeklyAudience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }
 }, { tableName: 'social_settings' });
+
+// G-P0 关注关系（有向，关系唯一事实源）：互关 = 好友。
+// status=removed 保留行：cooldown_until 记「被移除关注者/私密拒绝」后的 7 天冷静期。
+const Follow = sequelize.define('Follow', {
+  id: id(),
+  follower_id: int(),
+  followee_id: int(),
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'active' },
+  source: { type: DataTypes.STRING(30), allowNull: false, defaultValue: 'search' },
+  cooldown_until: date()
+}, {
+  tableName: 'follows',
+  indexes: [
+    { unique: true, fields: ['follower_id', 'followee_id'] },
+    { fields: ['followee_id', 'status'] },
+    { fields: ['follower_id', 'status'] }
+  ]
+});
+
+// 私密账号关注请求（批准后才生成 follows 行）
+const FollowRequest = sequelize.define('FollowRequest', {
+  id: id(),
+  from_id: int(),
+  to_id: int(),
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'pending' },
+  source: { type: DataTypes.STRING(30), allowNull: false, defaultValue: 'search' },
+  expire_at: date()
+}, {
+  tableName: 'follow_requests',
+  indexes: [
+    { fields: ['to_id', 'status'] },
+    { fields: ['from_id', 'status'] }
+  ]
+});
 
 // 双向好友单行存储：user_low_id < user_high_id
 const Friendship = sequelize.define('Friendship', {
   id: id(),
   user_low_id: int(),
   user_high_id: int(),
-  status: { type: DataTypes.ENUM('active', 'removed'), allowNull: false, defaultValue: 'active' }
+  status: { type: DataTypes.ENUM('active', 'removed'), allowNull: false, defaultValue: 'active' },
+  migrated_at: date()
 }, {
   tableName: 'friendships',
   indexes: [
@@ -44,7 +85,8 @@ const FriendRequest = sequelize.define('FriendRequest', {
   message: { type: DataTypes.STRING(200), allowNull: true },
   status: { type: DataTypes.ENUM('pending', 'accepted', 'rejected', 'expired'), allowNull: false, defaultValue: 'pending' },
   source: { type: DataTypes.ENUM('search', 'invite_code', 'invite_link'), allowNull: false, defaultValue: 'search' },
-  expire_at: date()
+  expire_at: date(),
+  migrated_at: date()
 }, {
   tableName: 'friend_requests',
   indexes: [
@@ -87,7 +129,7 @@ const HabitVisibility = sequelize.define('HabitVisibility', {
   id: id(),
   user_id: int(),
   habit_id: int(),
-  audience: { type: DataTypes.ENUM('friend', 'room'), allowNull: false },
+  audience: { type: DataTypes.STRING(20), allowNull: false }, // friend|room|follower
   showStreak: bool(false),
   showEvidence: bool(false),
   evidenceTypes: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
@@ -184,7 +226,7 @@ const Share = sequelize.define('Share', {
 const ShareAudience = sequelize.define('ShareAudience', {
   id: id(),
   share_id: int(),
-  audience_type: { type: DataTypes.ENUM('friend_all', 'room', 'user'), allowNull: false },
+  audience_type: { type: DataTypes.STRING(20), allowNull: false }, // friend_all|follower_all|room|user
   audience_id: int(true)
 }, {
   tableName: 'share_audiences',
@@ -283,6 +325,8 @@ const SocialAuditLog = sequelize.define('SocialAuditLog', {
 
 module.exports = {
   SocialSettings,
+  Follow,
+  FollowRequest,
   Friendship,
   FriendRequest,
   SocialInvite,

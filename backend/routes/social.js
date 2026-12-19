@@ -13,6 +13,18 @@ router.get('/contact', socialController.getContact);
 
 router.post('/invites', socialController.createInvite);
 
+// G-P0 关注模型 + 成长主页
+router.get('/search', socialController.searchUser);
+router.post('/follows', socialController.createFollow);
+router.get('/follows', socialController.listFollowing);
+router.get('/followers', socialController.listFollowers);
+router.delete('/follows/:userId', socialController.deleteFollow);
+router.delete('/followers/:userId', socialController.removeFollower);
+router.post('/follow-requests/:id/approve', socialController.approveFollowRequest);
+router.post('/follow-requests/:id/reject', socialController.rejectFollowRequest);
+router.get('/profile/me', socialController.getMyProfile);
+router.get('/profile/:username', socialController.getUserProfile);
+
 router.post('/friends/request', socialController.createFriendRequest);
 router.post('/friends/requests/:id/accept', socialController.acceptFriendRequest);
 router.post('/friends/requests/:id/reject', socialController.rejectFriendRequest);

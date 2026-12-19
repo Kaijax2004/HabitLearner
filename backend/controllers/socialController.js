@@ -7,7 +7,7 @@ const {
   User, Habit, HabitCheckIn, PomodoroSession, ReviewCard, ScheduleBlock
 } = require('../models');
 const {
-  SocialSettings, Friendship, FriendRequest, SocialInvite, UserBlock,
+  SocialSettings, Follow, FollowRequest, Friendship, FriendRequest, SocialInvite, UserBlock,
   HabitVisibility, Poke, Room, RoomMember, RoomPresence,
   Share, ShareAudience, ShareComment, ShareReaction,
   Report, SocialSanction, SocialNotification, SocialAuditLog
@@ -51,13 +51,19 @@ const getSettings = async (userId) => {
   const [row] = await SocialSettings.findOrCreate({ where: { user_id: userId }, defaults: { user_id: userId } });
   return row;
 };
+const PROFILE_AUDIENCES = ['none', 'mutual', 'follower'];
 const settingsPayload = (s) => ({
   socialEnabled: Boolean(s.socialEnabled),
   discoverable: Boolean(s.discoverable),
   friendCheckinVisible: Boolean(s.friendCheckinVisible),
   showStreak: Boolean(s.showStreak),
   pokeEnabled: Boolean(s.pokeEnabled),
-  commentPolicy: s.commentPolicy || 'audience'
+  commentPolicy: s.commentPolicy || 'audience',
+  privateAccount: Boolean(s.privateAccount),
+  followNotifyMuted: Boolean(s.followNotifyMuted),
+  // 连续天数默认对互关好友可见（老大拍板）；本周成果默认不对外
+  profileStreakAudience: PROFILE_AUDIENCES.includes(s.profileStreakAudience) ? s.profileStreakAudience : 'mutual',
+  profileWeeklyAudience: PROFILE_AUDIENCES.includes(s.profileWeeklyAudience) ? s.profileWeeklyAudience : 'none'
 });
 
 const notify = (userId, type, payload) =>
@@ -65,13 +71,15 @@ const notify = (userId, type, payload) =>
 const audit = (actorId, action, targetType, targetId, detail) =>
   SocialAuditLog.create({ actor_id: actorId, action, target_type: targetType, target_id: targetId, detail }).catch((e) => Logger.warn('social audit failed', { error: e.message }));
 
+// 展示以昵称为主 + @username；昵称可重名，username 唯一
 const publicUser = (u) => (u ? {
-  userId: u.id, nickname: u.nickname || u.username || '', avatar: u.avatar || null, username: u.username || null
+  userId: u.id, nickname: u.nickname || u.username || '', avatar: u.avatar || null,
+  username: u.username || null, signature: u.signature || null
 } : null);
 const usersByIds = async (ids) => {
   const uniq = [...new Set(ids.filter(Boolean))];
   if (!uniq.length) return new Map();
-  const rows = await User.findAll({ where: { id: { [Op.in]: uniq } }, attributes: ['id', 'nickname', 'avatar', 'username'] });
+  const rows = await User.findAll({ where: { id: { [Op.in]: uniq } }, attributes: ['id', 'nickname', 'avatar', 'username', 'signature'] });
   return new Map(rows.map((u) => [u.id, u]));
 };
 
@@ -102,18 +110,51 @@ const guardSocialOn = async (req, res) => {
 };
 const isNewAccount = (user) => user && user.createdAt && (Date.now() - new Date(user.createdAt).getTime() < 24 * 3600 * 1000);
 
-// ---- 关系 ----
+// ---- 关系（G-P0 关注模型：follows 为唯一事实源，互关 = 好友） ----
 const pairOf = (a, b) => (a < b ? [a, b] : [b, a]);
+const followRow = (followerId, followeeId) =>
+  Follow.findOne({ where: { follower_id: followerId, followee_id: followeeId } });
+const isFollowing = async (followerId, followeeId) => {
+  const row = await followRow(followerId, followeeId);
+  return Boolean(row && row.status === 'active');
+};
 const areFriends = async (a, b) => {
-  const [low, high] = pairOf(a, b);
-  const row = await Friendship.findOne({ where: { user_low_id: low, user_high_id: high, status: 'active' } });
-  return Boolean(row);
+  if (a === b) return false;
+  const [ab, ba] = await Promise.all([isFollowing(a, b), isFollowing(b, a)]);
+  return ab && ba;
+};
+const followingIds = async (userId) => {
+  const rows = await Follow.findAll({ where: { follower_id: userId, status: 'active' }, attributes: ['followee_id'] });
+  return rows.map((r) => r.followee_id);
+};
+const followerIds = async (userId) => {
+  const rows = await Follow.findAll({ where: { followee_id: userId, status: 'active' }, attributes: ['follower_id'] });
+  return rows.map((r) => r.follower_id);
 };
 const friendIds = async (userId) => {
-  const rows = await Friendship.findAll({
-    where: { status: 'active', [Op.or]: [{ user_low_id: userId }, { user_high_id: userId }] }
-  });
-  return rows.map((r) => (r.user_low_id === userId ? r.user_high_id : r.user_low_id));
+  const [following, followers] = await Promise.all([followingIds(userId), followerIds(userId)]);
+  const followerSet = new Set(followers);
+  return following.filter((id) => followerSet.has(id));
+};
+const relationCounts = async (userId) => {
+  const [following, followers] = await Promise.all([followingIds(userId), followerIds(userId)]);
+  const followerSet = new Set(followers);
+  return {
+    following: following.length,
+    followers: followers.length,
+    friends: following.filter((id) => followerSet.has(id)).length
+  };
+};
+// viewer 相对 target 的关系层级
+const relationOf = async (viewerId, targetId) => {
+  if (viewerId === targetId) return 'self';
+  const [iFollow, followsMe] = await Promise.all([
+    isFollowing(viewerId, targetId), isFollowing(targetId, viewerId)
+  ]);
+  if (iFollow && followsMe) return 'mutual';
+  if (iFollow) return 'following';
+  if (followsMe) return 'follower';
+  return 'stranger';
 };
 const blockedPair = async (a, b) => {
   const row = await UserBlock.findOne({
@@ -121,18 +162,29 @@ const blockedPair = async (a, b) => {
   });
   return Boolean(row);
 };
-const makeFriends = async (a, b) => {
-  const [low, high] = pairOf(a, b);
-  const [row] = await Friendship.findOrCreate({
-    where: { user_low_id: low, user_high_id: high },
-    defaults: { user_low_id: low, user_high_id: high, status: 'active' }
+const ensureFollow = async (followerId, followeeId, source = 'search') => {
+  const [row] = await Follow.findOrCreate({
+    where: { follower_id: followerId, followee_id: followeeId },
+    defaults: { follower_id: followerId, followee_id: followeeId, status: 'active', source }
   });
-  if (row.status !== 'active') { row.status = 'active'; await row.save(); }
-  await FriendRequest.update(
-    { status: 'accepted' },
-    { where: { status: 'pending', [Op.or]: [{ from_id: a, to_id: b }, { from_id: b, to_id: a }] } }
-  );
+  if (row.status !== 'active') {
+    row.status = 'active'; row.source = source; row.cooldown_until = null;
+    await row.save();
+  }
   return row;
+};
+const removeFollowRow = async (followerId, followeeId, { cooldownDays = 0 } = {}) => {
+  const row = await followRow(followerId, followeeId);
+  if (!row || row.status !== 'active') return false;
+  row.status = 'removed';
+  row.cooldown_until = cooldownDays ? new Date(Date.now() + cooldownDays * 86400000) : null;
+  await row.save();
+  return true;
+};
+// 旧 makeFriends 语义保留给邀请码宽限/旧接口：双向关注
+const makeFriends = async (a, b) => {
+  await ensureFollow(a, b, 'invite_grace');
+  await ensureFollow(b, a, 'invite_grace');
 };
 
 // ---- 证据生成（服务端聚合当日数据，整包下发，不可客户端提交） ----
@@ -200,6 +252,7 @@ const cardsForUser = async (ownerId, audience) => {
   const settings = await getSettings(ownerId);
   if (!settings.socialEnabled) return [];
   if (audience === 'friend' && !settings.friendCheckinVisible) return [];
+  // follower 受众：逐习惯授权本身即 opt-in，不再叠加好友互看总闸
   if (await isBanned(ownerId)) return [];
   const visRows = await HabitVisibility.findAll({ where: { user_id: ownerId, audience } });
   if (!visRows.length) return [];
@@ -252,7 +305,7 @@ const cardsForUser = async (ownerId, audience) => {
       const note = String(todayCheckin.comment_content || todayCheckin.comment_title || '').trim();
       if (note && checkContent(note).ok) card.selfNote = note;
     }
-    const streakAllowed = v.showStreak && (audience === 'room' || settings.showStreak);
+    const streakAllowed = v.showStreak && (audience !== 'friend' || settings.showStreak);
     if (streakAllowed) card.streak = Number(habit.streak) || 0;
     cards.push(card);
   }
@@ -287,8 +340,14 @@ exports.getSettings = h(async (req, res) => {
 exports.putSettings = h(async (req, res) => {
   const s = await getSettings(req.userId);
   const body = req.body || {};
-  for (const key of ['socialEnabled', 'discoverable', 'friendCheckinVisible', 'showStreak', 'pokeEnabled']) {
+  for (const key of ['socialEnabled', 'discoverable', 'friendCheckinVisible', 'showStreak', 'pokeEnabled', 'privateAccount', 'followNotifyMuted']) {
     if (body[key] !== undefined) s[key] = Boolean(body[key]);
+  }
+  for (const key of ['profileStreakAudience', 'profileWeeklyAudience']) {
+    if (body[key] !== undefined) {
+      if (!PROFILE_AUDIENCES.includes(body[key])) return badRequest(res, `${key} 不合法`);
+      s[key] = body[key];
+    }
   }
   if (body.commentPolicy !== undefined) {
     if (!['audience', 'none'].includes(body.commentPolicy)) return badRequest(res, 'commentPolicy 不合法');
@@ -305,23 +364,37 @@ exports.putSettings = h(async (req, res) => {
 exports.getOverview = h(async (req, res) => {
   const me = req.userId;
   const settings = await getSettings(me);
-  const fids = await friendIds(me);
+  const [fids, following, followers, counts] = await Promise.all([
+    friendIds(me), followingIds(me), followerIds(me), relationCounts(me)
+  ]);
   const now = new Date();
   const [incoming, outgoing, myRooms, unread] = await Promise.all([
-    FriendRequest.findAll({
+    FollowRequest.findAll({
       where: { to_id: me, status: 'pending', [Op.or]: [{ expire_at: null }, { expire_at: { [Op.gt]: now } }] },
       order: [['createdAt', 'DESC']]
     }),
-    FriendRequest.findAll({
+    FollowRequest.findAll({
       where: { from_id: me, status: 'pending', [Op.or]: [{ expire_at: null }, { expire_at: { [Op.gt]: now } }] },
       order: [['createdAt', 'DESC']]
     }),
     RoomMember.findAll({ where: { user_id: me, status: 'active' } }),
     SocialNotification.count({ where: { user_id: me, read_at: null } })
   ]);
-  const userMap = await usersByIds([...fids, ...incoming.map((r) => r.from_id), ...outgoing.map((r) => r.to_id)]);
+  const userMap = await usersByIds([
+    ...fids, ...following, ...followers,
+    ...incoming.map((r) => r.from_id), ...outgoing.map((r) => r.to_id)
+  ]);
+  const friendSet = new Set(fids);
+  const followingSet = new Set(following);
+  const followerSet = new Set(followers);
+  const person = (uid) => ({
+    ...publicUser(userMap.get(uid)),
+    isMutual: friendSet.has(uid),
+    iFollow: followingSet.has(uid),
+    followsMe: followerSet.has(uid)
+  });
   const friends = [];
-  for (const fid of fids) friends.push(await friendSummary(me, fid, userMap));
+  for (const fid of fids) friends.push({ ...(await friendSummary(me, fid, userMap)), isMutual: true, iFollow: true, followsMe: true });
 
   const rooms = [];
   if (myRooms.length) {
@@ -334,11 +407,23 @@ exports.getOverview = h(async (req, res) => {
       rooms.push({ id: room.id, name: room.name, memberCount, role: mine ? mine.role : 'member' });
     }
   }
+  const followRequestPayload = (r, otherKey) => ({
+    id: r.id, user: publicUser(userMap.get(r[otherKey])), source: r.source,
+    createdAt: r.createdAt, expireAt: r.expire_at
+  });
   return success(res, {
     settings: settingsPayload(settings),
+    counts,
     friends,
-    incomingRequests: incoming.map((r) => requestPayload(r, userMap, 'from_id')),
-    outgoingRequests: outgoing.map((r) => requestPayload(r, userMap, 'to_id')),
+    following: following.map(person),
+    followers: followers.map(person),
+    followRequests: {
+      incoming: incoming.map((r) => followRequestPayload(r, 'from_id')),
+      outgoing: outgoing.map((r) => followRequestPayload(r, 'to_id'))
+    },
+    // 旧客户端兼容：私密账号待批准请求沿用 incoming/outgoing 形状
+    incomingRequests: incoming.map((r) => followRequestPayload(r, 'from_id')),
+    outgoingRequests: outgoing.map((r) => followRequestPayload(r, 'to_id')),
     rooms,
     notificationsUnread: unread,
     contact: CONTACT
@@ -359,6 +444,8 @@ exports.createInvite = h(async (req, res) => {
   if (await guardSocialOn(req, res)) return undefined;
   const { type, roomId, maxUses, expireDays } = req.body || {};
   if (!['friend', 'room'].includes(type)) return badRequest(res, 'type 必须是 friend 或 room');
+  // G-P0：好友邀请码退役，加好友只走用户名搜索关注；存量码宽限兑换转关注（见 createFriendRequest）
+  if (type === 'friend') return badRequest(res, '好友邀请码已退役，请把你的用户名发给朋友，对方搜索关注后你回关即可');
   let room = null;
   if (type === 'room') {
     room = await Room.findOne({ where: { id: roomId, status: 'active' } });
@@ -392,7 +479,180 @@ const findValidInvite = async (code) => {
   return invite;
 };
 
-// ================= 好友 =================
+// ================= 关注（G-P0：用户名精确搜索关注，回关 = 互关好友） =================
+// 搜索限流（防枚举）：每账号每分钟 10 次，内存计数，重启清零可接受
+const searchHits = new Map();
+const searchRateLimited = (userId) => {
+  const now = Date.now();
+  const hits = (searchHits.get(userId) || []).filter((t) => now - t < 60000);
+  hits.push(now);
+  searchHits.set(userId, hits);
+  return hits.length > 10;
+};
+
+// 找可关注目标：不存在/关社交/不可被搜索/拉黑/被封 一律同口径 404，不泄漏存在性。
+// 例外：对方已关注我（回关）时不要求 discoverable——关系已存在，无新增泄漏。
+const resolveFollowTarget = async (req, { username, userId }) => {
+  let target = null;
+  if (username) {
+    target = await User.findOne({
+      where: { username: String(username).trim() },
+      attributes: ['id', 'nickname', 'avatar', 'username', 'signature', 'status', 'createdAt']
+    });
+  } else if (userId) {
+    target = await User.findByPk(userId, {
+      attributes: ['id', 'nickname', 'avatar', 'username', 'signature', 'status', 'createdAt']
+    });
+  }
+  if (!target || target.status === 'deleted') return { error: 'not_found' };
+  if (target.id === req.userId) return { error: 'self', target };
+  if (await blockedPair(req.userId, target.id)) return { error: 'not_found' };
+  const targetSettings = await getSettings(target.id);
+  const followsMe = await isFollowing(target.id, req.userId);
+  if (!targetSettings.socialEnabled || await isBanned(target.id)) return { error: 'not_found' };
+  if (!targetSettings.discoverable && !followsMe) return { error: 'not_found' };
+  return { target, targetSettings, followsMe };
+};
+
+exports.searchUser = h(async (req, res) => {
+  if (searchRateLimited(req.userId)) return forbidden(res, '搜索太频繁，请稍后再试');
+  const username = String(req.query.username || '').trim();
+  if (!username) return badRequest(res, '请提供 username');
+  const { target, error } = await resolveFollowTarget(req, { username });
+  if (error === 'self') {
+    return success(res, { user: publicUser(target), relation: 'self', counts: await relationCounts(req.userId) });
+  }
+  if (error || !target) return notFound(res, '未找到可添加的用户');
+  const relation = await relationOf(req.userId, target.id);
+  return success(res, {
+    user: publicUser(target),
+    relation,
+    counts: await relationCounts(target.id)
+  });
+});
+
+// 关注核心（搜索关注/邀请码宽限/旧申请接口共用）。返回 {status, payload} 或 {error:{code,message}}
+const performFollow = async (req, target, targetSettings, source = 'search') => {
+  const me = req.userId;
+  if (await isFollowing(me, target.id)) {
+    return { payload: { kind: 'follow', already: true, relation: await relationOf(me, target.id), user: publicUser(target) } };
+  }
+  const existing = await followRow(me, target.id);
+  if (existing && existing.cooldown_until && new Date(existing.cooldown_until) > new Date()) {
+    return { error: { code: 403, message: '暂时不能关注该用户，7 天后再试' } };
+  }
+  const rejected = await FollowRequest.findOne({
+    where: {
+      from_id: me, to_id: target.id, status: 'rejected',
+      updatedAt: { [Op.gt]: new Date(Date.now() - 7 * 86400000) }
+    }
+  });
+  if (rejected) return { error: { code: 403, message: '暂时不能关注该用户，7 天后再试' } };
+  const dayAgo = new Date(Date.now() - 86400000);
+  const recentFollows = await Follow.count({
+    where: { follower_id: me, status: 'active', createdAt: { [Op.gt]: dayAgo } }
+  });
+  const cap = isNewAccount(req.user) ? 20 : 100;
+  if (recentFollows >= cap) return { error: { code: 403, message: '今天关注的人够多啦，明天再来' } };
+
+  if (targetSettings.privateAccount) {
+    const [request] = await FollowRequest.findOrCreate({
+      where: { from_id: me, to_id: target.id, status: 'pending' },
+      defaults: {
+        from_id: me, to_id: target.id, status: 'pending', source,
+        expire_at: new Date(Date.now() + 7 * 86400000)
+      }
+    });
+    if (!targetSettings.followNotifyMuted) {
+      await notify(target.id, 'follow_request', { requestId: request.id, from: publicUser(req.user) });
+    }
+    return { payload: { kind: 'follow_request', requestId: request.id, relation: await relationOf(me, target.id), user: publicUser(target) } };
+  }
+
+  await ensureFollow(me, target.id, source);
+  const relation = await relationOf(me, target.id);
+  if (!targetSettings.followNotifyMuted) {
+    await notify(target.id, relation === 'mutual' ? 'follow_back' : 'follow', { from: publicUser(req.user), via: source });
+  }
+  await audit(me, relation === 'mutual' ? 'follow_back' : 'follow', 'user', target.id, { source });
+  return { payload: { kind: 'follow', relation, user: publicUser(target) } };
+};
+
+exports.createFollow = h(async (req, res) => {
+  if (await guardWrite(req, res, { speech: true })) return undefined;
+  if (await guardSocialOn(req, res)) return undefined;
+  const body = req.body || {};
+  const username = body.username ? String(body.username).trim() : null;
+  const userId = body.userId ? parseInt(body.userId, 10) : null;
+  if (!username && !userId) return badRequest(res, '请提供 username');
+  const { target, targetSettings, error } = await resolveFollowTarget(req, { username, userId });
+  if (error === 'self') return badRequest(res, '不能关注自己');
+  if (error || !target) return notFound(res, '未找到可添加的用户');
+  const result = await performFollow(req, target, targetSettings, 'search');
+  if (result.error) {
+    return result.error.code === 403 ? forbidden(res, result.error.message) : badRequest(res, result.error.message);
+  }
+  return success(res, result.payload);
+});
+
+exports.deleteFollow = h(async (req, res) => {
+  const targetId = parseInt(req.params.userId, 10);
+  const removed = await removeFollowRow(req.userId, targetId);
+  // 取消待批准的关注请求（私密账号）
+  await FollowRequest.update(
+    { status: 'expired' },
+    { where: { from_id: req.userId, to_id: targetId, status: 'pending' } }
+  );
+  return success(res, { removed, relation: await relationOf(req.userId, targetId) });
+});
+
+// 移除关注者：对方不再关注我，不通知对方，7 天内不可再关注我
+exports.removeFollower = h(async (req, res) => {
+  const followerId = parseInt(req.params.userId, 10);
+  const removed = await removeFollowRow(followerId, req.userId, { cooldownDays: 7 });
+  return success(res, { removed, relation: await relationOf(req.userId, followerId) });
+});
+
+exports.approveFollowRequest = h(async (req, res) => {
+  if (await guardWrite(req, res)) return undefined;
+  if (await guardSocialOn(req, res)) return undefined;
+  const request = await FollowRequest.findOne({ where: { id: req.params.id, to_id: req.userId, status: 'pending' } });
+  if (!request) return notFound(res, '请求不存在或已处理');
+  if (request.expire_at && new Date(request.expire_at) <= new Date()) {
+    request.status = 'expired'; await request.save();
+    return badRequest(res, '请求已过期');
+  }
+  if (await blockedPair(req.userId, request.from_id)) return forbidden(res, '无法关注该用户');
+  request.status = 'approved'; await request.save();
+  await ensureFollow(request.from_id, req.userId, request.source || 'search');
+  const other = await User.findByPk(request.from_id, { attributes: ['id', 'nickname', 'avatar', 'username', 'signature'] });
+  await notify(request.from_id, 'follow_approved', { from: publicUser(req.user) });
+  return success(res, { approved: true, relation: await relationOf(req.userId, request.from_id), user: publicUser(other) });
+});
+
+exports.rejectFollowRequest = h(async (req, res) => {
+  const request = await FollowRequest.findOne({ where: { id: req.params.id, to_id: req.userId, status: 'pending' } });
+  if (!request) return notFound(res, '请求不存在或已处理');
+  request.status = 'rejected'; await request.save();
+  return success(res, { rejected: true });
+});
+
+const relationList = async (req, ids) => {
+  const userMap = await usersByIds(ids);
+  const [following, followers] = await Promise.all([followingIds(req.userId), followerIds(req.userId)]);
+  const followingSet = new Set(following);
+  const followerSet = new Set(followers);
+  return ids.map((uid) => ({
+    ...publicUser(userMap.get(uid)),
+    isMutual: followingSet.has(uid) && followerSet.has(uid),
+    iFollow: followingSet.has(uid),
+    followsMe: followerSet.has(uid)
+  }));
+};
+exports.listFollowing = h(async (req, res) => success(res, await relationList(req, await followingIds(req.userId))));
+exports.listFollowers = h(async (req, res) => success(res, await relationList(req, await followerIds(req.userId))));
+
+// ---- 旧好友接口垫片（旧版手机热更新未跟上时不报错，语义映射到关注模型） ----
 exports.createFriendRequest = h(async (req, res) => {
   if (await guardWrite(req, res, { speech: true })) return undefined;
   if (await guardSocialOn(req, res)) return undefined;
@@ -409,98 +669,79 @@ exports.createFriendRequest = h(async (req, res) => {
     if (!ownerSettings.socialEnabled || await isBanned(invite.owner_id)) return badRequest(res, '邀请码无效或已过期');
     if (invite.type === 'room') {
       const joined = await joinRoomByInvite(req, res, invite);
-      if (!joined) return undefined; // 响应已发出
-      invite.used_count += 1; await invite.save();
+      if (!joined) return undefined;
+      if (!joined.alreadyMember) { invite.used_count += 1; await invite.save(); }
       return success(res, joined);
     }
-    if (await areFriends(req.userId, invite.owner_id)) return conflict(res, '你们已经是好友了');
-    await makeFriends(req.userId, invite.owner_id);
+    // 存量好友码宽限：兑换 = 关注码主 + 通知码主回关，不再直达好友
+    const owner = await User.findByPk(invite.owner_id, {
+      attributes: ['id', 'nickname', 'avatar', 'username', 'signature', 'status']
+    });
+    if (!owner || owner.status === 'deleted') return badRequest(res, '邀请码无效或已过期');
+    const result = await performFollow(req, owner, ownerSettings, 'invite_grace');
+    if (result.error) return forbidden(res, result.error.message);
     invite.used_count += 1; await invite.save();
-    const owner = await User.findByPk(invite.owner_id, { attributes: ['id', 'nickname', 'avatar', 'username'] });
-    await notify(invite.owner_id, 'friend_accepted', { from: publicUser(req.user), via: 'invite_code' });
-    await audit(req.userId, 'friend_add_by_code', 'user', invite.owner_id, {});
-    return success(res, { kind: 'friend', friend: publicUser(owner) });
+    await audit(req.userId, 'follow_by_invite_grace', 'user', invite.owner_id, {});
+    return success(res, result.payload);
   }
 
   if (!username || typeof username !== 'string') return badRequest(res, '请提供 username 或邀请码');
-  const target = await User.findOne({
-    where: { username: username.trim() },
-    attributes: ['id', 'nickname', 'avatar', 'username', 'status']
-  });
-  // 未开启可被搜索/关社交/被拉黑一律同口径 404，不泄漏存在性
-  const notFoundUser = () => notFound(res, '未找到可添加的用户');
-  if (!target || target.status === 'deleted') return notFoundUser();
-  if (target.id === req.userId) return badRequest(res, '不能添加自己');
-  const targetSettings = await getSettings(target.id);
-  if (!targetSettings.socialEnabled || !targetSettings.discoverable) return notFoundUser();
-  if (await blockedPair(req.userId, target.id)) return notFoundUser();
-  if (await isBanned(target.id)) return notFoundUser();
-  if (await areFriends(req.userId, target.id)) return conflict(res, '你们已经是好友了');
-
-  const pending = await FriendRequest.findOne({
-    where: {
-      status: 'pending',
-      [Op.or]: [{ from_id: req.userId, to_id: target.id }, { from_id: target.id, to_id: req.userId }]
-    }
-  });
-  if (pending) {
-    return conflict(res, pending.from_id === req.userId ? '申请已发送，等待对方确认' : '对方已向你发送申请，请在待处理列表中确认');
-  }
-  const cooldownSince = new Date(Date.now() - 7 * 86400000);
-  const rejected = await FriendRequest.findOne({
-    where: { from_id: req.userId, to_id: target.id, status: 'rejected', updatedAt: { [Op.gt]: cooldownSince } }
-  });
-  if (rejected) return forbidden(res, '对方近期拒绝过你的申请，7 天内不能再次申请');
-  const pendingCount = await FriendRequest.count({ where: { from_id: req.userId, status: 'pending' } });
-  if (pendingCount >= 20) return forbidden(res, '待处理申请过多，请等待对方处理后再发送');
-
-  const request = await FriendRequest.create({
-    from_id: req.userId, to_id: target.id, message: msg, status: 'pending',
-    source: 'search', expire_at: new Date(Date.now() + 7 * 86400000)
-  });
-  await notify(target.id, 'friend_request', { requestId: request.id, from: publicUser(req.user), message: msg });
-  return success(res, { kind: 'request', requestId: request.id, user: publicUser(target) });
+  const { target, targetSettings, error } = await resolveFollowTarget(req, { username });
+  if (error === 'self') return badRequest(res, '不能添加自己');
+  if (error || !target) return notFound(res, '未找到可添加的用户');
+  const result = await performFollow(req, target, targetSettings, 'search');
+  if (result.error) return forbidden(res, result.error.message);
+  return success(res, result.payload);
 });
 
+// 旧「同意申请」= 回关；旧「拒绝」= 移除对方关注 + 冷静期
 exports.acceptFriendRequest = h(async (req, res) => {
   if (await guardWrite(req, res)) return undefined;
   if (await guardSocialOn(req, res)) return undefined;
+  const followReq = await FollowRequest.findOne({ where: { id: req.params.id, to_id: req.userId, status: 'pending' } });
+  if (followReq) {
+    req.params.id = followReq.id;
+    return exports.approveFollowRequest(req, res);
+  }
   const request = await FriendRequest.findOne({ where: { id: req.params.id, to_id: req.userId, status: 'pending' } });
   if (!request) return notFound(res, '申请不存在或已处理');
-  if (request.expire_at && new Date(request.expire_at) <= new Date()) {
-    request.status = 'expired'; await request.save();
-    return badRequest(res, '申请已过期');
-  }
   if (await blockedPair(req.userId, request.from_id)) return forbidden(res, '无法添加该用户');
-  await makeFriends(req.userId, request.from_id);
-  const other = await User.findByPk(request.from_id, { attributes: ['id', 'nickname', 'avatar', 'username'] });
-  await notify(request.from_id, 'friend_accepted', { from: publicUser(req.user) });
-  return success(res, { friend: publicUser(other) });
+  await ensureFollow(request.from_id, req.userId, 'migrated_request');
+  await ensureFollow(req.userId, request.from_id, 'search');
+  request.status = 'accepted'; request.migrated_at = new Date(); await request.save();
+  const other = await User.findByPk(request.from_id, { attributes: ['id', 'nickname', 'avatar', 'username', 'signature'] });
+  await notify(request.from_id, 'follow_back', { from: publicUser(req.user) });
+  return success(res, { friend: publicUser(other), relation: 'mutual' });
 });
 
 exports.rejectFriendRequest = h(async (req, res) => {
+  const followReq = await FollowRequest.findOne({ where: { id: req.params.id, to_id: req.userId, status: 'pending' } });
+  if (followReq) {
+    followReq.status = 'rejected'; await followReq.save();
+    return success(res, { rejected: true });
+  }
   const request = await FriendRequest.findOne({ where: { id: req.params.id, to_id: req.userId, status: 'pending' } });
   if (!request) return notFound(res, '申请不存在或已处理');
-  request.status = 'rejected';
-  await request.save();
+  request.status = 'rejected'; request.migrated_at = new Date(); await request.save();
+  await removeFollowRow(request.from_id, req.userId, { cooldownDays: 7 });
   return success(res, { rejected: true });
 });
 
+// 旧「删好友」= 取关（单方面即时生效，不通知对方；互关随之解除）
 exports.deleteFriend = h(async (req, res) => {
   const otherId = parseInt(req.params.userId, 10);
-  const [low, high] = pairOf(req.userId, otherId);
-  const row = await Friendship.findOne({ where: { user_low_id: low, user_high_id: high, status: 'active' } });
-  if (!row) return notFound(res, '好友关系不存在');
-  row.status = 'removed';
-  await row.save();
-  return success(res, { removed: true });
+  const removed = await removeFollowRow(req.userId, otherId);
+  if (!removed) return notFound(res, '关注关系不存在');
+  return success(res, { removed: true, relation: await relationOf(req.userId, otherId) });
 });
 
 exports.listFriends = h(async (req, res) => {
   const fids = await friendIds(req.userId);
   const userMap = await usersByIds(fids);
   const friends = [];
-  for (const fid of fids) friends.push(await friendSummary(req.userId, fid, userMap));
+  for (const fid of fids) {
+    friends.push({ ...(await friendSummary(req.userId, fid, userMap)), isMutual: true, iFollow: true, followsMe: true });
+  }
   return success(res, friends);
 });
 
@@ -508,12 +749,190 @@ exports.getFriendToday = h(async (req, res) => {
   const otherId = parseInt(req.params.userId, 10);
   if (otherId !== req.userId) {
     if (await blockedPair(req.userId, otherId)) return notFound(res, '用户不存在');
-    if (!(await areFriends(req.userId, otherId))) return forbidden(res, '你们还不是好友');
+    if (!(await areFriends(req.userId, otherId))) return forbidden(res, '你们还不是互关好友');
   }
-  const other = await User.findByPk(otherId, { attributes: ['id', 'nickname', 'avatar', 'username'] });
+  const other = await User.findByPk(otherId, { attributes: ['id', 'nickname', 'avatar', 'username', 'signature'] });
   if (!other) return notFound(res, '用户不存在');
   const cards = await cardsForUser(otherId, 'friend');
   return success(res, { user: publicUser(other), cards });
+});
+
+// ================= 成长主页（G-P0 骨架：头部/计数/身份卡/本周成果，服务端授权裁决） =================
+// 连续天数：任意习惯打卡日集合的连续段（今天未打则从昨天起算，不清零展示）
+const streakStats = async (userId) => {
+  const habits = await Habit.findAll({ where: { user_id: userId }, attributes: ['id'] });
+  if (!habits.length) return { currentStreak: 0, longestStreak: 0, heatmap: [] };
+  const today = todayKey();
+  const from = addDays(today, -370);
+  const checkins = await HabitCheckIn.findAll({
+    where: { habit_id: { [Op.in]: habits.map((x) => x.id) }, date: { [Op.between]: [from, today] } },
+    attributes: ['date']
+  });
+  const days = new Set(checkins.map((c) => String(c.date).slice(0, 10)));
+  const countByDay = new Map();
+  for (const c of checkins) {
+    const d = String(c.date).slice(0, 10);
+    countByDay.set(d, (countByDay.get(d) || 0) + 1);
+  }
+  let cursor = days.has(today) ? today : addDays(today, -1);
+  let currentStreak = 0;
+  while (days.has(cursor)) { currentStreak += 1; cursor = addDays(cursor, -1); }
+  let longestStreak = 0; let run = 0; let prev = null;
+  for (const d of [...days].sort()) {
+    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
+    longestStreak = Math.max(longestStreak, run);
+    prev = d;
+  }
+  const heatmap = Array.from({ length: 84 }, (_, i) => {
+    const date = addDays(today, i - 83);
+    return { date, count: countByDay.get(date) || 0 };
+  });
+  return { currentStreak, longestStreak: Math.max(longestStreak, currentStreak), heatmap };
+};
+
+// 本周真实成果（L2 系统聚合，不可改）：专注/复习/习惯/计划块
+const weeklyStats = async (userId) => {
+  const today = todayKey();
+  const { startDate, endDate } = weekRange(today);
+  const [sessions, cards, habits, planDone] = await Promise.all([
+    PomodoroSession.findAll({
+      where: {
+        user_id: userId, status: 'completed',
+        started_at: { [Op.between]: [dayStartUtc(startDate), dayEndUtc(endDate)] }
+      },
+      attributes: ['focus_duration_minutes', 'completed_pomodoros', 'started_at']
+    }),
+    ReviewCard.findAll({ where: { user_id: userId }, attributes: ['review_history'] }),
+    Habit.findAll({ where: { user_id: userId }, attributes: ['id', 'frequency', 'target'] }),
+    ScheduleBlock.count({
+      where: { user_id: userId, scheduled_date: { [Op.between]: [startDate, endDate] }, status: 'completed' }
+    })
+  ]);
+  let focusMinutes = 0;
+  for (const s of sessions) {
+    focusMinutes += (Number(s.focus_duration_minutes) || 0) * (Number(s.completed_pomodoros) || 0);
+  }
+  focusMinutes = Math.min(focusMinutes, 720 * 7);
+  let reviewTotal = 0; let reviewCorrect = 0;
+  for (const c of cards) {
+    const hist = Array.isArray(c.review_history) ? c.review_history : [];
+    for (const e of hist) {
+      const d = String(e?.date || '').slice(0, 10);
+      if (d >= startDate && d <= endDate) {
+        reviewTotal += 1;
+        if (e.correct === true || (e.grade && e.grade !== 'again')) reviewCorrect += 1;
+      }
+    }
+  }
+  let habitCheckins = 0; let habitTarget = 0;
+  if (habits.length) {
+    habitCheckins = await HabitCheckIn.count({
+      where: { habit_id: { [Op.in]: habits.map((x) => x.id) }, date: { [Op.between]: [startDate, endDate] } }
+    });
+    habitTarget = habits.reduce(
+      (sum, x) => sum + (x.frequency === 'weekly' ? (Number(x.target) || 1) : 7), 0
+    );
+  }
+  return {
+    weekStart: startDate, weekEnd: endDate,
+    focusMinutes, reviewTotal, reviewCorrect,
+    reviewAccuracy: reviewTotal ? Math.round((reviewCorrect / reviewTotal) * 100) : null,
+    habitCheckins, habitTarget, planBlocksDone: planDone
+  };
+};
+
+// audience 授权判定：none 谁都不给 / mutual 只互关 / follower 关注者（含互关）
+const audienceAllows = (audience, relation) => {
+  if (relation === 'self') return true;
+  if (audience === 'mutual') return relation === 'mutual';
+  if (audience === 'follower') return relation === 'mutual' || relation === 'following';
+  return false;
+};
+
+const buildProfile = async (viewerId, target) => {
+  const relation = await relationOf(viewerId, target.id);
+  const isSelf = relation === 'self';
+  const settings = await getSettings(target.id);
+  const payload = settingsPayload(settings);
+  const base = {
+    user: publicUser(target),
+    relation,
+    isSelf,
+    socialEnabled: payload.socialEnabled,
+    privateAccount: payload.privateAccount
+  };
+  if (isSelf) {
+    base.settings = payload;
+    base.notificationsUnread = await SocialNotification.count({ where: { user_id: viewerId, read_at: null } });
+  }
+  // 社交未开启：他人只见头部+关系（无计数/数据）；自己全量
+  if (!isSelf && !payload.socialEnabled) return base;
+  // 关系计数公开显数字（老大拍板）
+  base.counts = await relationCounts(target.id);
+  if (!isSelf) {
+    base.followRequestPending = Boolean(await FollowRequest.findOne({
+      where: { from_id: viewerId, to_id: target.id, status: 'pending' }
+    }));
+  }
+  // 未授权字段整块不下发
+  if (audienceAllows(payload.profileStreakAudience, relation)) {
+    base.identity = await streakStats(target.id);
+  }
+  if (audienceAllows(payload.profileWeeklyAudience, relation)) {
+    base.weekly = await weeklyStats(target.id);
+  }
+  if (relation === 'mutual' || isSelf) {
+    base.habitCards = await cardsForUser(target.id, 'friend');
+  } else if (relation === 'following') {
+    // 单向关注只看对方授权给关注者的卡
+    base.habitCards = await cardsForUser(target.id, 'follower');
+  }
+  const shareRows = await Share.findAll({
+    where: { author_id: target.id, revoked_at: null },
+    order: [['createdAt', 'DESC']], limit: 50
+  });
+  const visibleShares = [];
+  for (const share of shareRows) {
+    if (await canViewShare(share, viewerId)) visibleShares.push(share);
+  }
+  if (visibleShares.length) {
+    const audiences = await ShareAudience.findAll({ where: { share_id: { [Op.in]: visibleShares.map((x) => x.id) } } });
+    const audienceByShare = new Map(audiences.map((a) => [a.share_id, a]));
+    const userMap = await usersByIds([target.id]);
+    base.shares = [];
+    for (const share of visibleShares) {
+      base.shares.push(await sharePayload(share, viewerId, userMap, audienceByShare.get(share.id)));
+    }
+  } else {
+    base.shares = [];
+  }
+  return base;
+};
+
+exports.getMyProfile = h(async (req, res) => {
+  const me = await User.findByPk(req.userId, {
+    attributes: ['id', 'nickname', 'avatar', 'username', 'signature', 'status']
+  });
+  if (!me) return notFound(res, '用户不存在');
+  return success(res, await buildProfile(req.userId, me));
+});
+
+exports.getUserProfile = h(async (req, res) => {
+  const username = String(req.params.username || '').trim();
+  const target = await User.findOne({
+    where: { username },
+    attributes: ['id', 'nickname', 'avatar', 'username', 'signature', 'status']
+  });
+  if (!target || target.status === 'deleted') return notFound(res, '未找到可添加的用户');
+  if (target.id === req.userId) return success(res, await buildProfile(req.userId, target));
+  if (await blockedPair(req.userId, target.id)) return notFound(res, '未找到可添加的用户');
+  const relation = await relationOf(req.userId, target.id);
+  const settings = await getSettings(target.id);
+  // 无关系且不可被搜索/关社交/被封：与不存在同口径
+  if (relation === 'stranger' && (!settings.socialEnabled || !settings.discoverable || await isBanned(target.id))) {
+    return notFound(res, '未找到可添加的用户');
+  }
+  return success(res, await buildProfile(req.userId, target));
 });
 
 // ================= 习惯可见性 =================
@@ -537,6 +956,7 @@ exports.listHabitVisibility = h(async (req, res) => {
     target: habit.target,
     visibility: {
       friend: visibilityPayload(byKey.get(`${habit.id}:friend`)),
+      follower: visibilityPayload(byKey.get(`${habit.id}:follower`)),
       room: visibilityPayload(byKey.get(`${habit.id}:room`))
     }
   })));
@@ -548,7 +968,7 @@ exports.putHabitVisibility = h(async (req, res) => {
   if (!habit) return notFound(res, '习惯不存在');
   const body = req.body || {};
   const audience = body.audience;
-  if (!['friend', 'room'].includes(audience)) return badRequest(res, 'audience 必须是 friend 或 room');
+  if (!['friend', 'follower', 'room'].includes(audience)) return badRequest(res, 'audience 必须是 friend、follower 或 room');
   if (body.enabled === false) {
     await HabitVisibility.destroy({ where: { habit_id: habitId, audience } });
     return success(res, { habitId, audience, enabled: false });
@@ -617,9 +1037,20 @@ exports.createBlock = h(async (req, res) => {
     where: { blocker_id: req.userId, blocked_id: targetId },
     defaults: { blocker_id: req.userId, blocked_id: targetId }
   });
-  // 拉黑自动解除好友、取消待处理申请（双向不可见，不通知对方）
+  // 拉黑自动解除双向关注、取消待处理请求（双向不可见，不通知对方）
   const [low, high] = pairOf(req.userId, targetId);
   await Friendship.update({ status: 'removed' }, { where: { user_low_id: low, user_high_id: high } });
+  await Follow.update(
+    { status: 'removed', cooldown_until: null },
+    { where: { [Op.or]: [
+      { follower_id: req.userId, followee_id: targetId },
+      { follower_id: targetId, followee_id: req.userId }
+    ] } }
+  );
+  await FollowRequest.update(
+    { status: 'rejected' },
+    { where: { status: 'pending', [Op.or]: [{ from_id: req.userId, to_id: targetId }, { from_id: targetId, to_id: req.userId }] } }
+  );
   await FriendRequest.update(
     { status: 'rejected' },
     { where: { status: 'pending', [Op.or]: [{ from_id: req.userId, to_id: targetId }, { from_id: targetId, to_id: req.userId }] } }
@@ -949,6 +1380,7 @@ const canViewShare = async (share, viewerId) => {
   const audience = await shareAudienceOf(share.id);
   if (!audience) return false;
   if (audience.audience_type === 'friend_all') return areFriends(viewerId, share.author_id);
+  if (audience.audience_type === 'follower_all') return isFollowing(viewerId, share.author_id);
   if (audience.audience_type === 'user') return audience.audience_id === viewerId;
   if (audience.audience_type === 'room') {
     const member = await RoomMember.findOne({
@@ -992,7 +1424,7 @@ exports.createShare = h(async (req, res) => {
   const body = req.body || {};
   const { type, audienceType } = body;
   if (!['achievement', 'weekly', 'note_snippet'].includes(type)) return badRequest(res, 'type 不合法');
-  if (!['friend_all', 'room', 'user'].includes(audienceType)) return badRequest(res, 'audienceType 不合法');
+  if (!['friend_all', 'follower_all', 'room', 'user', 'self'].includes(audienceType)) return badRequest(res, 'audienceType 不合法');
   const title = String(body.title || '').trim().slice(0, 100);
   const text = String(body.body || '').trim();
   if (!title || !text) return badRequest(res, '标题和内容不能为空');
@@ -1009,7 +1441,7 @@ exports.createShare = h(async (req, res) => {
     if (!member) return forbidden(res, '你不是该房间成员，不能分享到该房间');
   } else if (audienceType === 'user') {
     audienceId = parseInt(body.audienceId, 10);
-    if (!audienceId || !(await areFriends(req.userId, audienceId))) return forbidden(res, '只能分享给好友');
+    if (!audienceId || !(await areFriends(req.userId, audienceId))) return forbidden(res, '只能分享给互关好友');
     if (await blockedPair(req.userId, audienceId)) return forbidden(res, '无法分享给该用户');
   }
   const settings = await getSettings(req.userId);
@@ -1023,7 +1455,9 @@ exports.createShare = h(async (req, res) => {
     expire_at: body.expireDays ? new Date(Date.now() + clampInt(body.expireDays, 1, 365, 30) * 86400000) : null
   });
   const audience = await ShareAudience.create({
-    share_id: share.id, audience_type: audienceType, audience_id: audienceId
+    share_id: share.id,
+    audience_type: audienceType === 'self' ? 'user' : audienceType,
+    audience_id: audienceType === 'self' ? req.userId : audienceId
   });
   await audit(req.userId, 'share_create', 'share', share.id, { type, audienceType });
   const userMap = await usersByIds([req.userId]);
@@ -1035,10 +1469,12 @@ exports.listShares = h(async (req, res) => {
   const fids = await friendIds(me);
   const myRoomIds = (await RoomMember.findAll({ where: { user_id: me, status: 'active' }, attributes: ['room_id'] }))
     .map((m) => m.room_id);
+  const following = await followingIds(me);
   const audienceWhere = [
     { audience_type: 'user', audience_id: me },
     ...(myRoomIds.length ? [{ audience_type: 'room', audience_id: { [Op.in]: myRoomIds } }] : []),
-    ...(fids.length ? [{ audience_type: 'friend_all' }] : [])
+    ...(fids.length ? [{ audience_type: 'friend_all' }] : []),
+    ...(following.length ? [{ audience_type: 'follower_all' }] : [])
   ];
   const audiences = await ShareAudience.findAll({ where: { [Op.or]: audienceWhere } });
   const audienceByShare = new Map(audiences.map((a) => [a.share_id, a]));

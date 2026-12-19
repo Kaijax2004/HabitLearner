@@ -26,10 +26,17 @@ const routes = [
   { path: '/habit/create', name: 'HabitCreate', component: () => import('@/views/HabitFormView.vue'), meta: { requiresAuth: true } },
   { path: '/habit/:id', name: 'HabitDetail', component: () => import('@/views/HabitDetailView.vue'), meta: { requiresAuth: true } },
   { path: '/habit/:id/edit', name: 'HabitEdit', component: () => import('@/views/HabitFormView.vue'), meta: { requiresAuth: true } },
-  { path: '/profile', name: 'Profile', component: () => import('@/views/ProfileView.vue'), meta: { requiresAuth: true, loadingText: '正在加载个人中心' } },
-  { path: '/profile/appearance', name: 'AppearanceSettings', component: () => import('@/views/AppearanceSettingsView.vue'), meta: { requiresAuth: true } },
-  { path: '/profile/ai-providers', name: 'AiProviderSettings', component: () => import('@/views/AiProviderSettingsView.vue'), meta: { requiresAuth: true } },
-  { path: '/profile/pet-settings', name: 'PetSettings', component: () => import('@/views/PetSettingsView.vue'), meta: { requiresAuth: true } },
+  // G-P0：/profile 成长主页，/u/:username 他人主页，/settings 统一设置中心（原「我的」全部收编）
+  { path: '/profile', name: 'Profile', component: () => import('@/views/GrowthProfileView.vue'), meta: { requiresAuth: true, loadingText: '正在加载成长主页' } },
+  { path: '/u/:username', name: 'UserProfile', component: () => import('@/views/GrowthProfileView.vue'), meta: { requiresAuth: true, loadingText: '正在加载成长主页' } },
+  { path: '/settings', name: 'Settings', component: () => import('@/views/ProfileView.vue'), meta: { requiresAuth: true, loadingText: '正在加载设置' } },
+  { path: '/settings/appearance', name: 'AppearanceSettings', component: () => import('@/views/AppearanceSettingsView.vue'), meta: { requiresAuth: true } },
+  { path: '/settings/ai', name: 'AiProviderSettings', component: () => import('@/views/AiProviderSettingsView.vue'), meta: { requiresAuth: true } },
+  { path: '/settings/pet', name: 'PetSettings', component: () => import('@/views/PetSettingsView.vue'), meta: { requiresAuth: true } },
+  // 旧深链保留一版重定向
+  { path: '/profile/appearance', redirect: '/settings/appearance' },
+  { path: '/profile/ai-providers', redirect: '/settings/ai' },
+  { path: '/profile/pet-settings', redirect: '/settings/pet' },
   { path: '/admin/users', name: 'AdminUsers', component: () => import('@/views/AdminUsersView.vue'), meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/guide', name: 'UsageGuide', component: () => import('@/views/UsageGuideView.vue'), meta: { requiresAuth: true } },
   { path: '/feedback', name: 'Feedback', component: () => import('@/views/FeedbackView.vue'), meta: { requiresAuth: true } },
@@ -69,6 +76,10 @@ router.beforeEach(async (to, from) => {
 
   if (to.path === '/') {
     return authStore.isAuthenticated ? { path: '/dashboard' } : true
+  }
+
+  if (to.path === '/profile' && to.query.panel) {
+    return { path: '/settings', query: to.query }
   }
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
@@ -117,7 +128,9 @@ const routeTitles = {
   ReviewCards: '复习｜习知',
   Insights: '洞察｜习知',
   Social: '社交｜习知',
-  Profile: '个人中心｜习知',
+  Profile: '成长主页｜习知',
+  UserProfile: '成长主页｜习知',
+  Settings: '设置｜习知',
   UsageGuide: '使用指南｜习知',
   NotFound: '页面不存在｜习知 HabitLearner'
 }

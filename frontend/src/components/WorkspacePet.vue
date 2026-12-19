@@ -1479,7 +1479,7 @@ const submitQuestion = async () => {
         providerStatus.value = 'not_configured'
         messages.value.push({ id: createMessageId(), role: 'assistant', content: '尚未配置 小安 能力。请先到“我的”页面进入 小安 模型引擎配置。' })
         lastActions.value = [
-          { type: 'open_profile', label: '前往配置', title: '小安 模型引擎配置', payload: { to: '/profile/ai-providers' } }
+          { type: 'open_profile', label: '前往配置', title: '小安 模型引擎配置', payload: { to: '/settings/ai' } }
         ]
         sendState('failed', 1300, '需要配置')
         return

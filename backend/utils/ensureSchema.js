@@ -228,6 +228,11 @@ const ensureAuthSchema = async (sequelize) => {
       allowNull: true
     }, userColumns);
 
+    await addColumnIfMissing(queryInterface, 'users', 'signature', {
+      type: DataTypes.STRING(120),
+      allowNull: true
+    }, userColumns);
+
     await addColumnIfMissing(queryInterface, 'users', 'email_verified_at', {
       type: DataTypes.DATE,
       allowNull: true
@@ -1147,6 +1152,99 @@ const ensureSocialTables = async () => {
   }
 };
 
+// sqlite 存量表 ENUM 是 CHECK 约束，扩值需重建表（MySQL 走 MODIFY COLUMN）
+const rebuildSqliteTableIfCheckLacks = async (sequelize, table, needle) => {
+  if (sequelize.getDialect() !== 'sqlite') return;
+  const [rows] = await sequelize.query(
+    "SELECT sql FROM sqlite_master WHERE type='table' AND name = ?", { replacements: [table] }
+  );
+  const ddl = rows?.[0]?.sql || '';
+  if (!ddl || ddl.includes(needle)) return;
+  const qi = sequelize.getQueryInterface();
+  const columns = await qi.describeTable(table);
+  const colNames = Object.keys(columns);
+  const colList = colNames.map((c) => `\`${c}\``).join(', ');
+  // 去掉旧 CHECK 的 DDL：把 CHECK(...) 段整体移除后建新表再搬数据
+  const stripped = ddl
+    .replace(/CHECK\s*\([^)]*\)/gi, '')
+    .replace(new RegExp(`CREATE TABLE (IF NOT EXISTS )?[\`"]?${table}[\`"]?`, 'i'), `CREATE TABLE \`${table}__gp0\``)
+    .replace(/,\s*,/g, ',').replace(/,\s*\)/g, ')');
+  await sequelize.query(stripped);
+  await sequelize.query(`INSERT INTO \`${table}__gp0\` (${colList}) SELECT ${colList} FROM \`${table}\``);
+  await sequelize.query(`DROP TABLE \`${table}\``);
+  await sequelize.query(`ALTER TABLE \`${table}__gp0\` RENAME TO \`${table}\``);
+};
+
+// G-P0 关注模型迁移：加列/扩枚举 + 存量好友→双向关注、待处理申请→单向关注。
+// migrated_at 标记保证幂等：迁移后取关不会在重启时被复活；旧表只读保留作回滚。
+const ensureSocialFollowSchema = async (sequelize) => {
+  const qi = sequelize.getQueryInterface();
+  if (await tableExists(qi, 'social_settings')) {
+    const cols = await qi.describeTable('social_settings');
+    await addColumnIfMissing(qi, 'social_settings', 'privateAccount', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, cols);
+    await addColumnIfMissing(qi, 'social_settings', 'followNotifyMuted', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, cols);
+    await addColumnIfMissing(qi, 'social_settings', 'profileStreakAudience', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'mutual' }, cols);
+    await addColumnIfMissing(qi, 'social_settings', 'profileWeeklyAudience', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }, cols);
+  }
+  for (const table of ['friendships', 'friend_requests']) {
+    if (await tableExists(qi, table)) {
+      const cols = await qi.describeTable(table);
+      await addColumnIfMissing(qi, table, 'migrated_at', { type: DataTypes.DATE, allowNull: true }, cols);
+    }
+  }
+  if (isMysqlLike(sequelize)) {
+    if (await tableExists(qi, 'habit_visibility')) {
+      await sequelize.query("ALTER TABLE `habit_visibility` MODIFY COLUMN `audience` ENUM('friend','room','follower') NOT NULL");
+    }
+    if (await tableExists(qi, 'share_audiences')) {
+      await sequelize.query("ALTER TABLE `share_audiences` MODIFY COLUMN `audience_type` ENUM('friend_all','follower_all','room','user') NOT NULL");
+    }
+  } else {
+    await rebuildSqliteTableIfCheckLacks(sequelize, 'habit_visibility', 'follower');
+    await rebuildSqliteTableIfCheckLacks(sequelize, 'share_audiences', 'follower_all');
+    if (await tableExists(qi, 'habit_visibility')) {
+      await ensureIndexIfMissing(qi, 'habit_visibility', ['habit_id', 'audience'], { unique: true });
+      await ensureIndexIfMissing(qi, 'habit_visibility', ['user_id', 'audience']);
+    }
+    if (await tableExists(qi, 'share_audiences')) {
+      await ensureIndexIfMissing(qi, 'share_audiences', ['share_id']);
+      await ensureIndexIfMissing(qi, 'share_audiences', ['audience_type', 'audience_id']);
+    }
+  }
+
+  const { Follow, Friendship, FriendRequest, UserBlock } = require('../models/social');
+  const { Op } = require('sequelize');
+  const blocked = new Set(
+    (await UserBlock.findAll({ attributes: ['blocker_id', 'blocked_id'] }))
+      .flatMap((b) => [`${b.blocker_id}:${b.blocked_id}`, `${b.blocked_id}:${b.blocker_id}`])
+  );
+  const ensureFollowRow = async (followerId, followeeId, source) => {
+    if (!followerId || !followeeId || followerId === followeeId) return;
+    if (blocked.has(`${followerId}:${followeeId}`)) return;
+    const [row] = await Follow.findOrCreate({
+      where: { follower_id: followerId, followee_id: followeeId },
+      defaults: { follower_id: followerId, followee_id: followeeId, status: 'active', source }
+    });
+    if (row.status !== 'active' && !row.cooldown_until) { row.status = 'active'; row.source = source; await row.save(); }
+  };
+  const legacyFriends = await Friendship.findAll({ where: { status: 'active', migrated_at: null } });
+  for (const f of legacyFriends) {
+    await ensureFollowRow(f.user_low_id, f.user_high_id, 'migrated_friend');
+    await ensureFollowRow(f.user_high_id, f.user_low_id, 'migrated_friend');
+    f.migrated_at = new Date(); await f.save();
+  }
+  const legacyRequests = await FriendRequest.findAll({
+    where: { status: 'pending', migrated_at: null, [Op.or]: [{ expire_at: null }, { expire_at: { [Op.gt]: new Date() } }] }
+  });
+  for (const r of legacyRequests) {
+    await ensureFollowRow(r.from_id, r.to_id, 'migrated_request');
+    r.migrated_at = new Date(); await r.save();
+  }
+  // 已过期/已处理但未标记的旧申请也打标记，避免以后被误迁移
+  await FriendRequest.update({ migrated_at: new Date() }, { where: { migrated_at: null, status: { [Op.ne]: 'pending' } } });
+  await Friendship.update({ migrated_at: new Date() }, { where: { migrated_at: null, status: { [Op.ne]: 'active' } } });
+};
+
 const ensureSchema = async (sequelize) => {
   await ensurePlanSchema(sequelize);
   await ensureHabitSchema(sequelize);
@@ -1162,6 +1260,7 @@ const ensureSchema = async (sequelize) => {
   await ensureBootstrapSnapshotTables(sequelize);
   await ensureArchiveTables(sequelize);
   await ensureSocialTables();
+  await ensureSocialFollowSchema(sequelize);
   await ensurePerformanceIndexes(sequelize);
 };
 

@@ -1,7 +1,7 @@
 import api from './index.js'
 
 // 社交接口（/api/social，响应 { success, data }；api 层已拼 API_BASE_URL 并带 token）
-// 设计稿：goals/habitlearner/files/social-design-v1.md
+// 设计稿：social-design-v2.md + social-growth-profile-design-v3.md（G-P0 关注模型）
 // 原则：默认私密、逐项授权；证据由服务端生成，前端只展示不提交证据数值。
 
 const enc = (value) => encodeURIComponent(String(value))
@@ -90,3 +90,14 @@ export const createReport = (payload) => api.post('/social/reports', payload)
 export const getSocialNotifications = () => api.get('/social/notifications')
 export const markSocialNotificationsRead = () => api.post('/social/notifications/read', {})
 export const getSocialContact = () => api.get('/social/contact')
+
+// —— G-P0 关注模型 / 成长主页 ——
+// 用户名精确搜索（昵称不可搜）；关注即时生效，私密账号转为待批准请求
+export const searchSocialUser = (username) => api.get(`/social/search?username=${enc(username)}`)
+export const followUser = ({ username, userId } = {}) => api.post('/social/follows', { username, userId })
+export const unfollowUser = (userId) => api.delete(`/social/follows/${enc(userId)}`)
+export const removeFollower = (userId) => api.delete(`/social/followers/${enc(userId)}`)
+export const approveFollowRequest = (requestId) => api.post(`/social/follow-requests/${enc(requestId)}/approve`, {})
+export const rejectFollowRequest = (requestId) => api.post(`/social/follow-requests/${enc(requestId)}/reject`, {})
+export const getMyGrowthProfile = () => api.get('/social/profile/me')
+export const getUserGrowthProfile = (username) => api.get(`/social/profile/${enc(username)}`)

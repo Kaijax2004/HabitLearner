@@ -14,6 +14,7 @@ const fetchCompat = require('../utils/fetchCompat');
 const { getRequestIp, resolveRequestLocation } = require('../utils/ipLocation');
 const objectStorage = require('../utils/objectStorage');
 const { ensureNewUserDefaults, WELCOME_NEXT_ACTION } = require('../utils/newUserDefaults');
+const { checkContent } = require('../utils/contentFilter');
 const { safeFetch } = require('../utils/ssrf');
 
 const VERIFY_CODE_TYPES = new Set(['password_change', 'password_reset', 'email_verify', 'email_login', 'email_bind', 'email_unbind', 'account_delete', 'other']);
@@ -298,6 +299,7 @@ const buildUserPayload = (user, req = null) => {
     id: user.id,
     username: user.username || null,
     nickname: user.nickname || null,
+    signature: user.signature || null,
     name: user.nickname || user.username || null,
     displayName: buildDisplayName(user),
     email: emailBound ? user.email : null,
@@ -851,9 +853,20 @@ exports.updateProfile = async (req, res, next) => {
       return badRequest(res, '用户名是唯一身份铭牌，注册完成后不可修改');
     }
 
+    // 昵称可重名、不做唯一校验；用户名唯一不可改（上方已拦）
     const nickname = String(req.body.nickname || req.body.displayName || req.body.name || '').trim();
     if (nickname) {
+      const nickCheck = checkContent(nickname);
+      if (!nickCheck.ok) return badRequest(res, nickCheck.reason);
       user.nickname = nickname.slice(0, 120);
+    }
+    if (req.body.signature !== undefined) {
+      const signature = String(req.body.signature || '').trim();
+      if (signature) {
+        const sigCheck = checkContent(signature);
+        if (!sigCheck.ok) return badRequest(res, sigCheck.reason);
+      }
+      user.signature = signature ? signature.slice(0, 120) : null;
     }
 
     if (req.file) {

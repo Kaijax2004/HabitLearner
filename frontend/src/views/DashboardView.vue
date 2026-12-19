@@ -69,7 +69,7 @@
           @open-captures="goToCaptures"
           @open-review="goToReview"
           @ask-ai="generateTodayAiAdvice"
-          @configure-ai="router.push('/profile/ai-providers')"
+          @configure-ai="router.push('/settings/ai')"
         />
       </section>
       <div id="rescue-panel"><KillerPanel /></div>

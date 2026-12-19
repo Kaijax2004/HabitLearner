@@ -21,7 +21,7 @@
           <div class="guide-actions">
             <router-link class="workbench-primary" to="/dashboard">从今日开始</router-link>
             <router-link class="workbench-secondary" to="/plan">打开计划</router-link>
-            <router-link class="workbench-secondary" to="/profile/ai-providers">配置 小安</router-link>
+            <router-link class="workbench-secondary" to="/settings/ai">配置 小安</router-link>
           </div>
         </div>
         <div class="guide-hero-card">
@@ -195,7 +195,7 @@ const quickStart = [
     title: '配置 小安',
     description: '小安 不是模型本身。配置模型引擎后，它会把上下文、记忆、决策规则和确认执行网关编排起来。',
     action: '配置 小安',
-    to: '/profile/ai-providers'
+    to: '/settings/ai'
   },
   {
     index: '04',
@@ -285,7 +285,7 @@ const guideSections = [
     kicker: 'Agent',
     description: '小安 是习知里的个人工作流智能体，不替代模型，而是把模型、上下文、记忆、决策规则和真实执行动作编排成每天可用的行动系统。',
     links: [
-      { label: '小安 模型引擎', to: '/profile/ai-providers' }
+      { label: '小安 模型引擎', to: '/settings/ai' }
     ],
     features: [
       {
@@ -366,8 +366,8 @@ const guideSections = [
     description: '我的页面是控制中心，负责账户、安全、AI、外观、通知声音、宠物和数据出口。',
     links: [
       { label: '我的', to: '/profile' },
-      { label: '外观主题', to: '/profile/appearance' },
-      { label: '宠物设置', to: '/profile/pet-settings' }
+      { label: '外观主题', to: '/settings/appearance' },
+      { label: '宠物设置', to: '/settings/pet' }
     ],
     features: [
       {
