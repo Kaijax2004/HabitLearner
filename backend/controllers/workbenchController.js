@@ -192,6 +192,28 @@ exports.organizeCapture = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 
+
+// 批量预选目的地：一次给多条收集出建议（AI 优先、规则兜底），前端一键确认归档。
+exports.batchOrganizeCaptures = async (req, res, next) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
+    if (!ids.length) return res.status(400).json({ success: false, error: '没有要整理的收集', code: 400 });
+    const caps = await QuickCapture.findAll({ where: { id: { [Op.in]: ids }, user_id: req.userId, status: 'pending' } });
+    const items = [];
+    for (const cap of caps) {
+      const saved = cap.metadata?.organize;
+      if (saved?.destination && !req.body.refresh) { items.push({ captureId: cap.id, ...saved }); continue; }
+      let result = await tryAiJson(req.userId, `把这条收集分类，只输出JSON {"category":"learning|task|habit|reflection|note|idea","destination":"plan|note|memo|habit|review|archive","reason":"一句话"}。内容：${cap.content}`).catch(() => null);
+      const source = result?.destination ? 'ai' : 'rule';
+      if (!result?.destination) result = ruleClassify(cap.content, cap.type);
+      cap.metadata = { ...(cap.metadata || {}), organize: { ...result, source, at: new Date().toISOString() } };
+      await cap.save();
+      items.push({ captureId: cap.id, ...result, source });
+    }
+    ok(res, { items, count: items.length }, `已为 ${items.length} 条预选目的地，确认即可归档`);
+  } catch (e) { next(e); }
+};
+
 // 手动建卡：无 AI 也能用，自己写问题+答案（明天首次到期）
 exports.createManualReviewCard = async (req, res, next) => {
   try {
@@ -320,14 +342,27 @@ exports.answerReviewCard = async (req, res, next) => {
     card.ease = Math.max(1.3, Math.min(2.8, card.ease + (correct ? 0.1 : -0.2)));
     card.next_review_date = addDays(dayKey(), card.interval_days);
     await card.save();
+    // 错题回流：答错自动在明日排一块 15 分钟补强（同卡同日只排一块，重复答不堆块）
+    let reinforcement = null;
+    if (!correct) {
+      const tomorrow = addDays(dayKey(), 1);
+      const title = `补强复习：${String(card.title || card.question || '复习卡').slice(0, 80)}`;
+      const existing = await ScheduleBlock.findOne({ where: { user_id: req.userId, scheduled_date: tomorrow, title, status: 'scheduled' } });
+      reinforcement = existing || await ScheduleBlock.create({
+        user_id: req.userId, source_type: 'manual', title,
+        scheduled_date: tomorrow, duration_minutes: 15, status: 'scheduled'
+      });
+      invalidateUserCache(req.userId);
+    }
     const remainingDue = await ReviewCard.count({ where: { user_id: req.userId, next_review_date: { [Op.lte]: dayKey() } } }).catch(() => 0);
     ok(res, {
       ...card.toJSON(), remainingDue,
+      reinforcement: reinforcement ? { id: reinforcement.id, title: reinforcement.title, scheduled_date: String(reinforcement.scheduled_date).slice(0, 10), duration_minutes: reinforcement.duration_minutes } : null,
       accuracy: card.review_count ? Math.round(card.correct_count / card.review_count * 100) : 0,
       nextAction: remainingDue
         ? nextAction('review_cards', `继续复习剩下的 ${remainingDue} 张`, '/review-cards', '一口气清完，今天就不用惦记了。')
         : nextAction('focus', '复习清零，去专注一块', '/focus', '或者写一句复盘收口今天。')
-    }, correct ? `记住了，下次 ${card.next_review_date} 再复习` : '没记住也没关系，明天再来一次');
+    }, correct ? `记住了，下次 ${card.next_review_date} 再复习` : '没记住也没关系，已在明日排好 15 分钟补强块');
   } catch (e) { next(e); }
 };
 

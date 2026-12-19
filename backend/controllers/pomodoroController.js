@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { PomodoroPreference, PomodoroSession, ScheduleBlock } = require('../models');
+const { PomodoroPreference, PomodoroSession, ScheduleBlock, WorkspaceState } = require('../models');
 const { invalidateUserCache } = require('../utils/cache');
 const { success, created, badRequest, notFound } = require('../utils/response');
 const { recordWorkspaceEvent } = require('../utils/workspaceOps');
@@ -448,6 +448,52 @@ const sendConflict = (res, message, data = null) => res.status(409).json({
   code: 409,
   timestamp: new Date().toISOString()
 });
+
+
+// 白噪音收藏/预设双端同步：存 WorkspaceState.summary.ambient（JSON，无新列，线上免迁移）。
+// PUT merge=true 时与服务端合并（首次同步不丢任一端本地数据）；否则以客户端为准（删除能生效）。
+const sanitizeAmbient = (input = {}) => ({
+  favorites: [...new Set((Array.isArray(input.favorites) ? input.favorites : []).map(String).filter(Boolean))].slice(0, 200),
+  presets: (Array.isArray(input.presets) ? input.presets : []).slice(0, 50).map((p) => ({
+    id: String(p?.id || `preset-${Date.now()}`).slice(0, 80),
+    name: String(p?.name || '未命名预设').slice(0, 60),
+    masterVolume: clampInt(p?.masterVolume, 0, 100, 72),
+    tracks: (Array.isArray(p?.tracks) ? p.tracks : []).slice(0, 12).map((t) => ({
+      id: String(t?.soundId || t?.id || '').slice(0, 80),
+      soundId: String(t?.soundId || t?.id || '').slice(0, 80),
+      volume: clampInt(t?.volume, 0, 100, 60)
+    })).filter((t) => t.id),
+    createdAt: p?.createdAt || new Date().toISOString(),
+    updatedAt: p?.updatedAt || new Date().toISOString()
+  })).filter((p) => p.tracks.length)
+});
+exports.getAmbientSync = async (req, res, next) => {
+  try {
+    const [state] = await WorkspaceState.findOrCreate({ where: { user_id: req.userId }, defaults: { summary: {} } });
+    const ambient = sanitizeAmbient(state.summary?.ambient || {});
+    success(res, { ...ambient, updatedAt: state.summary?.ambient?.updatedAt || null });
+  } catch (e) { next(e); }
+};
+exports.updateAmbientSync = async (req, res, next) => {
+  try {
+    const [state] = await WorkspaceState.findOrCreate({ where: { user_id: req.userId }, defaults: { summary: {} } });
+    const incoming = sanitizeAmbient(req.body || {});
+    let nextAmbient = incoming;
+    if (req.body?.merge) {
+      const current = sanitizeAmbient(state.summary?.ambient || {});
+      const presetMap = new Map(current.presets.map((p) => [p.id, p]));
+      incoming.presets.forEach((p) => presetMap.set(p.id, p));
+      nextAmbient = {
+        favorites: [...new Set([...current.favorites, ...incoming.favorites])].slice(0, 200),
+        presets: [...presetMap.values()].slice(0, 50)
+      };
+    }
+    const updatedAt = new Date().toISOString();
+    state.summary = { ...(state.summary || {}), ambient: { ...nextAmbient, updatedAt } };
+    await state.save();
+    success(res, { ...nextAmbient, updatedAt }, '白噪音收藏与预设已同步');
+  } catch (e) { next(e); }
+};
 
 exports.getPreferences = async (req, res, next) => {
   try {

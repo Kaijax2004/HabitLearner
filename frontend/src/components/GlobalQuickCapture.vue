@@ -60,6 +60,7 @@ import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { createQuickCapture } from '@/api/workspace.js'
 import { useToast } from '@/composables/useToast'
+import { queueOffline } from '@/composables/useOfflineQueue.js'
 
 const router = useRouter()
 const { success, error } = useToast()
@@ -101,6 +102,12 @@ const submit = async () => {
   })
   isSubmitting.value = false
   if (!response.success) {
+    if (!response.code) { // 断网：先存本机，联网自动同步，不丢想法
+      queueOffline({ method: 'POST', path: '/workspace/captures', body: { type: draft.type, content } })
+      draft.content = ''; closePanel()
+      success('离线已记下', { description: '联网后自动同步进收集箱，顶栏可看同步状态。' })
+      return
+    }
     error('加入收集箱失败', { description: response.error || '请稍后重试' })
     window.dispatchEvent(new CustomEvent('workspace-pet-state', {
       detail: { state: 'failed', duration: 1200, text: '失败' }

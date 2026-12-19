@@ -32,6 +32,7 @@ router.put('/captures/batch', workspaceController.batchUpdateCaptures);
 router.put('/captures/:id', workspaceController.updateCapture);
 router.delete('/captures/:id', workspaceController.deleteCapture);
 router.post('/captures/:id/link', workspaceController.linkCapture);
+router.post('/captures/batch-archive', recordsController.batchArchiveCaptures);
 router.post('/captures/:id/archive', recordsController.archiveCapture);
 // 记录体系：计划 / 笔记 / 备忘
 router.get('/records', recordsController.listRecords);

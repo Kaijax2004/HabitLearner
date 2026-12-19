@@ -116,6 +116,7 @@
 import { computed, onMounted, ref } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import { useToast } from '@/composables/useToast'
+import { queueOffline } from '@/composables/useOfflineQueue.js'
 import { answerReviewCard, createManualReviewCard, deleteReviewCard, getDueReviewCards, listReviewCards, updateReviewCard } from '@/api/workbench.js'
 
 const { success, error } = useToast()
@@ -221,10 +222,17 @@ const answer = async (correct) => {
   const response = await answerReviewCard(currentCard.value.id, correct)
   answering.value = false
   if (!response.success) {
-    error('答题回写失败', { description: response.error || '请稍后重试' })
-    return
+    if (!response.code) { // 断网评分先记下，联网补同步（错题补强块随同步生成）
+      queueOffline({ method: 'POST', path: `/workbench/review-cards/${currentCard.value.id}/answer`, body: { correct } })
+      success('离线已记下评分', { description: '联网后自动同步' })
+    } else {
+      error('答题回写失败', { description: response.error || '请稍后重试' })
+      return
+    }
+  } else {
+    success(response.message || (correct ? '记住了' : '明天再来一次'),
+      response.data?.reinforcement ? { description: `明日已排补强块「${response.data.reinforcement.title}」15 分钟` } : undefined)
   }
-  success(response.message || (correct ? '记住了' : '明天再来一次'))
   answeredCount.value += 1
   queue.value = queue.value.slice(1)
   dueCount.value = response.data.remainingDue ?? Math.max(0, dueCount.value - 1)

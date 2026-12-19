@@ -1081,7 +1081,7 @@ import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
 import Logo from '@/components/Logo.vue'
 
-const appVersion = '1.3.8'
+const appVersion = '1.3.9'
 const MAX_ADMIN_MAIL_ASSET_BYTES = 28 * 1024 * 1024
 
 const ModalHeader = defineComponent({

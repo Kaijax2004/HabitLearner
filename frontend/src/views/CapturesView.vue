@@ -89,14 +89,14 @@
               {{ errorMessage }}
             </div>
 
-            <div v-if="selectedIds.length" class="capture-bulk-bar">
+            <div v-if="selectedIds.length || batchClassifyItems.length || (activeStatus === 'pending' && captures.length)" class="capture-bulk-bar">
               <div>
-                <p class="text-sm font-semibold text-zinc-950 dark:text-white">已选择 {{ selectedIds.length }} 条</p>
-                <p class="text-xs text-muted-foreground">批量操作只改变状态，不会自动转换内容。</p>
+                <p class="text-sm font-semibold text-zinc-950 dark:text-white">{{ selectedIds.length ? `已选择 ${selectedIds.length} 条` : '整理减负' }}</p>
+                <p class="text-xs text-muted-foreground">AI 先预选目的地（真 AI 优先、规则兜底会标注），你核对后一键确认归档。</p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button v-if="activeStatus === 'pending'" class="capture-secondary-button" type="button" :disabled="isBatchClassifying" @click="batchAiClassify">{{ isBatchClassifying ? 'AI分类中...' : 'AI批量分类' }}</button>
-                <button v-if="batchClassifyItems.length" class="capture-secondary-button" type="button" :disabled="isBatchClassifying" @click="confirmBatchClassify">确认分类 {{ batchClassifyItems.length }} 条</button>
+                <button v-if="activeStatus === 'pending'" class="capture-secondary-button" type="button" :disabled="isBatchClassifying" @click="batchAiClassify">{{ isBatchClassifying ? '预选中...' : (selectedIds.length ? 'AI预选目的地' : '全部 AI预选目的地') }}</button>
+                <button v-if="batchClassifyItems.length" class="capture-secondary-button" type="button" :disabled="isBatchClassifying" @click="confirmBatchClassify">一键确认归档 {{ batchClassifyItems.length }} 条</button>
                 <button v-if="activeStatus !== 'archived'" class="capture-danger-button" type="button" :disabled="isBatchUpdating" @click="batchArchive">批量归档</button>
                 <button v-if="activeStatus === 'archived'" class="capture-secondary-button" type="button" :disabled="isBatchUpdating" @click="batchRestore">恢复待处理</button>
                 <button class="capture-secondary-button" type="button" @click="clearSelection">取消选择</button>
@@ -300,7 +300,7 @@ import {
   runMascotAssistantAction
 } from '@/api/workspace.js'
 import { getHabits } from '@/api/habits.js'
-import { organizeCapture } from '@/api/workbench.js'
+import { organizeCapture, batchOrganizeCaptures, batchArchiveCaptures } from '@/api/workbench.js'
 import { listPlans } from '@/api/plans.js'
 import { useToast } from '@/composables/useToast'
 
@@ -757,35 +757,50 @@ const executeSuggestion = async (capture) => {
 const isBatchClassifying = ref(false)
 const batchClassifyItems = ref([])
 const batchAiClassify = async () => {
-  const targets = captures.value.filter((c) => c.status === 'pending' && selectedIds.value.includes(c.id)).slice(0, 10)
+  // 减负：选中优先、没选就全部待处理（上限 50），一次请求预选目的地，不再逐条点
+  const pending = captures.value.filter((c) => c.status === 'pending')
+  const targets = (selectedIds.value.length ? pending.filter((c) => selectedIds.value.includes(c.id)) : pending).slice(0, 50)
   if (!targets.length) return
   isBatchClassifying.value = true
   batchClassifyItems.value = []
   try {
-    for (const capture of targets) {
-      const r = await organizeCapture(capture.id)
-      if (r?.success && r.data?.destination) {
-        organizeSuggestion[capture.id] = { destination: r.data.destination, reason: r.data.reason || '', source: r.data.source || 'rule' }
-        batchClassifyItems.value.push({ captureId: capture.id, destination: r.data.destination, title: String(capture.content || '').slice(0, 60) })
-      }
+    const r = await batchOrganizeCaptures(targets.map((c) => c.id))
+    if (!r?.success) throw new Error(r?.error || '预选失败')
+    for (const item of r.data?.items || []) {
+      organizeSuggestion[item.captureId] = { destination: item.destination, reason: item.reason || '', source: item.source || 'rule' }
+      batchClassifyItems.value.push({ captureId: item.captureId, destination: item.destination })
     }
-    if (batchClassifyItems.value.length) success(`AI 已分类 ${batchClassifyItems.value.length} 条，确认后一次落库`)
-    else error('AI 分类没有给出建议')
+    if (batchClassifyItems.value.length) success(`已预选 ${batchClassifyItems.value.length} 条目的地，核对卡片后一键确认归档`)
+    else error('没有给出预选建议')
   } catch (e) {
-    error('AI 批量分类失败', { description: e?.message || '请稍后重试' })
+    error('AI 预选失败', { description: e?.message || '请稍后重试' })
   } finally { isBatchClassifying.value = false }
 }
 const confirmBatchClassify = async () => {
   if (!batchClassifyItems.value.length || isBatchClassifying.value) return
   isBatchClassifying.value = true
   try {
-    const r = await runMascotAssistantAction({ action: 'classify_captures', payload: { items: batchClassifyItems.value } })
-    if (!r?.success) throw new Error(r?.error || '批量分类落库失败')
-    successWithUndo(r.message || '批量分类完成', r.data, loadCaptures)
-    batchClassifyItems.value = []
+    // plan/note/memo 一次批量归档；archive 直接归档；habit/review 留在卡片上单条确认（需选目标）
+    const archivable = batchClassifyItems.value.filter((i) => ['plan', 'note', 'memo'].includes(i.destination))
+    const directArchive = batchClassifyItems.value.filter((i) => i.destination === 'archive')
+    const rest = batchClassifyItems.value.filter((i) => !['plan', 'note', 'memo', 'archive'].includes(i.destination))
+    let done = 0
+    if (archivable.length) {
+      const r = await batchArchiveCaptures(archivable.map((i) => ({ id: i.captureId, destination: i.destination })))
+      if (!r?.success) throw new Error(r?.error || '批量归档失败')
+      done += r.data?.doneCount || 0
+      if (r.data?.failedCount) error(`${r.data.failedCount} 条没归档成`, { description: '已成功的已落库，失败的留在收集箱' })
+    }
+    if (directArchive.length) {
+      const r = await batchUpdateQuickCaptures({ ids: directArchive.map((i) => i.captureId), status: 'archived' })
+      if (r?.success) done += directArchive.length
+    }
+    batchClassifyItems.value = rest
+    selectedIds.value = []
+    success(rest.length ? `已归档 ${done} 条，剩 ${rest.length} 条习惯/复盘建议在卡片上确认` : `已一键归档 ${done} 条`)
     await loadCaptures()
   } catch (e) {
-    error('批量分类失败', { description: e?.message || '请稍后重试' })
+    error('批量归档失败', { description: e?.message || '请稍后重试' })
   } finally { isBatchClassifying.value = false }
 }
 

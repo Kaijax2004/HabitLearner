@@ -555,6 +555,33 @@ exports.archiveCapture = async (req, res, next) => {
   }
 };
 
+
+// 批量归档：items=[{id,destination}]，目的地只收 plan/note/memo（其余目的地前端走单条动作）。
+// 逐条事务、部分失败如实回报，不整批回滚已成功的。
+exports.batchArchiveCaptures = async (req, res, next) => {
+  try {
+    const items = (Array.isArray(req.body.items) ? req.body.items : []).slice(0, 50)
+      .map((i) => ({ id: posId(i?.id), destination: i?.destination }))
+      .filter((i) => i.id && isPageType(i.destination));
+    if (!items.length) return res.status(400).json({ success: false, error: '没有可归档的条目（目的地需为 plan/note/memo）', code: 400 });
+    const done = [], failed = [];
+    for (const item of items) {
+      try {
+        const result = await sequelize.transaction(async (transaction) => {
+          const capture = await QuickCapture.findOne({ where: { id: item.id, user_id: req.userId }, transaction });
+          if (!capture) throw httpError(404, '收集项不存在');
+          if (capture.status === 'linked' && capture.linked_id) return { capture, alreadyArchived: true };
+          const archived = await archiveCaptureToRecord(req.userId, capture, item.destination, null, transaction);
+          return { capture, ...archived };
+        });
+        done.push({ id: item.id, destination: item.destination, already_archived: !!result.alreadyArchived, record_page_id: result.page?.id || result.capture.metadata?.recordPageId || null });
+      } catch (e) { failed.push({ id: item.id, error: e.message }); }
+    }
+    invalidateUserCache(req.userId);
+    res.json({ success: true, data: { done, failed, doneCount: done.length, failedCount: failed.length }, message: `已归档 ${done.length} 条${failed.length ? `，${failed.length} 条没成` : ''}`, code: 200 });
+  } catch (e) { next(e); }
+};
+
 const dayKeyPlus = (days) => {
   const date = new Date(Date.now() + days * 86400000);
   return new Intl.DateTimeFormat('en-CA', {

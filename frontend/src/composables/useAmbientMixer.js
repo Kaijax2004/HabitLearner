@@ -1,5 +1,6 @@
-﻿import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ambientSoundCatalog } from '@/data/ambientSounds.js'
+import { getAmbientSync, updateAmbientSync } from '@/api/pomodoro.js'
 
 const PRESET_KEY = 'habitlearner.ambient-presets.v2'
 const FAVORITE_KEY = 'habitlearner.ambient-favorites.v1'
@@ -82,7 +83,7 @@ function normalizePreset(preset) {
   const tracks = Array.isArray(preset.tracks)
     ? preset.tracks
         .map((item) => {
-          const sound = soundIndex.get(item.id)
+          const sound = soundIndex.get(item.id || item.soundId)
           if (!sound) return null
           return {
             id: sound.id,
@@ -102,12 +103,42 @@ function normalizePreset(preset) {
   }
 }
 
+let ambientSyncTimer = null
+let ambientSyncedOnce = false
+const ambientSyncState = ref('local') // local | synced | offline
+function pushAmbientSync() {
+  if (!ambientSyncedOnce) return
+  clearTimeout(ambientSyncTimer)
+  ambientSyncTimer = setTimeout(async () => {
+    try {
+      const r = await updateAmbientSync({ favorites: favoriteSoundIds.value, presets: presets.value })
+      ambientSyncState.value = r?.success ? 'synced' : 'offline'
+    } catch { ambientSyncState.value = 'offline' }
+  }, 600)
+}
+// 首次进入：本地与服务端合并（任一端旧收藏/预设都不丢），之后改动防抖上推，双端一致。
+async function syncAmbientFromServer() {
+  if (ambientSyncedOnce) return
+  try {
+    const r = await updateAmbientSync({ favorites: favoriteSoundIds.value, presets: presets.value, merge: true })
+    if (r?.success && r.data) {
+      favoriteSoundIds.value = Array.isArray(r.data.favorites) ? r.data.favorites.map(String) : favoriteSoundIds.value
+      presets.value = (Array.isArray(r.data.presets) ? r.data.presets : []).map(normalizePreset).filter((p) => p && p.tracks.length)
+      saveIdList(PRESET_KEY, presets.value)
+      saveIdList(FAVORITE_KEY, favoriteSoundIds.value)
+      ambientSyncedOnce = true
+      ambientSyncState.value = 'synced'
+    }
+  } catch { ambientSyncState.value = 'offline' }
+}
 function persistPresets() {
   saveIdList(PRESET_KEY, presets.value)
+  pushAmbientSync()
 }
 
 function persistFavorites() {
   saveIdList(FAVORITE_KEY, favoriteSoundIds.value)
+  pushAmbientSync()
 }
 
 function persistRecent() {
@@ -482,6 +513,7 @@ export function useAmbientMixer() {
     favoriteSoundIds.value = loadIdList(FAVORITE_KEY).filter((id) => soundIndex.has(id))
     recentSoundIds.value = loadIdList(RECENT_KEY).filter((id) => soundIndex.has(id)).slice(0, RECENT_LIMIT)
     presetsLoaded = true
+    syncAmbientFromServer()
   }
 
   onMounted(() => {
@@ -534,6 +566,7 @@ export function useAmbientMixer() {
     stopAll,
     stopSound,
     syncAllVolumes,
+    ambientSyncState,
     toggleFavoriteSound,
     toggleSound,
     trackVolumes

@@ -1,4 +1,4 @@
-﻿import api from './index.js'
+import api from './index.js'
 
 export const getPomodoroDashboard = async () => {
   try {
@@ -26,6 +26,9 @@ export const updatePomodoroPreferences = async (payload) => {
     throw error
   }
 }
+
+export const getAmbientSync = () => api.get('/pomodoro/ambient-sync')
+export const updateAmbientSync = (payload) => api.put('/pomodoro/ambient-sync', payload)
 
 export const listPomodoroSessions = async (params = {}) => {
   try {

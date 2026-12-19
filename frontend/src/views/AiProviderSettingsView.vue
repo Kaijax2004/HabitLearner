@@ -22,17 +22,47 @@
       </section>
 
 
+      
+      <section v-if="aiProviderStatus !== 'configured'" class="provider-card wizard-card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">首启向导 · 3 分钟配通</p>
+            <h2>选一个推荐模型，填 Key，一键测试</h2>
+            <p>当前状态：<strong>规则兜底</strong>（分类/总结走本地规则）。配通后变为 <strong>真 AI</strong>，生成结果会标注来源。</p>
+          </div>
+          <span class="status-pill warning">规则兜底中</span>
+        </div>
+        <div class="wizard-grid">
+          <button v-for="preset in recommendedPresets" :key="preset.name" type="button" class="wizard-preset" @click="applyRecommendedPreset(preset)">
+            <strong>{{ preset.name }}</strong>
+            <span>{{ preset.model }} · {{ preset.note }}</span>
+            <small>{{ preset.base_url }}</small>
+          </button>
+        </div>
+        <ol class="wizard-steps">
+          <li>点上面一个推荐（已帮你填好协议、Base URL、模型名）</li>
+          <li>在下方粘贴你自己的 API Key，点「保存模型引擎」</li>
+          <li>点「测试连接」——协议不对时这里会直接告诉你改哪一项（如切 Chat Completions、Base URL 只填到 /v1）</li>
+        </ol>
+      </section>
+      <section v-else class="provider-card wizard-card">
+        <div class="card-head">
+          <div><p class="eyebrow">AI 来源</p><h2>真 AI 已接通</h2>
+          <p>生成类结果标注「真 AI」；供应商不可用时自动降级规则兜底并标注，不会静默冒充。</p></div>
+          <span class="status-pill success">真 AI</span>
+        </div>
+      </section>
+
       <section class="provider-card supply-card">
         <div class="card-head">
           <div>
             <p class="eyebrow">AI Supply</p>
             <h2>AI 常驻供给模式</h2>
-            <p>规则常驻免费盯进度（到期/断连/未复盘/复习到期）；生成类功能优先用你自己的供应商 Key（BYOK），无 Key 时走托管额度或规则兜底。</p>
+            <p>纯 BYOK：生成类功能只用你自己的供应商 Key，费用你直接付给供应商；没配 Key 时走规则兜底（会明确标注「规则兜底」，不冒充真 AI）。</p>
           </div>
           <span class="status-pill success">{{ supply?.label || '规则常驻 · 零成本兜底' }}</span>
         </div>
         <div v-if="supply" class="supply-grid">
-          <label class="supply-item"><input type="checkbox" v-model="supplyForm.managedEnabled" /> 托管额度（预留，未接支付）</label>
           <label class="supply-item">每月上限 <input type="number" min="0" v-model.number="supplyForm.monthlyCap" class="input-apple supply-num" /> 次（已用 {{ supply.quota.usedCount }}）</label>
           <label class="supply-item">每日上限 <input type="number" min="0" v-model.number="supplyForm.dailyCap" class="input-apple supply-num" /> 次（今日已用 {{ supply.quota.dailyUsed }}）</label>
           <label class="supply-item"><input type="checkbox" v-model="supplyForm.smallModelFirst" /> 小模型优先（分类整理走小模型）</label>
@@ -313,6 +343,15 @@ const formatDateTime = (value) => {
   return Number.isNaN(date.getTime()) ? '未记录' : date.toLocaleString('zh-CN')
 }
 
+const recommendedPresets = [
+  { name: 'DeepSeek（国内直连·便宜）', model: 'deepseek-chat', base_url: 'https://api.deepseek.com/v1', accessMode: 'pure_api', protocol: 'openai_chat', note: '中文好、价格低，首选' },
+  { name: '通义千问 Qwen', model: 'qwen-plus', base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', accessMode: 'pure_api', protocol: 'openai_chat', note: '国内稳定，兼容模式' },
+  { name: '智谱 GLM', model: 'glm-4-flash', base_url: 'https://open.bigmodel.cn/api/paas/v4', accessMode: 'pure_api', protocol: 'openai_chat', note: '有免费档' },
+  { name: 'OpenAI 官方', model: 'gpt-4o-mini', base_url: 'https://api.openai.com/v1', accessMode: 'official_api', protocol: 'openai_chat', note: '效果稳，需官方 Key' }
+]
+const applyRecommendedPreset = (preset) => {
+  aiProviderForm.value = { ...aiProviderForm.value, id: null, name: preset.name, accessMode: preset.accessMode, protocol: preset.protocol, base_url: preset.base_url, model: preset.model, is_default: true }
+}
 const resetAiProviderForm = () => {
   aiProviderModels.value = []
   lastDebugInfo.value = ''
@@ -1112,4 +1151,9 @@ onMounted(async () => {
 .supply-item { display: flex; align-items: center; gap: 8px; }
 .supply-num { width: 80px; }
 .supply-msg { margin-left: 10px; font-size: 13px; opacity: .8; }
+.wizard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+.wizard-preset{text-align:left;border:1px solid rgba(0,0,0,.12);border-radius:16px;padding:14px;background:transparent;cursor:pointer;display:grid;gap:4px}
+.wizard-preset:hover{border-color:currentColor}
+.wizard-preset span{opacity:.75;font-size:13px}.wizard-preset small{opacity:.55;font-size:12px;word-break:break-all}
+.wizard-steps{margin:0;padding-left:20px;line-height:1.9;opacity:.85;font-size:14px}
 </style>
