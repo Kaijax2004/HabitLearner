@@ -85,6 +85,16 @@ const NotificationSettings = sequelize.define('NotificationSettings', {
   soundEvents: {
     type: DataTypes.JSON,
     allowNull: true
+  },
+  eveningReviewEnabled: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
+  },
+  eveningReviewTime: {
+    type: DataTypes.STRING(5),
+    allowNull: false,
+    defaultValue: '21:30'
   }
 }, {
   tableName: 'notification_settings'

@@ -152,7 +152,9 @@ const normalizeNotificationPayload = (body = {}) => ({
   soundEnabled: body.soundEnabled !== undefined ? Boolean(body.soundEnabled) : undefined,
   soundVolume: body.soundVolume !== undefined ? clampInt(body.soundVolume, 0, 100, 36) : undefined,
   soundTheme: typeof body.soundTheme === 'string' ? body.soundTheme.trim().slice(0, 40) || 'atelier' : undefined,
-  soundEvents: body.soundEvents !== undefined ? normalizeSoundEvents(body.soundEvents) : undefined
+  soundEvents: body.soundEvents !== undefined ? normalizeSoundEvents(body.soundEvents) : undefined,
+  eveningReviewEnabled: body.eveningReviewEnabled !== undefined ? Boolean(body.eveningReviewEnabled) : undefined,
+  eveningReviewTime: typeof body.eveningReviewTime === 'string' && /^\d{2}:\d{2}$/.test(body.eveningReviewTime) ? body.eveningReviewTime : undefined
 });
 
 const compactUndefined = (payload) => Object.fromEntries(

@@ -152,6 +152,7 @@
                       <span class="rounded-full bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950">{{ typeLabel(capture.type) }}</span>
                       <span class="rounded-full bg-white px-2.5 py-1 text-xs text-muted-foreground dark:bg-zinc-950 dark:text-zinc-300">{{ statusLabel(capture.status) }}</span>
                       <span class="text-xs text-muted-foreground">{{ formatDateTime(capture.createdAt) }}</span>
+                      <span v-if="capture.metadata?.source === 'share'" class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">手机分享</span>
                     </div>
 
                     <textarea
@@ -161,6 +162,8 @@
                       rows="4"
                     ></textarea>
                     <p v-else class="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-700 dark:text-zinc-200">{{ capture.content }}</p>
+                    <img v-if="capture.metadata?.imageUrl" :src="capture.metadata.imageUrl" alt="分享的图片" class="mt-3 max-h-56 rounded-2xl object-cover" loading="lazy" />
+                    <a v-if="capture.metadata?.url" :href="capture.metadata.url" target="_blank" rel="noopener noreferrer" class="mt-2 block break-all text-xs font-medium text-amber-700 underline dark:text-amber-300">{{ capture.metadata.url }}</a>
 
                     <div v-if="capture.status === 'linked' || latestHistory(capture)" class="capture-history mt-3">
                       <p class="text-xs font-semibold uppercase tracking-label text-muted-foreground">处理历史</p>

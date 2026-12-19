@@ -862,7 +862,12 @@ exports.listCaptures = async (req, res, next) => {
 };
 exports.createCapture = async (req, res, next) => {
   try {
-    const content = String(req.body.content || '').trim();
+    const shareMeta = req.body.metadata && typeof req.body.metadata === 'object' ? req.body.metadata : {};
+    const shareUrl = String(req.body.url || shareMeta.url || '').trim().slice(0, 2000);
+    const shareTitle = String(req.body.title || shareMeta.title || '').trim().slice(0, 300);
+    const content = String(req.body.content || '').trim()
+      || [shareTitle, shareUrl].filter(Boolean).join('\n')
+      || (shareMeta.imageUrl ? '分享的图片' : '');
     const type = VALID_CAPTURE_TYPES.includes(req.body.type) ? req.body.type : 'idea';
 
     if (!content) {
@@ -873,7 +878,12 @@ exports.createCapture = async (req, res, next) => {
       user_id: req.userId,
       type,
       content,
-      metadata: req.body.metadata && typeof req.body.metadata === 'object' ? req.body.metadata : {}
+      metadata: {
+        ...shareMeta,
+        ...(shareUrl ? { url: shareUrl } : {}),
+        ...(shareTitle ? { title: shareTitle } : {}),
+        source: String(shareMeta.source || req.body.source || 'manual').slice(0, 40)
+      }
     });
     await safeRecordEvent({
       userId: req.userId,
@@ -1340,3 +1350,94 @@ exports.getReview = async (req, res, next) => {
   }
 };
 
+
+
+/* ---------- 晚间复盘仪式（双端共用：今日完成/未完成拖明天/明日3件） ---------- */
+const buildEveningReview = async (userId, date) => {
+  const tomorrow = addDays(date, 1);
+  const [blocks, habits, focus, entry, state] = await Promise.all([
+    ScheduleBlock.findAll({
+      where: { user_id: userId, scheduled_date: date },
+      order: [['start_time', 'ASC'], ['createdAt', 'ASC']]
+    }),
+    buildHabitSnapshot(userId, date),
+    buildFocusSnapshot(userId, date),
+    ReviewEntry.findOne({ where: { user_id: userId, review_date: date, type: 'daily' }, order: [['updatedAt', 'DESC']] }),
+    ensureWorkspaceStateRecord(userId)
+  ]);
+  const summary = state.summary && typeof state.summary === 'object' ? state.summary : {};
+  const tomorrowPriorities = summary.todayPriorities && summary.todayPriorities.date === tomorrow
+    ? (summary.todayPriorities.items || []) : [];
+  const plain = blocks.map(serialize);
+  return {
+    date,
+    tomorrow,
+    completedBlocks: plain.filter((b) => b.status === 'completed'),
+    unfinishedBlocks: plain.filter((b) => ['scheduled', 'in_progress'].includes(b.status)),
+    habits: { completed: habits.completed || 0, total: habits.total || 0 },
+    focusMinutes: focus.focusMinutes || 0,
+    review: entry ? serialize(entry) : null,
+    tomorrowPriorities,
+    done: Boolean(entry && entry.summary_snapshot && entry.summary_snapshot.eveningDoneAt)
+  };
+};
+
+exports.getEveningReview = async (req, res, next) => {
+  try {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : toDayKey();
+    res.json({ success: true, data: await buildEveningReview(req.userId, date), message: '获取成功', code: 200 });
+  } catch (error) { next(error); }
+};
+
+exports.saveEveningReview = async (req, res, next) => {
+  try {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(req.body.date || '') ? req.body.date : toDayKey();
+    const tomorrow = addDays(date, 1);
+    const moveIds = (Array.isArray(req.body.moveUnfinishedIds) ? req.body.moveUnfinishedIds : [])
+      .map(Number).filter(Boolean).slice(0, 50);
+    let moved = 0;
+    if (moveIds.length) {
+      const [count] = await ScheduleBlock.update(
+        { scheduled_date: tomorrow, status: 'scheduled' },
+        { where: { id: moveIds, user_id: req.userId, scheduled_date: date, status: ['scheduled', 'in_progress'] } }
+      );
+      moved = count;
+    }
+    const priorities = (Array.isArray(req.body.tomorrowPriorities) ? req.body.tomorrowPriorities : [])
+      .map((item) => normalizePriorityItem(typeof item === 'string' ? { title: item, sourceType: 'evening_review' } : item))
+      .filter(Boolean).slice(0, 3);
+    if (priorities.length) {
+      const state = await ensureWorkspaceStateRecord(req.userId);
+      const summary = state.summary && typeof state.summary === 'object' ? { ...state.summary } : {};
+      summary.todayPriorities = { date: tomorrow, items: priorities, updatedAt: new Date().toISOString() };
+      state.summary = summary;
+      await state.save();
+    }
+    const [entry] = await ReviewEntry.findOrCreate({
+      where: { user_id: req.userId, review_date: date, type: 'daily' },
+      defaults: { user_id: req.userId, review_date: date, type: 'daily', completed: '', blocked: '', next_step: '', mood: '', summary_snapshot: {} }
+    });
+    if (req.body.completed !== undefined) entry.completed = String(req.body.completed || '');
+    if (req.body.blocked !== undefined) entry.blocked = String(req.body.blocked || '');
+    if (priorities.length) entry.next_step = priorities[0].title;
+    entry.summary_snapshot = {
+      ...(entry.summary_snapshot || {}),
+      eveningDoneAt: new Date().toISOString(),
+      eveningMovedIds: moveIds,
+      tomorrowPriorities: priorities.map((p) => p.title)
+    };
+    await entry.save();
+    await safeRecordEvent({
+      userId: req.userId, clientMutationId: req.body.clientMutationId,
+      eventType: 'workspace.evening_review.save', entityType: 'review_entry', entityId: entry.id,
+      action: 'update', after: serialize(entry), payload: { date, moved, priorityCount: priorities.length },
+      metadata: { source: req.body.source || 'evening_review' }
+    });
+    invalidateUserCache(req.userId);
+    res.json({
+      success: true,
+      data: { ...(await buildEveningReview(req.userId, date)), moved },
+      message: '晚间复盘已保存，明日作战台已备好', code: 200
+    });
+  } catch (error) { next(error); }
+};

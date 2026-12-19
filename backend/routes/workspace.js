@@ -33,6 +33,8 @@ router.delete('/captures/:id', workspaceController.deleteCapture);
 router.post('/captures/:id/link', workspaceController.linkCapture);
 router.get('/reviews', workspaceController.getReview);
 router.post('/reviews', workspaceController.saveReview);
+router.get('/evening-review', workspaceController.getEveningReview);
+router.post('/evening-review', workspaceController.saveEveningReview);
 router.get('/memories', workspaceOpsController.listMemories);
 router.post('/memories', workspaceOpsController.createMemory);
 router.put('/memories/:id', workspaceOpsController.updateMemory);

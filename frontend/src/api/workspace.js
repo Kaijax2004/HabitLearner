@@ -19,6 +19,8 @@ export const batchUpdateQuickCaptures = (payload) => api.put('/workspace/capture
 export const linkQuickCapture = (id, payload) => api.post(`/workspace/captures/${id}/link`, payload)
 export const getReviewEntry = (params = {}) => api.get('/workspace/reviews', params)
 export const saveReviewEntry = (payload) => api.post('/workspace/reviews', payload)
+export const getEveningReview = (params = {}) => api.get('/workspace/evening-review', params)
+export const saveEveningReview = (payload) => api.post('/workspace/evening-review', payload)
 export const listWorkspaceMemories = (params = {}) => api.get('/workspace/memories', params)
 export const createWorkspaceMemory = (payload) => api.post('/workspace/memories', payload)
 export const updateWorkspaceMemory = (id, payload) => api.put(`/workspace/memories/${id}`, payload)

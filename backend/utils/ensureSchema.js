@@ -192,6 +192,18 @@ const ensureNotificationSchema = async (sequelize) => {
     type: DataTypes.JSON,
     allowNull: true
   }, columns);
+
+  await addColumnIfMissing(queryInterface, 'notification_settings', 'eveningReviewEnabled', {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
+  }, columns);
+
+  await addColumnIfMissing(queryInterface, 'notification_settings', 'eveningReviewTime', {
+    type: DataTypes.STRING(5),
+    allowNull: false,
+    defaultValue: '21:30'
+  }, columns);
 };
 
 const ensureAuthSchema = async (sequelize) => {
@@ -339,6 +351,7 @@ const ensureSocialIdentityTables = async (sequelize) => {
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
     user_id: { type: DataTypes.INTEGER, allowNull: false },
     provider: { type: DataTypes.ENUM('qq', 'wx', 'google', 'github'), allowNull: false },
+    source: { type: DataTypes.ENUM('juhe', 'native'), allowNull: false, defaultValue: 'juhe' },
     social_uid: { type: DataTypes.STRING(191), allowNull: false },
     access_token: { type: DataTypes.TEXT, allowNull: true },
     nickname: { type: DataTypes.STRING(120), allowNull: true },
@@ -351,8 +364,8 @@ const ensureSocialIdentityTables = async (sequelize) => {
     createdAt: now,
     updatedAt: now
   });
-  await queryInterface.addIndex('user_social_identities', ['provider', 'social_uid'], { unique: true });
-  await queryInterface.addIndex('user_social_identities', ['user_id', 'provider']);
+  await queryInterface.addIndex('user_social_identities', ['provider', 'source', 'social_uid'], { unique: true });
+  await queryInterface.addIndex('user_social_identities', ['user_id', 'provider', 'source'], { unique: true });
 };
 
 const ensureSocialIdentitySchema = async (sequelize) => {
@@ -369,6 +382,32 @@ const ensureSocialIdentitySchema = async (sequelize) => {
     type: DataTypes.STRING(120),
     allowNull: true
   }, columns);
+
+  // 原生 SDK 身份与聚合身份分开存：加 source 列并把唯一键扩到含 source，
+  // 否则同一账号绑了网页微信就绑不了手机微信（user_id+provider 唯一冲突）。
+  await addColumnIfMissing(queryInterface, 'user_social_identities', 'source', {
+    type: DataTypes.ENUM('juhe', 'native'),
+    allowNull: false,
+    defaultValue: 'juhe'
+  }, columns);
+  if (isMysqlLike(sequelize)) {
+    const [indexRows] = await sequelize.query(
+      "SELECT INDEX_NAME AS name, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_social_identities' AND INDEX_NAME <> 'PRIMARY' GROUP BY INDEX_NAME"
+    );
+    const dropIf = async (cols) => {
+      const hit = (indexRows || []).find((row) => String(row.cols) === cols);
+      if (hit) await sequelize.query(`ALTER TABLE \`user_social_identities\` DROP INDEX \`${hit.name}\``);
+    };
+    const hasCols = (cols) => (indexRows || []).some((row) => String(row.cols) === cols);
+    if (!hasCols('provider,source,social_uid')) {
+      await dropIf('provider,social_uid');
+      await sequelize.query('ALTER TABLE `user_social_identities` ADD UNIQUE INDEX `uniq_social_provider_source_uid` (`provider`, `source`, `social_uid`)');
+    }
+    if (!hasCols('user_id,provider,source')) {
+      await dropIf('user_id,provider');
+      await sequelize.query('ALTER TABLE `user_social_identities` ADD UNIQUE INDEX `uniq_social_user_provider_source` (`user_id`, `provider`, `source`)');
+    }
+  }
 
   if (isMysqlLike(sequelize)) {
     // 快捷登录只保留 QQ/微信/GitHub/谷歌；存量其它 provider 行存在时不强行收窄枚举，避免截断数据，清理后再迁移。

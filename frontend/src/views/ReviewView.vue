@@ -22,6 +22,40 @@
         </div>
       </section>
 
+      <section v-if="evening" class="rounded-apple-hero border border-zinc-900 bg-zinc-950 p-5 text-white shadow-sm sm:p-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-display text-zinc-400">Evening Ritual</p>
+            <h2 class="mt-2 text-2xl font-semibold tracking-tight">晚间复盘 · 收束今天</h2>
+            <p class="mt-1 text-sm text-zinc-300">习惯 {{ evening.habits.completed }}/{{ evening.habits.total }} · 专注 {{ evening.focusMinutes }} 分钟 · 已完成 {{ evening.completedBlocks.length }} 块{{ evening.done ? ' · 今晚已复盘 ✓' : '' }}</p>
+          </div>
+          <button type="button" class="review-primary-button" :disabled="eveningSaving" @click="submitEvening">{{ eveningSaving ? '保存中...' : '保存晚间复盘' }}</button>
+        </div>
+        <div class="mt-5 grid gap-5 lg:grid-cols-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-400">今日完成</p>
+            <ul class="mt-2 space-y-1 text-sm text-zinc-200">
+              <li v-for="b in evening.completedBlocks" :key="b.id">✓ {{ b.title }}</li>
+              <li v-if="!evening.completedBlocks.length" class="text-zinc-500">今天还没有完成的计划块</li>
+            </ul>
+            <textarea v-model="eveningForm.completed" rows="3" class="review-textarea mt-3 w-full !bg-white/10 !text-white" placeholder="补一句：今天真正推进了什么"></textarea>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-400">未完成 · 勾选拖到明天</p>
+            <label v-for="b in evening.unfinishedBlocks" :key="b.id" class="mt-2 flex items-center gap-2 text-sm text-zinc-200">
+              <input type="checkbox" :value="b.id" v-model="eveningForm.moveIds" class="h-4 w-4" /> {{ b.title }}
+            </label>
+            <p v-if="!evening.unfinishedBlocks.length" class="mt-2 text-sm text-zinc-500">没有未完成的块，干净收尾。</p>
+            <textarea v-model="eveningForm.blocked" rows="3" class="review-textarea mt-3 w-full !bg-white/10 !text-white" placeholder="卡点（可选）"></textarea>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-label-lg text-zinc-400">明日 3 件要事</p>
+            <input v-for="i in 3" :key="i" v-model="eveningForm.priorities[i - 1]" class="review-input mt-2 w-full !bg-white/10 !text-white" :placeholder="`明日第 ${i} 件`" />
+            <p class="mt-2 text-xs text-zinc-400">保存后自动成为明日作战台三件事，手机端同步可见。</p>
+          </div>
+        </div>
+      </section>
+
       <section class="grid gap-5 xl:grid-cols-2">
         <BaseCard class="border border-zinc-200/80 bg-white/90 dark:border-zinc-800 dark:bg-zinc-950/75" :hover="false">
           <div class="space-y-5">
@@ -153,7 +187,7 @@ import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import NextActionCard from '@/components/NextActionCard.vue'
-import { getReviewEntry, getWorkspaceToday, saveReviewEntry } from '@/api/workspace.js'
+import { getEveningReview, getReviewEntry, getWorkspaceToday, saveEveningReview, saveReviewEntry } from '@/api/workspace.js'
 import { createScheduleBlock, listScheduleBlocks } from '@/api/scheduleBlocks.js'
 import { getReviewDraft } from '@/api/workbench.js'
 import { useToast } from '@/composables/useToast'
@@ -446,10 +480,45 @@ const onBeforeUnload = (event) => {
   event.returnValue = ''
 }
 
+/* 晚间复盘仪式：与手机端同一接口同一份数据 */
+const evening = ref(null)
+const eveningSaving = ref(false)
+const eveningForm = reactive({ completed: '', blocked: '', moveIds: [], priorities: ['', '', ''] })
+const loadEvening = async () => {
+  try {
+    const res = await getEveningReview({ date: todayKey })
+    evening.value = res?.data || res
+    if (evening.value) {
+      eveningForm.completed = evening.value.review?.completed || ''
+      eveningForm.blocked = evening.value.review?.blocked || ''
+      eveningForm.moveIds = evening.value.unfinishedBlocks.map((b) => b.id)
+      const saved = evening.value.tomorrowPriorities.map((p) => p.title)
+      eveningForm.priorities = [saved[0] || '', saved[1] || '', saved[2] || '']
+    }
+  } catch { evening.value = null }
+}
+const submitEvening = async () => {
+  eveningSaving.value = true
+  try {
+    const res = await saveEveningReview({
+      date: todayKey,
+      completed: eveningForm.completed,
+      blocked: eveningForm.blocked,
+      moveUnfinishedIds: eveningForm.moveIds,
+      tomorrowPriorities: eveningForm.priorities.filter((x) => x.trim()),
+      source: 'web'
+    })
+    evening.value = res?.data || res
+    success('晚间复盘已保存，明日作战台已备好')
+    await loadCurrentReview()
+  } catch { error('晚间复盘保存失败') } finally { eveningSaving.value = false }
+}
+
 onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload)
   await loadToday()
   await loadCurrentReview()
+  await loadEvening()
 })
 
 onBeforeUnmount(() => {
