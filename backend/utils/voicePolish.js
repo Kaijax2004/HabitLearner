@@ -100,6 +100,9 @@ async function selfHostedPolish(text) {
           { role: 'user', content: text }
         ],
         temperature: 0.2,
+        // Qwen3.5 思考模式默认开：润色短任务开思考会耗尽 token 空返回（实测 63s），必须关
+        enable_thinking: false,
+        chat_template_kwargs: { enable_thinking: false },
         max_tokens: Math.min(1200, Math.max(200, text.length * 2))
       }),
       signal: controller.signal

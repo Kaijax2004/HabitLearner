@@ -35,13 +35,19 @@ const modelReady = () => {
   } catch { return false; }
 };
 
-const status = () => ({
-  ready: !!recognizer || !!process.env.ASR_SERVICE_URL,
-  service: process.env.ASR_SERVICE_URL ? 'container' : 'embedded',
-  modelDownloaded: modelReady(),
-  preparing: !!preparing,
-  error: prepareError ? String(prepareError.message || prepareError).slice(0, 200) : null
-});
+const status = () => {
+  // 容器模式下转写由 hl-asr 承担，内嵌引擎的 preparing/error 与实际可用性无关，不上报误导
+  if (process.env.ASR_SERVICE_URL) {
+    return { ready: true, service: 'container', modelDownloaded: modelReady(), preparing: false, error: null };
+  }
+  return {
+    ready: !!recognizer,
+    service: 'embedded',
+    modelDownloaded: modelReady(),
+    preparing: !!preparing,
+    error: prepareError ? String(prepareError.message || prepareError).slice(0, 200) : null
+  };
+};
 
 function downloadStream(url, redirects = 0) {
   return new Promise((resolve, reject) => {
@@ -140,24 +146,24 @@ function loadRecognizer() {
 
 // 后台预热：下载模型 + 加载。失败只记录，不抛到启动流程；下次转写会重试。
 function warmup() {
+  // 容器模式无需内嵌预热（否则 sherpa 缺失会污染 health 的 preparing/error）
+  if (process.env.ASR_SERVICE_URL) return Promise.resolve(true);
   if (recognizer) return Promise.resolve(true);
   if (preparing) return preparing;
-  preparing = (async () => {
-    try {
-      if (!modelReady()) await downloadModel();
-      loadRecognizer();
-      prepareError = null;
-      preparing = null;
-      return true;
-    } catch (e) {
-      prepareError = e;
-      throw e;
-    } finally {
-      preparing = null;
-    }
+  const task = (async () => {
+    if (!modelReady()) await downloadModel();
+    loadRecognizer();
+    prepareError = null;
+    return true;
   })();
-  preparing.catch(() => {});
-  return preparing;
+  preparing = task;
+  // 同步失败时 async 函数已先跑完 finally 类逻辑，必须在赋值后清理，
+  // 否则 preparing 被已拒绝的 Promise 永久占用（health 误报 preparing:true）
+  task.then(
+    () => { if (preparing === task) preparing = null; },
+    (e) => { prepareError = e; if (preparing === task) preparing = null; }
+  );
+  return task;
 }
 
 // WAV 解析：PCM16/24/32、float32，多声道下混，线性重采样到 16kHz 单声道 Float32。
