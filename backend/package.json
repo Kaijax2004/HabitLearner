@@ -15,7 +15,9 @@
     "multer": "^1.4.5-lts.1",
     "mysql2": "^3.6.5",
     "nodemailer": "^6.10.1",
-    "sequelize": "^6.35.0"
+    "sequelize": "^6.35.0",
+    "unbzip2-stream": "^1.4.3",
+    "tar-stream": "^3.1.7"
   },
   "description": "HabitLearner 后端API服务",
   "devDependencies": {
@@ -46,5 +48,8 @@
     "test:icons": "node test-icon-api.js",
     "test:storage": "node scripts/testObjectStorage.js"
   },
-  "version": "1.8.7"
+  "version": "1.9.0",
+  "optionalDependencies": {
+    "sherpa-onnx-node": "^2.0.4"
+  }
 }

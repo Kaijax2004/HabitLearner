@@ -157,7 +157,7 @@ import {
   getMyTemplates, getShares, createReport, blockUser
 } from '@/api/social.js'
 import {
-  ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, blobToBase64
+  ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, blobToBase64, blobToWav16k
 } from '@/utils/voice.js'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
@@ -301,8 +301,14 @@ const finishRecording = async (resultPromise, durationSec) => {
   try {
     const { blob, mimeType } = await resultPromise
     if (durationSec < 1) { toast.error('录音太短啦，按住多说一会儿'); return }
-    const audioBase64 = await blobToBase64(blob)
-    await send({ kind: 'voice', audioBase64, mimeType, durationSec: Math.min(60, durationSec) })
+    // 转 WAV 发送：自托管转写直接可用
+    let sendBlob = blob
+    let sendMime = mimeType
+    if (mimeType !== 'audio/wav') {
+      try { sendBlob = await blobToWav16k(blob); sendMime = 'audio/wav' } catch { /* 原格式发送 */ }
+    }
+    const audioBase64 = await blobToBase64(sendBlob)
+    await send({ kind: 'voice', audioBase64, mimeType: sendMime, durationSec: Math.min(60, durationSec) })
   } catch (e) {
     toast.error(e?.message || '录音失败，请重试')
   }

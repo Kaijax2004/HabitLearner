@@ -47,9 +47,9 @@ export async function ensureMicrophonePermission() {
   }
 }
 
-// ── 云端转写降级（v1.8.4）────────────────────────────────────────
-// 系统识别不可用（无 Web Speech / network / service-not-allowed）时，
-// 本地录音后发给后端，用用户默认 BYOK 供应商转写。录音不落盘。
+// ── 录音转写（v1.9.0 自托管默认）────────────────────────────────────────
+// 本地录音后发给后端转写：默认自托管 SenseVoice（录音不出服务器），
+// 用户可在 AI 设置换自己的 AI。录音不落盘。
 
 export const isCloudRecordingSupported = () =>
   typeof window !== 'undefined' &&
@@ -110,14 +110,58 @@ export const blobToBase64 = (blob) => new Promise((resolve, reject) => {
   reader.readAsDataURL(blob)
 })
 
+// 录音转 16kHz 单声道 WAV：自托管 SenseVoice 直接吃 WAV，
+// 浏览器 webm/opus 先在本地解码重编码，录音不出设备这一步。
+export async function blobToWav16k(blob) {
+  const arrayBuffer = await blob.arrayBuffer()
+  const AudioCtx = window.AudioContext || window.webkitAudioContext
+  const ctx = new AudioCtx()
+  try {
+    const decoded = await ctx.decodeAudioData(arrayBuffer)
+    const length = Math.max(1, Math.floor(decoded.duration * 16000))
+    const offline = new OfflineAudioContext(1, length, 16000)
+    const source = offline.createBufferSource()
+    source.buffer = decoded
+    source.connect(offline.destination)
+    source.start()
+    const rendered = await offline.startRendering()
+    const samples = rendered.getChannelData(0)
+    const buffer = new ArrayBuffer(44 + samples.length * 2)
+    const view = new DataView(buffer)
+    const writeStr = (offset, str) => { for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i)) }
+    writeStr(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); writeStr(8, 'WAVE')
+    writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true)
+    view.setUint16(22, 1, true); view.setUint32(24, 16000, true); view.setUint32(28, 32000, true)
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+    writeStr(36, 'data'); view.setUint32(40, samples.length * 2, true)
+    for (let i = 0; i < samples.length; i += 1) {
+      const v = Math.max(-1, Math.min(1, samples[i]))
+      view.setInt16(44 + i * 2, v < 0 ? v * 32768 : v * 32767, true)
+    }
+    return new Blob([buffer], { type: 'audio/wav' })
+  } finally {
+    ctx.close().catch(() => {})
+  }
+}
+
 /**
- * 把录音发给后端云端转写，返回文字。失败抛 Error（message 可直接展示，
- * hint 为可操作指引）。poster 可注入便于复用/测试，默认走工作台接口。
+ * 把录音发给后端转写（默认自托管，可在 AI 设置换自己的 AI），返回完整结果
+ * { text, rawText, polishedText, polishMode, source }。失败抛 Error。
  */
-export async function transcribeCloudAudio({ blob, mimeType, filename }, poster) {
+export async function transcribeCloudAudioFull({ blob, mimeType, filename }, poster) {
   const post = poster || (await import('@/api/workspace.js')).transcribeVoice
-  const audioBase64 = await blobToBase64(blob)
-  const res = await post({ audioBase64, mimeType, filename })
+  let sendBlob = blob
+  let sendMime = mimeType
+  let sendName = filename
+  if (mimeType !== 'audio/wav') {
+    try {
+      sendBlob = await blobToWav16k(blob)
+      sendMime = 'audio/wav'
+      sendName = 'voice.wav'
+    } catch { /* 解码失败按原格式发，BYOK 供应商可处理 */ }
+  }
+  const audioBase64 = await blobToBase64(sendBlob)
+  const res = await post({ audioBase64, mimeType: sendMime, filename: sendName })
   if (!res?.success) {
     const err = new Error(res?.error || res?.message || '云端转写失败，请稍后重试')
     err.hint = res?.hint || res?.details?.hint || ''
@@ -126,5 +170,10 @@ export async function transcribeCloudAudio({ blob, mimeType, filename }, poster)
   }
   const text = String(res.data?.text || '').trim()
   if (!text) throw new Error('没听清这段录音，请靠近麦克风再说一次')
-  return text
+  return { ...res.data, text }
+}
+
+export async function transcribeCloudAudio(recorded, poster) {
+  const result = await transcribeCloudAudioFull(recorded, poster)
+  return result.text
 }

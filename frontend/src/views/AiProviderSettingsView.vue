@@ -151,14 +151,33 @@
               <small>{{ aiProviderModelHint }}</small>
             </label>
 
+            <label class="field">
+              <span>语音转写来源</span>
+              <select v-model="aiProviderForm.voiceTranscribeSource" class="input-apple">
+                <option value="self">自托管（默认，录音不出服务器）</option>
+                <option value="byok">我的 AI 供应商</option>
+              </select>
+              <small>默认用习知服务器自托管转写，零配置；想用自己的 AI 转写再切换。</small>
+            </label>
+
+            <label class="field">
+              <span>语音智能整理</span>
+              <select v-model="aiProviderForm.voicePolish" class="input-apple">
+                <option value="rule">规则精简（默认，去语气词成文）</option>
+                <option value="ai">AI 润色（用我的供应商，更精简）</option>
+                <option value="off">原文（不整理）</option>
+              </select>
+              <small>语音速记和私聊转文字都会按此整理，可切换看原文。</small>
+            </label>
+
             <label class="field full">
-              <span>语音转写模型（可选）</span>
+              <span>语音转写模型（选「我的 AI」时可选）</span>
               <input
                 v-model.trim="aiProviderForm.transcribeModel"
                 class="input-apple"
                 placeholder="留空自动：硅基流动 SenseVoice / Groq whisper-large-v3-turbo / OpenAI whisper-1"
               />
-              <small>语音速记云端转写用。留空按供应商自动选择；供应商不支持自动模型时在此填它支持的转写模型名，例如 FunAudioLLM/SenseVoiceSmall 或 whisper-1。</small>
+              <small>转写来源选「我的 AI 供应商」时用。留空按供应商自动选择；不支持自动模型时在此填它支持的转写模型名。</small>
             </label>
 
             <div class="model-meta">
@@ -294,6 +313,8 @@ const aiProviderForm = ref({
   base_url: 'https://api.openai.com/v1',
   model: '',
   transcribeModel: '',
+  voiceTranscribeSource: 'self',
+  voicePolish: 'rule',
   timeoutMs: 15000,
   apiKey: '',
   is_default: true
@@ -375,6 +396,8 @@ const resetAiProviderForm = () => {
     base_url: aiProviderCatalog.value.defaults?.officialBaseUrl || 'https://api.openai.com/v1',
     model: '',
     transcribeModel: '',
+    voiceTranscribeSource: 'self',
+    voicePolish: 'rule',
     timeoutMs: 15000,
     apiKey: '',
     is_default: aiProviders.value.length === 0
@@ -410,7 +433,9 @@ const buildAiProviderDraftPayload = () => ({
   apiKey: aiProviderForm.value.apiKey || undefined,
   config: {
     timeoutMs: Number(aiProviderForm.value.timeoutMs || 15000),
-    transcribeModel: aiProviderForm.value.transcribeModel || ''
+    transcribeModel: aiProviderForm.value.transcribeModel || '',
+    voiceTranscribeSource: aiProviderForm.value.voiceTranscribeSource || 'self',
+    voicePolish: aiProviderForm.value.voicePolish || 'rule'
   }
 })
 
@@ -500,6 +525,8 @@ const editAiProvider = (provider) => {
     base_url: provider.base_url || '',
     model: provider.model || '',
     transcribeModel: provider.config?.transcribeModel || '',
+    voiceTranscribeSource: provider.config?.voiceTranscribeSource === 'byok' ? 'byok' : 'self',
+    voicePolish: ['ai', 'off'].includes(provider.config?.voicePolish) ? provider.config.voicePolish : 'rule',
     timeoutMs: Number(provider.config?.timeoutMs || provider.config?.timeout_ms || 15000),
     apiKey: '',
     is_default: Boolean(provider.is_default)

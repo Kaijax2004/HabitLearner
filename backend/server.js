@@ -9,6 +9,7 @@ const { securityHeaders, apiRateLimit, requestSizeLimit } = require('./middlewar
 const Logger = require('./utils/logger');
 const { ensureSchema } = require('./utils/ensureSchema');
 const { startResidentScanner } = require('./utils/residentScanner');
+const selfHostedAsr = require('./utils/selfHostedAsr');
 
 // 导入路由
 const authRoutes = require('./routes/auth');
@@ -135,7 +136,8 @@ const healthCheck = async (req, res) => {
       timestamp: new Date().toISOString(),
       version: process.env.npm_package_version || require('./package.json').version,
       environment: process.env.NODE_ENV || 'development',
-      database: 'connected'
+      database: 'connected',
+      voiceAsr: selfHostedAsr.status()
     });
   } catch (error) {
     Logger.error('Health check failed', { error: error.message });
@@ -234,6 +236,10 @@ const startServer = async () => {
     }
 
     startResidentScanner(); // AI 常驻·规则层定时扫描（零模型成本）
+    // 自托管语音转写预热：后台下载/加载 SenseVoice 模型，不阻塞启动
+    selfHostedAsr.warmup()
+      .then(() => Logger.info('Self-hosted ASR ready'))
+      .catch((e) => Logger.warn('Self-hosted ASR warmup failed', { error: e.message }));
     const server = app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
       Logger.info('Server started successfully', {
         port: PORT,
