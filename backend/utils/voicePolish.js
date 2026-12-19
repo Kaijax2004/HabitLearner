@@ -1,5 +1,6 @@
 // 语音智能整理（v1.9.0，豆包输入法式）：说一堆，精简成文。
-// 分级：规则精简默认（免费常驻，无 AI 也能整理）→ 用户自选 BYOK AI 润色 → 原文。
+// 分级：自托管小模型润色（VOICE_POLISH_LLM_URL 配置时，默认档）→ 规则精简兜底
+// → 用户自选 BYOK AI 润色 → 原文。小模型只做语音润色，不做对话/计划。
 // 规则层只做确定性整理：去语气词/口头禅/重复、标点规范、长文分段、
 // 常见同音错字纠正；保留原意，不增删事实。AI 润色失败自动回退规则结果。
 const { requestChatCompletion } = require('./workspaceAiProviders');
@@ -82,6 +83,38 @@ const AI_POLISH_PROMPT = `你是语音输入整理助手。把用户口述转写
 3. 纠正同音错字，补齐标点，长内容合理分段，条目化内容可用序号；
 4. 只输出整理后的文字，不要解释、不要引号包裹。`;
 
+// 自托管小模型润色（llama.cpp OpenAI 兼容接口，内网容器 hl-voice-llm）
+async function selfHostedPolish(text) {
+  const base = String(process.env.VOICE_POLISH_LLM_URL || '').trim().replace(/\/+$/, '');
+  if (!base) throw new Error('自托管润色未配置');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.VOICE_POLISH_LLM_MODEL || 'qwen3.5-2b',
+        messages: [
+          { role: 'system', content: AI_POLISH_PROMPT },
+          { role: 'user', content: text }
+        ],
+        temperature: 0.2,
+        max_tokens: Math.min(1200, Math.max(200, text.length * 2))
+      }),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`自托管润色上游 ${response.status}`);
+    const data = await response.json();
+    const polished = String(data?.choices?.[0]?.message?.content || '')
+      .replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    if (!polished) throw new Error('自托管润色无返回');
+    return polished;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function aiPolish(userId, text) {
   const result = await requestChatCompletion({
     userId,
@@ -105,6 +138,14 @@ async function polishTranscript(userId, rawText, mode = 'rule') {
     return { text: raw, rawText: raw, polishedText: raw, polishMode: 'off' };
   }
   const ruled = rulePolish(raw);
+  if (mode === 'rule' && process.env.VOICE_POLISH_LLM_URL) {
+    try {
+      const polished = await selfHostedPolish(raw);
+      return { text: polished, rawText: raw, polishedText: polished, polishMode: 'self-llm' };
+    } catch {
+      return { text: ruled, rawText: raw, polishedText: ruled, polishMode: 'rule' };
+    }
+  }
   if (mode === 'ai') {
     try {
       const polished = await aiPolish(userId, raw);
