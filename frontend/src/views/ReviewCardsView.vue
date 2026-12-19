@@ -5,15 +5,26 @@
         <div>
           <p class="review-eyebrow">Review Cards</p>
           <p class="review-subtitle">
-            复习卡来自笔记、备忘和收集箱里生成的卡片。到期先自己回想，再翻卡自评：
-            答对间隔自动拉长，答错明天再来。
+            复习卡从笔记/备忘手动自定或 AI 生成，也可在此手动新建——没配 AI 也能用，生成方式会标明。
+            到期先自己回想，再翻卡自评：答对间隔自动拉长，答错明天再来。
           </p>
         </div>
+        <button type="button" class="review-new-button" @click="showCreate = !showCreate">+ 手动新建复习卡</button>
         <div class="review-stats">
           <span>今日到期 <strong>{{ dueCount }}</strong></span>
           <span>全部卡片 <strong>{{ totalCount }}</strong></span>
         </div>
       </header>
+
+      <form v-if="showCreate" class="review-form" @submit.prevent="submitCreate">
+        <input v-model="draft.title" placeholder="标题（可空，默认用问题）" />
+        <textarea v-model="draft.question" rows="2" placeholder="问题：如「请复述：间隔重复的原理」" required />
+        <textarea v-model="draft.answer" rows="3" placeholder="答案：原文或要点" required />
+        <div class="review-form-actions">
+          <button type="submit" :disabled="saving">{{ saving ? '保存中…' : '建卡（明天到期）' }}</button>
+          <button type="button" @click="showCreate = false">取消</button>
+        </div>
+      </form>
 
       <div v-if="loading" class="review-empty">正在加载复习卡…</div>
 
@@ -42,7 +53,7 @@
             </div>
           </template>
           <footer class="review-card-meta">
-            <span>当前间隔 {{ currentCard.interval_days }} 天 · 已复习 {{ currentCard.review_count }} 次</span>
+            <span>当前间隔 {{ currentCard.interval_days }} 天 · 已复习 {{ currentCard.review_count }} 次 · {{ generationLabel(currentCard) }}</span>
             <router-link v-if="currentCard.source?.page_id" :to="`/records/${currentCard.source.page_id}`">
               来源：{{ sourceLabel(currentCard) }}「{{ currentCard.source.title || '原文' }}」→
             </router-link>
@@ -69,6 +80,34 @@
           <router-link to="/review">写今日复盘</router-link>
         </div>
       </div>
+
+      <section v-if="allCards.length" class="review-manage">
+        <p class="review-queue-title">全部复习卡（可编辑 / 删除）</p>
+        <div v-for="card in allCards" :key="card.id" class="review-manage-row">
+          <template v-if="editingId === card.id">
+            <input v-model="editDraft.title" placeholder="标题" />
+            <textarea v-model="editDraft.question" rows="2" placeholder="问题" />
+            <textarea v-model="editDraft.answer" rows="3" placeholder="答案" />
+            <div class="review-form-actions">
+              <button type="button" :disabled="saving" @click="submitEdit(card)">保存</button>
+              <button type="button" @click="editingId = null">取消</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="review-manage-main">
+              <span class="review-manage-title">{{ card.title }}</span>
+              <span class="review-manage-meta">
+                {{ String(card.next_review_date).slice(0, 10) }} 到期 · 间隔 {{ card.interval_days }} 天 ·
+                {{ generationLabel(card) }} · 来源{{ sourceLabel(card) }}
+              </span>
+            </div>
+            <div class="review-manage-actions">
+              <button type="button" @click="startEdit(card)">编辑</button>
+              <button type="button" class="is-danger" @click="removeCard(card)">删除</button>
+            </div>
+          </template>
+        </div>
+      </section>
     </div>
   </AppLayout>
 </template>
@@ -77,7 +116,7 @@
 import { computed, onMounted, ref } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import { useToast } from '@/composables/useToast'
-import { answerReviewCard, getDueReviewCards } from '@/api/workbench.js'
+import { answerReviewCard, createManualReviewCard, deleteReviewCard, getDueReviewCards, listReviewCards, updateReviewCard } from '@/api/workbench.js'
 
 const { success, error } = useToast()
 const loading = ref(true)
@@ -90,6 +129,12 @@ const revealed = ref(false)
 const answering = ref(false)
 const answeredCount = ref(0)
 const sessionTotal = ref(0)
+const allCards = ref([])
+const showCreate = ref(false)
+const saving = ref(false)
+const draft = ref({ title: '', question: '', answer: '' })
+const editingId = ref(null)
+const editDraft = ref({ title: '', question: '', answer: '' })
 
 const currentCard = computed(() => queue.value[0] || null)
 
@@ -99,6 +144,59 @@ const sourceLabel = (card) => ({
   memo: '备忘',
   capture: '收集箱'
 }[card.source?.type] || (card.capture_id ? '收集箱' : '复习卡'))
+
+const generationLabel = (card) => ({
+  ai: 'AI 生成',
+  manual: '手动新建',
+  rule: '规则生成'
+}[card.generation_source] || '规则生成')
+
+const loadAll = async () => {
+  const response = await listReviewCards()
+  if (response.success) allCards.value = response.data.cards || []
+}
+
+const submitCreate = async () => {
+  saving.value = true
+  const response = await createManualReviewCard({ ...draft.value })
+  saving.value = false
+  if (!response.success) {
+    error('建卡失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  success('复习卡已建，明天首次到期')
+  draft.value = { title: '', question: '', answer: '' }
+  showCreate.value = false
+  await Promise.all([load(), loadAll()])
+}
+
+const startEdit = (card) => {
+  editingId.value = card.id
+  editDraft.value = { title: card.title, question: card.question, answer: card.answer }
+}
+
+const submitEdit = async (card) => {
+  saving.value = true
+  const response = await updateReviewCard(card.id, { ...editDraft.value })
+  saving.value = false
+  if (!response.success) {
+    error('保存失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  success('复习卡已更新')
+  editingId.value = null
+  await Promise.all([load(), loadAll()])
+}
+
+const removeCard = async (card) => {
+  const response = await deleteReviewCard(card.id)
+  if (!response.success) {
+    error('删除失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  success('复习卡已删除')
+  await Promise.all([load(), loadAll()])
+}
 
 const load = async () => {
   loading.value = true
@@ -138,7 +236,7 @@ const answer = async (correct) => {
   }
 }
 
-onMounted(load)
+onMounted(() => { load(); loadAll() })
 </script>
 
 <style scoped>
@@ -255,6 +353,67 @@ onMounted(load)
   font-size: 0.9rem;
 }
 .review-queue-source { color: var(--workbench-text-muted); font-size: 0.78rem; }
+.review-new-button {
+  border: 1px solid var(--workbench-border);
+  border-radius: 999px;
+  background: var(--workbench-surface-muted);
+  color: var(--workbench-text);
+  padding: 0.5rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.review-form {
+  margin-top: 1.25rem;
+  border: 1px solid var(--workbench-border);
+  border-radius: 16px;
+  background: var(--workbench-surface-muted);
+  padding: 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.review-form input, .review-form textarea,
+.review-manage-row input, .review-manage-row textarea {
+  border: 1px solid var(--workbench-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--workbench-text);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9rem;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+.review-form-actions { display: flex; gap: 0.75rem; }
+.review-form-actions button {
+  border: 1px solid var(--workbench-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--workbench-text);
+  padding: 0.45rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.review-manage { margin-top: 2.5rem; }
+.review-manage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 0.25rem;
+  border-bottom: 1px solid var(--workbench-border);
+  flex-wrap: wrap;
+}
+.review-manage-main { display: grid; gap: 0.2rem; min-width: 0; }
+.review-manage-title { color: var(--workbench-text); font-weight: 600; font-size: 0.92rem; }
+.review-manage-meta { color: var(--workbench-text-muted); font-size: 0.76rem; }
+.review-manage-actions { display: flex; gap: 0.9rem; }
+.review-manage-actions button {
+  background: transparent; border: 0; padding: 0;
+  color: var(--workbench-text-muted); font-size: 0.82rem; cursor: pointer;
+}
+.review-manage-actions .is-danger:hover { color: #dc2626; }
 .review-empty {
   padding: 3.5rem 1rem;
   text-align: center;

@@ -25,7 +25,10 @@
           <span class="record-toolbar-sep" />
           <button type="button" :disabled="busy" @click="runSummarize">{{ busyAction === 'summarize' ? '总结中…' : 'AI 总结' }}</button>
           <button type="button" :disabled="busy" @click="runSplitTasks">{{ busyAction === 'split' ? '拆分中…' : '拆成待办' }}</button>
-          <button type="button" :disabled="busy" @click="makeReviewCards()">{{ busyAction === 'cards' ? '生成中…' : '生成复习卡' }}</button>
+          <template v-if="canReviewCards">
+            <button type="button" :disabled="busy" @click="openManualCard()">手动建复习卡</button>
+            <button type="button" :disabled="busy" @click="makeAiReviewCards()">{{ busyAction === 'cards' ? 'AI 生成中…' : 'AI 生成复习卡' }}</button>
+          </template>
           <button v-if="page.source_plan_id" type="button" @click="router.push(`/plan/${page.source_plan_id}`)">打开计划编辑器</button>
         </div>
 
@@ -64,9 +67,21 @@
           <button type="button" class="workspace-page-add-block" @click="createBlock(blocks.length)">+ 添加一行</button>
         </main>
 
+        <form v-if="showManualCard" class="manual-card-form" @submit.prevent="submitManualCard">
+          <p>手动建复习卡（来源：本{{ typeLabel }}，明天首次到期）</p>
+          <input v-model="manualCard.title" placeholder="标题（可空）" />
+          <textarea v-model="manualCard.question" rows="2" placeholder="问题：如「请复述：核心要点」" required />
+          <textarea v-model="manualCard.answer" rows="3" placeholder="答案：原文或要点" required />
+          <div class="manual-card-actions">
+            <button type="submit" :disabled="busy">建卡</button>
+            <button type="button" @click="showManualCard = false">取消</button>
+          </div>
+        </form>
+
         <div v-if="selectedText" class="selection-bar">
           <span class="selection-preview">{{ selectedText.slice(0, 40) }}…</span>
-          <button type="button" :disabled="busy" @click="makeReviewCards(selectedText)">生成复习卡</button>
+          <button v-if="canReviewCards" type="button" :disabled="busy" @click="openManualCard(selectedText)">手动建复习卡</button>
+          <button v-if="canReviewCards" type="button" :disabled="busy" @click="makeAiReviewCards(selectedText)">AI 生成复习卡</button>
           <button type="button" :disabled="busy" @click="selectionToTask">转任务</button>
           <button type="button" @click="selectedText = ''">关闭</button>
         </div>
@@ -121,6 +136,10 @@ const typeLabel = computed(() => typeLabelOf(page.value?.page_type))
 const typeIcon = computed(() => ({ plan: '计', note: '记', memo: '备' }[page.value?.page_type] || 'P'))
 const pageTitleLabel = computed(() => (route.path.startsWith('/records') ? '记录' : '工作台页面'))
 const convertOptions = computed(() => typeOptions.filter((option) => option.value !== (page.value?.page_type || 'plan')))
+// 复习卡只从笔记/备忘生成，计划页不放入口
+const canReviewCards = computed(() => ['note', 'memo'].includes(page.value?.page_type))
+const showManualCard = ref(false)
+const manualCard = ref({ title: '', question: '', answer: '' })
 
 const loadPage = async () => {
   loading.value = true
@@ -218,16 +237,45 @@ const runSplitTasks = async () => {
   await loadPage()
 }
 
-const makeReviewCards = async (text) => {
+const openManualCard = (text) => {
+  manualCard.value = {
+    title: pageTitle.value || '',
+    question: '',
+    answer: text || ''
+  }
+  showManualCard.value = true
+  selectedText.value = ''
+}
+
+const submitManualCard = async () => {
   busyAction.value = 'cards'
-  const response = await createRecordReviewCards(page.value.id, text ? { text } : {})
+  const response = await createRecordReviewCards(page.value.id, {
+    cards: [{ ...manualCard.value }],
+    generation_source: 'manual'
+  })
   busyAction.value = ''
   if (!response.success) {
-    error('生成复习卡失败', { description: response.error || '请稍后重试' })
+    error('建卡失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  showManualCard.value = false
+  success('复习卡已建，明天到期，可回看原文')
+}
+
+const makeAiReviewCards = async (text) => {
+  busyAction.value = 'cards'
+  const response = await createRecordReviewCards(page.value.id, { ai: true, ...(text ? { text } : {}) })
+  busyAction.value = ''
+  if (!response.success) {
+    error('AI 生成失败', {
+      description: response.code === 'AI_NOT_CONFIGURED'
+        ? '还没配置 AI：去 AI 设置里配模型，或改手动建复习卡'
+        : (response.error || '请稍后重试')
+    })
     return
   }
   selectedText.value = ''
-  success(`已生成 ${response.data.count} 张复习卡，明天到期，可回看原文`)
+  success(`AI 已生成 ${response.data.count} 张复习卡，可在复习页编辑`)
 }
 
 const captureSelection = () => {
@@ -394,6 +442,39 @@ onMounted(loadPage)
   padding: 5rem 1rem;
   color: var(--workbench-text-muted);
   text-align: center;
+}
+.manual-card-form {
+  width: min(100%, 52rem);
+  margin: 1rem auto 0;
+  border: 1px solid var(--workbench-border);
+  border-radius: 16px;
+  background: var(--workbench-surface-muted);
+  padding: 1rem;
+  display: grid;
+  gap: 0.6rem;
+  color: var(--workbench-text-muted);
+  font-size: 0.85rem;
+}
+.manual-card-form input, .manual-card-form textarea {
+  border: 1px solid var(--workbench-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--workbench-text);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9rem;
+  outline: none;
+  box-sizing: border-box;
+}
+.manual-card-actions { display: flex; gap: 0.75rem; }
+.manual-card-actions button {
+  border: 1px solid var(--workbench-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--workbench-text);
+  padding: 0.45rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 .selection-bar {
   position: fixed;

@@ -545,6 +545,11 @@ const ensureWorkspaceTables = async (sequelize) => {
       type: DataTypes.INTEGER,
       allowNull: true
     }, reviewCardColumns);
+    await addColumnIfMissing(queryInterface, 'review_cards', 'generation_source', {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: 'rule'
+    }, reviewCardColumns);
     await ensureIndexIfMissing(queryInterface, 'review_cards', ['source_page_id']);
   }
 

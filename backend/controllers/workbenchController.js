@@ -17,7 +17,7 @@ async function tryAiJson(userId, prompt, purpose = 'workbench') {
 // 规则分类兜底
 function ruleClassify(content, type) {
   const c = String(content || '');
-  if (type === 'learning' || /学习|笔记|教程|文章|视频|单词|阅读|复习|知识点/.test(c)) return { category: 'learning', destination: 'review_card', reason: '学习类内容，建议生成复习卡沉淀' };
+  if (type === 'learning' || /学习|笔记|教程|文章|视频|单词|阅读|复习|知识点/.test(c)) return { category: 'learning', destination: 'note', reason: '学习类内容，建议先存笔记，再从笔记生成复习卡' };
   if (type === 'habit' || /每天|坚持|习惯|打卡|早起|运动|跑步/.test(c)) return { category: 'habit', destination: 'habit', reason: '像长期习惯，建议转习惯备注/新建习惯' };
   if (type === 'task' || type === 'plan' || /完成|提交|做|写|准备|安排|截止|明天|今天/.test(c)) return { category: 'task', destination: 'plan', reason: '像待办任务，建议转计划排期' };
   if (/复盘|反思|总结|卡住|情绪/.test(c)) return { category: 'reflection', destination: 'review', reason: '像复盘素材，建议转复盘' };
@@ -183,7 +183,7 @@ exports.organizeCapture = async (req, res, next) => {
   try {
     const cap = await QuickCapture.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', message: '这条收集找不到了，可能已被删除，刷新看看', code: 404 });
-    let result = await tryAiJson(req.userId, `把这条收集分类，只输出JSON {"category":"learning|task|habit|reflection|note|idea","destination":"review_card|plan|note|memo|habit|review|archive","reason":"一句话"}。内容：${cap.content}`);
+    let result = await tryAiJson(req.userId, `把这条收集分类，只输出JSON {"category":"learning|task|habit|reflection|note|idea","destination":"plan|note|memo|habit|review|archive","reason":"一句话"}。内容：${cap.content}`);
     const source = result?.destination ? 'ai' : 'rule';
     if (!result?.destination) result = ruleClassify(cap.content, cap.type);
     cap.metadata = { ...(cap.metadata || {}), organize: { ...result, source, at: new Date().toISOString() } };
@@ -198,14 +198,91 @@ exports.createReviewCard = async (req, res, next) => {
     if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', message: '这条收集找不到了，可能已被删除，刷新看看', code: 404 });
     const existing = await ReviewCard.findOne({ where: { user_id: req.userId, capture_id: cap.id } });
     if (existing) return ok(res, { ...existing.toJSON(), nextAction: nextAction('review_cards', '去看待复习的卡', '/review-cards', `这张卡下次复习是 ${String(existing.next_review_date).slice(0, 10)}。`) }, '复习卡已存在');
-    let card = await tryAiJson(req.userId, `把学习内容做成复习卡，只输出JSON {"title":"标题","points":["要点1","要点2"],"question":"自测题","answer":"参考答案"}。内容：${cap.content}`);
-    const source = card?.question ? 'ai' : 'rule';
+    // 不做规则自动生成：收集条目先归档为笔记/备忘再手动/AI 生成，或此处 AI 生成
+    const card = await tryAiJson(req.userId, `把学习内容做成复习卡，只输出JSON {"title":"标题","points":["要点1","要点2"],"question":"自测题","answer":"参考答案"}。内容：${cap.content}`);
+    const source = 'ai';
     if (!card?.question) {
-      const sentences = String(cap.content).split(/[。；;\n]/).map(s => s.trim()).filter(Boolean);
-      card = { title: sentences[0]?.slice(0, 40) || '学习复习卡', points: sentences.slice(0, 4), question: `复述要点：${sentences[0]?.slice(0, 60) || cap.content.slice(0, 60)}`, answer: cap.content.slice(0, 500) };
+      return res.status(400).json({ success: false, error: 'AI 未生成复习卡', message: '请先配置 AI，或把这条收集存为笔记/备忘后手动建卡', code: 'AI_NOT_CONFIGURED' });
     }
-    const created = await ReviewCard.create({ user_id: req.userId, capture_id: cap.id, title: String(card.title).slice(0, 255), points: card.points || [], question: card.question, answer: card.answer, next_review_date: addDays(dayKey(), 1) });
+    const created = await ReviewCard.create({ user_id: req.userId, capture_id: cap.id, generation_source: source, title: String(card.title).slice(0, 255), points: card.points || [], question: card.question, answer: card.answer, next_review_date: addDays(dayKey(), 1) });
     ok(res, { ...created.toJSON(), source, nextAction: nextAction('review_cards', '明天来复习这张卡', '/review-cards', '答对会自动拉长间隔，答错明天再来一次。') }, '复习卡已生成，明天首次复习');
+  } catch (e) { next(e); }
+};
+
+// 手动建卡：无 AI 也能用，自己写问题+答案（明天首次到期）
+exports.createManualReviewCard = async (req, res, next) => {
+  try {
+    const question = String(req.body.question || '').trim().slice(0, 1000);
+    const answer = String(req.body.answer || '').trim().slice(0, 2000);
+    if (!question || !answer) {
+      return res.status(400).json({ success: false, error: '问题和答案都要填', message: '写一个问题和它的答案，就能建一张复习卡', code: 400 });
+    }
+    const title = String(req.body.title || question).trim().slice(0, 255);
+    const points = (Array.isArray(req.body.points) ? req.body.points : []).slice(0, 8).map((point) => String(point).slice(0, 200)).filter(Boolean);
+    const sourcePageId = Number(req.body.source_page_id || req.body.sourcePageId) || null;
+    if (sourcePageId) {
+      const page = await WorkspacePage.findOne({ where: { id: sourcePageId, user_id: req.userId }, attributes: ['id'] });
+      if (!page) return res.status(404).json({ success: false, error: '来源页面不存在', code: 404 });
+    }
+    const created = await ReviewCard.create({
+      user_id: req.userId,
+      capture_id: Number(req.body.capture_id) || null,
+      source_page_id: sourcePageId,
+      generation_source: ['rule', 'ai', 'manual'].includes(req.body.generation_source) ? req.body.generation_source : 'manual',
+      title, points, question, answer,
+      next_review_date: addDays(dayKey(), 1)
+    });
+    ok(res, created.toJSON(), '复习卡已建，明天首次到期');
+  } catch (e) { next(e); }
+};
+
+// 全部卡片（管理/编辑用，含未到期）
+exports.listReviewCards = async (req, res, next) => {
+  try {
+    const cards = await ReviewCard.findAll({
+      where: { user_id: req.userId },
+      order: [['next_review_date', 'ASC'], ['id', 'DESC']],
+      limit: Math.min(Math.max(Number(req.query.limit) || 100, 1), 500)
+    });
+    const sourcePageIds = [...new Set(cards.map((card) => card.source_page_id).filter(Boolean))];
+    const sourcePages = sourcePageIds.length
+      ? await WorkspacePage.findAll({ where: { id: { [Op.in]: sourcePageIds }, user_id: req.userId }, attributes: ['id', 'title', 'page_type'] })
+      : [];
+    const sourceById = new Map(sourcePages.map((page) => [page.id, page]));
+    ok(res, {
+      cards: cards.map((card) => {
+        const page = card.source_page_id ? sourceById.get(card.source_page_id) : null;
+        return {
+          ...card.toJSON(),
+          source: page
+            ? { type: page.page_type || 'plan', page_id: page.id, title: page.title }
+            : (card.capture_id ? { type: 'capture', capture_id: card.capture_id, title: '收集箱' } : null)
+        };
+      }),
+      totalCount: cards.length
+    });
+  } catch (e) { next(e); }
+};
+
+exports.updateReviewCard = async (req, res, next) => {
+  try {
+    const card = await ReviewCard.findOne({ where: { id: req.params.id, user_id: req.userId } });
+    if (!card) return res.status(404).json({ success: false, error: '复习卡不存在', code: 404 });
+    if (req.body.title !== undefined) card.title = String(req.body.title || card.title).trim().slice(0, 255) || card.title;
+    if (req.body.question !== undefined) card.question = String(req.body.question || '').trim().slice(0, 1000) || card.question;
+    if (req.body.answer !== undefined) card.answer = String(req.body.answer || '').trim().slice(0, 2000) || card.answer;
+    if (Array.isArray(req.body.points)) card.points = req.body.points.slice(0, 8).map((point) => String(point).slice(0, 200)).filter(Boolean);
+    await card.save();
+    ok(res, card.toJSON(), '复习卡已更新');
+  } catch (e) { next(e); }
+};
+
+exports.deleteReviewCard = async (req, res, next) => {
+  try {
+    const card = await ReviewCard.findOne({ where: { id: req.params.id, user_id: req.userId } });
+    if (!card) return res.status(404).json({ success: false, error: '复习卡不存在', code: 404 });
+    await card.destroy();
+    ok(res, { id: card.id }, '复习卡已删除');
   } catch (e) { next(e); }
 };
 

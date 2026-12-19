@@ -416,7 +416,7 @@ const normalizeAssistantAction = (item = {}, contextIndex, planContext = null) =
     const cards = normalizeCards(payload.cards);
     const planBlockId = parsePositiveId(payload.planBlockId || payload.plan_block_id);
     const block = planBlockId ? contextIndex.pendingBlocks.get(planBlockId) : null;
-    if (!cards.length && !block && !trimText(payload.text, 100)) return null;
+    if (!cards.length) return null;
     const sourcePageId = parsePositiveId(payload.sourcePageId || payload.source_page_id || payload.pageId || payload.page_id);
     const nextPayload = { cards, ...(block ? { planBlockId: block.id } : {}), ...(sourcePageId ? { sourcePageId } : {}), ...(payload.text ? { text: trimText(payload.text, 3000) } : {}) };
     return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],

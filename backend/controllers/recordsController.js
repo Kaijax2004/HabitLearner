@@ -562,26 +562,51 @@ const dayKeyPlus = (days) => {
   }).format(date);
 };
 
-// 笔记/备忘/计划页 → 复习卡（带 source_page_id 回链原文）
-const createReviewCardsFromPage = async (userId, page, { text, cards } = {}, transaction) => {
+// 笔记/备忘页 → 复习卡（带 source_page_id 回链原文）。
+// 计划页不生成复习卡；不做规则自动生成——要么用户手动写问题+答案，要么 AI 生成。
+const createReviewCardsFromPage = async (userId, page, { text, cards, generation_source: generationSource, ai } = {}, transaction) => {
+  if ((page.page_type || 'plan') === 'plan') {
+    throw httpError(400, '计划页不生成复习卡，把要记的内容沉淀到笔记或备忘再生成');
+  }
   let normalized = (Array.isArray(cards) ? cards : []).slice(0, 20).map((card) => ({
-    title: trimText(card?.title, 255),
+    title: trimText(card?.title, 255) || trimText(page.title, 120),
     question: trimText(card?.question, 1000),
     answer: trimText(card?.answer, 2000),
     points: (Array.isArray(card?.points) ? card.points : []).slice(0, 8).map((p) => trimText(p, 200)).filter(Boolean)
-  })).filter((card) => card.title && card.question);
+  })).filter((card) => card.question && card.answer);
 
-  if (!normalized.length) {
+  if (!normalized.length && ai) {
     const blocks = await loadBlocks(page.id, transaction);
     const source = trimText(text, 8000)
       || blocks.map(blockText).filter(Boolean).join('\n');
     if (!source.trim()) throw httpError(400, '页面没有可生成复习卡的内容');
-    normalized = [{
-      title: trimText(page.title, 120) || trimText(source.split('\n')[0], 80),
-      question: `不看原文，复述「${trimText(page.title, 60)}」的核心内容是什么？`,
-      answer: trimText(source, 1800),
-      points: paragraphsOf(source).slice(0, 5).map((line) => trimText(line, 120))
-    }];
+    let aiCards = [];
+    try {
+      const result = await generateJson(userId, {
+        purpose: 'review_cards_from_page',
+        prompt: `把下面内容做成复习卡，只输出JSON {"cards":[{"title":"标题","question":"自测题","answer":"参考答案","points":["要点"]}]}，最多 5 张。标题：${page.title}\n内容：${source}`,
+        maxTokens: 1200
+      });
+      aiCards = Array.isArray(result?.data?.cards) ? result.data.cards : [];
+    } catch (_error) {
+      aiCards = [];
+    }
+    normalized = aiCards.slice(0, 5).map((card) => ({
+      title: trimText(card?.title, 255) || trimText(page.title, 120),
+      question: trimText(card?.question, 1000),
+      answer: trimText(card?.answer, 2000),
+      points: (Array.isArray(card?.points) ? card.points : []).slice(0, 8).map((p) => trimText(p, 200)).filter(Boolean)
+    })).filter((card) => card.question && card.answer);
+    if (!normalized.length) {
+      const error = httpError(400, 'AI 未生成复习卡：请先在 AI 设置里配置模型，或改手动新建');
+      error.code = 'AI_NOT_CONFIGURED';
+      throw error;
+    }
+    generationSource = 'ai';
+  }
+
+  if (!normalized.length) {
+    throw httpError(400, '请手动填写问题和答案，或选择 AI 生成');
   }
 
   const nextDate = dayKeyPlus(1);
@@ -591,6 +616,7 @@ const createReviewCardsFromPage = async (userId, page, { text, cards } = {}, tra
       user_id: userId,
       capture_id: null,
       source_page_id: page.id,
+      generation_source: ['ai', 'manual'].includes(generationSource) ? generationSource : 'manual',
       title: card.title,
       points: card.points,
       question: card.question,
@@ -622,7 +648,9 @@ exports.createRecordReviewCards = async (req, res, next) => {
       code: 201
     });
   } catch (error) {
-    if (error.statusCode) return fail(res, error.statusCode, error.message);
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ success: false, error: error.message, code: error.code || error.statusCode });
+    }
     next(error);
   }
 };

@@ -266,7 +266,6 @@
                     <button v-if="capture.status === 'pending'" class="capture-secondary-button" type="button" :disabled="archivingId === capture.id" @click="archiveToRecord(capture, 'memo')">存备忘</button>
                     <button v-if="capture.status === 'pending'" class="capture-secondary-button" type="button" :disabled="archivingId === capture.id" @click="archiveToRecord(capture, 'plan')">存计划</button>
                     <button v-if="capture.status === 'pending'" class="capture-secondary-button" type="button" :disabled="organizingId === capture.id" @click="aiOrganize(capture)">{{ organizingId === capture.id ? '整理中...' : organizeSuggestion[capture.id] ? '重新整理' : 'AI整理' }}</button>
-                    <button class="capture-secondary-button" type="button" @click="makeReviewCard(capture)">{{ cardResult[capture.id] || '生成复习卡' }}</button>
                     <button v-if="capture.status !== 'archived'" class="capture-danger-button" type="button" @click="archiveCapture(capture)">归档</button>
                     <button v-if="capture.status === 'archived'" class="capture-secondary-button" type="button" @click="restoreCapture(capture)">恢复</button>
                     <button class="capture-delete-button" type="button" :disabled="deletingId === capture.id" @click="deleteCapture(capture)">
@@ -301,7 +300,7 @@ import {
   runMascotAssistantAction
 } from '@/api/workspace.js'
 import { getHabits } from '@/api/habits.js'
-import { organizeCapture, createReviewCard } from '@/api/workbench.js'
+import { organizeCapture } from '@/api/workbench.js'
 import { listPlans } from '@/api/plans.js'
 import { useToast } from '@/composables/useToast'
 
@@ -701,7 +700,7 @@ const organizeSuggestion = reactive({})
 const organizingId = ref(null)
 const executingId = ref(null)
 const cardResult = reactive({})
-const destActionLabel = { review_card: '生成复习卡', plan: '转新计划', note: '存笔记', memo: '存备忘', habit: '转新习惯', review: '转复盘草稿', archive: '归档' }
+const destActionLabel = { review_card: '存笔记', plan: '转新计划', note: '存笔记', memo: '存备忘', habit: '转新习惯', review: '转复盘草稿', archive: '归档' }
 const aiOrganize = async (capture) => {
   if (organizingId.value) return
   organizingId.value = capture.id
@@ -729,17 +728,12 @@ const executeSuggestion = async (capture) => {
   executingId.value = capture.id
   try {
     const destination = suggestion.destination
-    if (destination === 'review_card') {
-      const r = await createReviewCard(capture.id)
-      if (!r?.success) throw new Error(r?.error || '复习卡生成失败')
-      lastNextAction.value = r.data?.nextAction || null
-      const archived = await updateQuickCapture(capture.id, { status: 'archived' })
-      if (!archived.success) throw new Error(archived.error || '复习卡已生成，但收集归档失败')
-      success('已生成复习卡，原收集已归档')
-    } else if (destination === 'note' || destination === 'memo' || destination === 'plan') {
-      const r = await archiveQuickCapture(capture.id, { destination })
+    if (destination === 'review_card' || destination === 'note' || destination === 'memo' || destination === 'plan') {
+      // 复习卡不直接从收集生成：先存笔记，再从笔记手动/AI 生成
+      const archiveDestination = destination === 'review_card' ? 'note' : destination
+      const r = await archiveQuickCapture(capture.id, { destination: archiveDestination })
       if (!r.success) throw new Error(r.error || '归档失败')
-      success(`已${destActionLabel[destination]}`)
+      success(`已${destActionLabel[archiveDestination]}`)
     } else if (destination === 'archive') {
       const r = await updateQuickCapture(capture.id, { status: 'archived' })
       if (!r.success) throw new Error(r.error || '归档失败')
@@ -758,11 +752,6 @@ const executeSuggestion = async (capture) => {
   } finally {
     executingId.value = null
   }
-}
-const makeReviewCard = async (capture) => {
-  cardResult[capture.id] = '生成中…'
-  try { const r = await createReviewCard(capture.id); cardResult[capture.id] = r.data?.next_review_date ? `复习卡✓ ${r.data.next_review_date}` : '复习卡✓' }
-  catch { cardResult[capture.id] = '生成失败' }
 }
 
 const isBatchClassifying = ref(false)

@@ -28,12 +28,13 @@ const normalizeCards = (cards) => (Array.isArray(cards) ? cards : []).slice(0, 2
   points: (Array.isArray(c?.points) ? c.points : []).slice(0, 8).map((p) => trimText(p, 200)).filter(Boolean)
 })).filter((c) => c.title && c.question);
 
-const DESTINATIONS = new Set(['plan', 'note', 'memo', 'habit', 'review_card', 'review', 'archive', 'schedule']);
+const DESTINATIONS = new Set(['plan', 'note', 'memo', 'habit', 'review', 'archive', 'schedule']);
 const normalizeClassifyItems = (items, captureIndex = null) => (Array.isArray(items) ? items : []).slice(0, 20).map((it) => {
   const captureId = posId(it?.captureId || it?.capture_id || it?.id);
   if (!captureId) return null;
   if (captureIndex && !captureIndex.has(captureId)) return null;
-  const destination = DESTINATIONS.has(it?.destination) ? it.destination : 'archive';
+  const rawDestination = it?.destination === 'review_card' ? 'note' : it?.destination;
+  const destination = DESTINATIONS.has(rawDestination) ? rawDestination : 'archive';
   return { captureId, destination, title: trimText(it?.title, 120), reason: trimText(it?.reason, 160) };
 }).filter(Boolean);
 

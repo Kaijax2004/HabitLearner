@@ -621,19 +621,9 @@ const err = (msg, code=400) => { const e = new Error(msg); e.statusCode = code; 
 
 // 计划块/文本 → 复习卡（一步到位，明天到期）
 const createReviewCardsAction = async (userId, payload = {}) => {
-  let cards = normalizeCards(payload.cards);
-  const planBlockId = parsePositiveId(payload.planBlockId || payload.plan_block_id);
-  if (!cards.length && planBlockId) {
-    const block = await findUserPlanBlock(planBlockId, userId);
-    if (!block) throw err('计划块不存在。', 404);
-    const title = getBlockTitle(block);
-    cards = [{ title, question: `不看资料，复述：${title} 的核心内容是什么？`, answer: title, points: [title] }];
-  }
-  if (!cards.length && payload.text) {
-    const title = trimText(String(payload.text).split('\n').find((l) => l.trim()) || '复习卡', 80);
-    cards = [{ title, question: `复述要点：${title}`, answer: trimText(payload.text, 1800), points: [] }];
-  }
-  if (!cards.length) throw err('没有可生成的复习卡内容。');
+  // 复习卡只来自笔记/备忘的 AI 生成或手动自定；计划页不生成，不做规则切分兜底
+  const cards = normalizeCards(payload.cards).filter((card) => card.question && card.answer);
+  if (!cards.length) throw err('没有 AI 生成的复习卡内容：请让 AI 根据笔记/备忘生成，或手动新建。');
   const nextDate = addDaysKey(toDayKey(), clampInt(payload.intervalDays, 1, 30, 1));
   const created = await sequelize.transaction(async (transaction) => {
     const rows = [];
@@ -641,6 +631,7 @@ const createReviewCardsAction = async (userId, payload = {}) => {
       rows.push(await ReviewCard.create({
         user_id: userId, capture_id: parsePositiveId(payload.captureId) || null,
         source_page_id: parsePositiveId(payload.sourcePageId || payload.source_page_id || payload.pageId || payload.page_id) || null,
+        generation_source: 'ai',
         title: card.title, points: card.points, question: card.question,
         answer: card.answer || card.title, next_review_date: nextDate
       }, { transaction }));
