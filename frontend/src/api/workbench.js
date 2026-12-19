@@ -2,7 +2,6 @@ import api from './index.js'
 export const getMorning = () => api.get('/workbench/morning')
 export const confirmMorning = (payload) => api.post('/workbench/morning/confirm', payload)
 export const organizeCapture = (id) => api.post(`/workbench/captures/${id}/organize`)
-export const createReviewCard = (id) => api.post(`/workbench/captures/${id}/review-card`)
 export const getDueReviewCards = () => api.get('/workbench/review-cards/due')
 export const answerReviewCard = (id, correct) => api.post(`/workbench/review-cards/${id}/answer`, { correct })
 export const listReviewCards = () => api.get('/workbench/review-cards')

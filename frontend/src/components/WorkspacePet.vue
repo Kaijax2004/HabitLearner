@@ -90,7 +90,6 @@
         <div v-if="lastAssistantText" class="workspace-pet-action-bar" aria-label="回复动作条">
           <button type="button" :disabled="isAsking" @click="replyAction('fill')">填充计划</button>
           <button type="button" :disabled="isAsking" @click="replyAction('habit')">建习惯</button>
-          <button type="button" :disabled="isAsking" @click="replyAction('cards')">生成复习卡</button>
           <button type="button" :disabled="isAsking" @click="replyAction('capture')">存收集箱</button>
         </div>
 
@@ -1259,7 +1258,6 @@ const replyAction = async (kind) => {
   const map = {
     fill: { action: 'fill_plan_outline', payload: { title: firstLine.slice(0, 60), outlineText: text } },
     habit: { action: 'create_habit', payload: { name: firstLine.slice(0, 40), description: text.slice(0, 400) } },
-    cards: { action: 'create_review_cards', payload: { text } },
     capture: { action: 'create_capture', payload: { content: text.slice(0, 1200), type: 'idea' } }
   }
   await runSuggestedBackendAction({ type: 'assistant_action', ...map[kind] })

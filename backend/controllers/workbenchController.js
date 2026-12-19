@@ -188,24 +188,7 @@ exports.organizeCapture = async (req, res, next) => {
     if (!result?.destination) result = ruleClassify(cap.content, cap.type);
     cap.metadata = { ...(cap.metadata || {}), organize: { ...result, source, at: new Date().toISOString() } };
     await cap.save();
-    ok(res, { captureId: cap.id, ...result, source, nextAction: result.destination === 'review_card' ? nextAction('review_card', '生成复习卡', '/captures', '生成后明天开始按遗忘曲线复习。') : result.destination === 'plan' ? nextAction('plan', '转成计划排期', '/plan', '给它排个时间，比躺在收集箱里更容易做完。') : nextAction('capture', '继续整理收集箱', '/captures', '一条一条来，整理完就清爽了。') });
-  } catch (e) { next(e); }
-};
-
-exports.createReviewCard = async (req, res, next) => {
-  try {
-    const cap = await QuickCapture.findOne({ where: { id: req.params.id, user_id: req.userId } });
-    if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', message: '这条收集找不到了，可能已被删除，刷新看看', code: 404 });
-    const existing = await ReviewCard.findOne({ where: { user_id: req.userId, capture_id: cap.id } });
-    if (existing) return ok(res, { ...existing.toJSON(), nextAction: nextAction('review_cards', '去看待复习的卡', '/review-cards', `这张卡下次复习是 ${String(existing.next_review_date).slice(0, 10)}。`) }, '复习卡已存在');
-    // 不做规则自动生成：收集条目先归档为笔记/备忘再手动/AI 生成，或此处 AI 生成
-    const card = await tryAiJson(req.userId, `把学习内容做成复习卡，只输出JSON {"title":"标题","points":["要点1","要点2"],"question":"自测题","answer":"参考答案"}。内容：${cap.content}`);
-    const source = 'ai';
-    if (!card?.question) {
-      return res.status(400).json({ success: false, error: 'AI 未生成复习卡', message: '请先配置 AI，或把这条收集存为笔记/备忘后手动建卡', code: 'AI_NOT_CONFIGURED' });
-    }
-    const created = await ReviewCard.create({ user_id: req.userId, capture_id: cap.id, generation_source: source, title: String(card.title).slice(0, 255), points: card.points || [], question: card.question, answer: card.answer, next_review_date: addDays(dayKey(), 1) });
-    ok(res, { ...created.toJSON(), source, nextAction: nextAction('review_cards', '明天来复习这张卡', '/review-cards', '答对会自动拉长间隔，答错明天再来一次。') }, '复习卡已生成，明天首次复习');
+    ok(res, { captureId: cap.id, ...result, source, nextAction: result.destination === 'plan' ? nextAction('plan', '转成计划排期', '/plan', '给它排个时间，比躺在收集箱里更容易做完。') : nextAction('capture', '继续整理收集箱', '/captures', '一条一条来，整理完就清爽了。') });
   } catch (e) { next(e); }
 };
 

@@ -659,9 +659,6 @@ const classifyCapturesAction = async (userId, payload = {}) => {
       } else if (item.destination === 'habit') {
         const habit = await Habit.create({ user_id: userId, name: title, description: trimText(capture.content, 500), icon: 'pin', color: '#18181b', category: '收集箱', frequency: 'daily', target: 1, streak: 0 }, { transaction });
         linkedType = 'habit'; linkedId = habit.id;
-      } else if (item.destination === 'review_card') {
-        const card = await ReviewCard.create({ user_id: userId, capture_id: capture.id, title, points: [], question: `复述要点：${title}`, answer: trimText(capture.content, 1800), next_review_date: addDaysKey(toDayKey(), 1) }, { transaction });
-        linkedType = 'review_card'; linkedId = card.id;
       } else if (item.destination === 'schedule') {
         const s = await ScheduleBlock.create({ user_id: userId, source_type: 'quick_capture', title, scheduled_date: toDayKey(), duration_minutes: 30, status: 'scheduled' }, { transaction });
         linkedType = 'schedule_block'; linkedId = s.id;

@@ -721,7 +721,7 @@ const aiOrganize = async (capture) => {
 }
 const dismissSuggestion = (capture) => { delete organizeSuggestion[capture.id] }
 // 一键执行 AI 建议:plan/habit/review 走 link 转换(标记已转化),
-// review_card 生成复习卡后归档原收集,archive 直接归档;执行完都离开待处理
+// 收集不直接生成复习卡：归档到计划/笔记/备忘，archive 直接归档;执行完都离开待处理
 const executeSuggestion = async (capture) => {
   const suggestion = organizeSuggestion[capture.id]
   if (!suggestion || executingId.value) return

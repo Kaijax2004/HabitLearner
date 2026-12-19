@@ -9,7 +9,6 @@ router.use(authMiddleware);
 router.get('/morning', c.getMorning);
 router.post('/morning/confirm', c.confirmMorning);
 router.post('/captures/:id/organize', c.organizeCapture);
-router.post('/captures/:id/review-card', c.createReviewCard);
 router.get('/review-cards/due', c.dueReviewCards);
 router.get('/review-cards', c.listReviewCards);
 router.post('/review-cards', c.createManualReviewCard);
