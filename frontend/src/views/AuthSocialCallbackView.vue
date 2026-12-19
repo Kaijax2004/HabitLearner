@@ -25,7 +25,7 @@
         <TermsConsent v-model:accepted="form.acceptedPrivacyPolicy" />
 
         <button type="submit" class="social-callback-button" :disabled="isSubmitting">
-          {{ isSubmitting ? '提交中...' : '完成资料' }}
+          {{ isSubmitting ? '提交中...' : '同意并完成注册' }}
         </button>
       </form>
 
@@ -86,6 +86,10 @@ const applyProfileSnapshot = (snapshot) => {
 }
 
 const submitProfile = async () => {
+  if (!form.value.acceptedPrivacyPolicy) {
+    message.value = '请先阅读并同意《用户协议》与《隐私政策》：点击协议名称打开全文，读到底部后同意，未同意不能完成注册。'
+    return
+  }
   isSubmitting.value = true
   try {
     const result = await authStore.updateSocialProfile({
@@ -193,7 +197,7 @@ onMounted(async () => {
 
   if (profileTicket.value || (complete === '0' && !authStore.user?.username) || (!authStore.user?.profileComplete && !authStore.user?.username)) {
     needsProfileCompletion.value = true
-    message.value = '请完善用户名、昵称并同意隐私政策后继续。'
+    message.value = '首次快捷登录需完成注册：请完善用户名、昵称，并阅读同意《用户协议》与《隐私政策》后继续。'
     applyProfileSnapshot(authStore.user)
     return
   }

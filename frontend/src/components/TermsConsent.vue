@@ -8,7 +8,7 @@
       </span>
       <span>
         我已阅读并同意
-        <strong>《用户协议》与《隐私政策》</strong>
+        <strong class="terms-consent__link">《用户协议》</strong>与<strong class="terms-consent__link">《隐私政策》</strong><span class="terms-consent__hint">（点开阅读全文，读到底部后同意）</span>
       </span>
     </button>
 
@@ -211,6 +211,17 @@ watch(() => props.accepted, (value) => {
   color: rgb(24, 24, 27);
 }
 
+.terms-consent__link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.terms-consent__hint {
+  color: rgb(113, 113, 122);
+  font-size: 12.5px;
+}
+
 .terms-consent__box {
   display: inline-flex;
   width: 18px;
@@ -377,6 +388,10 @@ watch(() => props.accepted, (value) => {
 
 :global(.dark) .terms-consent__trigger strong {
   color: white;
+}
+
+:global(.dark) .terms-consent__hint {
+  color: rgb(161, 161, 170);
 }
 
 :global(.dark) .terms-consent__box {

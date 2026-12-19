@@ -395,7 +395,7 @@
 
             <TermsConsent v-model:accepted="registerForm.agreeTerms" />
 
-            <button type="submit" class="primary-button w-full" :disabled="authStore.isLoading || !canSubmitRegister">
+            <button type="submit" class="primary-button w-full" :disabled="authStore.isLoading">
               {{ authStore.isLoading ? '注册中...' : '创建账户并进入工作区' }}
             </button>
           </form>
@@ -531,6 +531,7 @@
                 <span class="auth-social-label">{{ socialPending === provider.key ? '打开中…' : provider.shortLabel }}</span>
               </button>
             </div>
+            <p class="auth-social-note">首次快捷登录将创建新账号，需阅读并同意《用户协议》与《隐私政策》后才能完成注册；老用户直接登录不受影响。</p>
           </div>
 
           <div v-if="authMode !== 'reset'" class="auth-footer-switch mt-7 border-t border-zinc-200 pt-5 text-center text-sm text-muted-foreground dark:border-zinc-800 dark:text-zinc-400">
@@ -1051,6 +1052,11 @@ const handleCodeLogin = async () => {
 }
 
 const handleRegister = async () => {
+  if (!registerForm.value.agreeTerms) {
+    setFormError('请先阅读并同意《用户协议》与《隐私政策》', { message: '点击协议名称可打开全文，阅读到底部后点“我已阅读并同意”即可勾选。' })
+    return
+  }
+
   if (usernameState.value === 'taken' || usernameState.value === 'invalid') {
     setFormError('注册失败', { message: usernameHint.value })
     return
@@ -2841,4 +2847,11 @@ onBeforeUnmount(() => {
   .auth-entry-header h2 { white-space: normal; }
 }
 
+.auth-social-note {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: rgb(113, 113, 122);
+}
 </style>
