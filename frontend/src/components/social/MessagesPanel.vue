@@ -67,6 +67,7 @@
               {{ msg.isMine ? `你戳了对方一下 · ${msg.presetText || ''}` : `对方戳了你一下 · ${msg.presetText || ''}` }}
             </p>
             <div v-else :class="['msg-bubble-row', { 'is-mine': msg.isMine }]">
+              <span v-if="!msg.isMine" class="msg-avatar msg-avatar-sm">{{ initialOf(active.peer?.nickname || active.peer?.username) }}</span>
               <div class="msg-bubble" @contextmenu.prevent="msgMenu(msg)">
                 <template v-if="msg.recalled"><span class="social-muted">撤回了一条消息</span></template>
                 <template v-else-if="msg.kind === 'voice' && msg.voice">
@@ -492,4 +493,21 @@ onBeforeUnmount(() => {
 .msg-hold-btn { touch-action: none; user-select: none; -webkit-user-select: none; white-space: nowrap; }
 .msg-hold-btn.is-recording { background: rgb(220 38 38 / 0.14); border-color: rgb(220 38 38 / 0.45); }
 .msg-recording { text-align: center; margin: 0.5rem 0 0; font-size: 0.85rem; opacity: 0.8; }
+
+.msg-avatar { width: 52px; height: 52px; font-size: 1.1rem; font-weight: 650; }
+.msg-avatar-sm { width: 34px; height: 34px; font-size: 0.85rem; align-self: flex-end; }
+.msg-row { padding: 0.8rem 0.6rem; border-radius: 18px; transition: background .18s ease, transform .18s ease; }
+.msg-row:active { transform: scale(.99); }
+.msg-row-main strong { font-size: 1rem; }
+.social-badge { background: #fe2c55; color: #fff; min-width: 19px; height: 19px; padding: 0 6px; border-radius: 99px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.msg-bubble { border-radius: 18px; padding: 0.65rem 0.95rem; animation: msg-pop .22s ease both; }
+.msg-bubble-row:not(.is-mine) .msg-bubble { border-bottom-left-radius: 6px; }
+.is-mine .msg-bubble { background: var(--workbench-text, #1c1917); color: var(--workbench-page, #faf7f0); border-color: transparent; border-bottom-right-radius: 6px; }
+.is-mine .msg-bubble .social-muted { color: inherit; opacity: .7; }
+@keyframes msg-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.msg-time { background: rgb(120 113 108 / .12); border-radius: 99px; padding: 0.15rem 0.7rem; justify-self: center; }
+.msg-scroll { max-height: 58vh; }
+.msg-input-row input { padding: 0.75rem 1.05rem; font-size: 0.98rem; }
+.msg-chat-panel { animation: msg-slide .28s ease both; }
+@keyframes msg-slide { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 </style>
