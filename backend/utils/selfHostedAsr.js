@@ -9,8 +9,14 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const MODEL_URL = process.env.ASR_MODEL_URL
-  || 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2';
+const MODEL_PATH = 'k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2';
+const MODEL_URLS = process.env.ASR_MODEL_URL
+  ? [process.env.ASR_MODEL_URL]
+  : [
+    `https://ghfast.top/https://github.com/${MODEL_PATH}`,
+    `https://gh-proxy.com/https://github.com/${MODEL_PATH}`,
+    `https://github.com/${MODEL_PATH}`
+  ];
 const MODEL_DIR = process.env.ASR_MODEL_DIR
   || path.join(__dirname, '..', 'uploads', 'asr-model');
 const MODEL_FILE = path.join(MODEL_DIR, 'model.int8.onnx');
@@ -53,7 +59,7 @@ function downloadStream(url, redirects = 0) {
   });
 }
 
-async function downloadModel() {
+async function downloadModelOnce(url) {
   const unbzip2 = require('unbzip2-stream');
   const tar = require('tar-stream');
   fs.mkdirSync(MODEL_DIR, { recursive: true });
@@ -64,8 +70,7 @@ async function downloadModel() {
   const extract = tar.extract();
   const done = new Promise((resolve, reject) => {
     extract.on('entry', (header, stream, next) => {
-      const base = path.basename(header.name);
-      const target = wanted.get(base);
+      const target = wanted.get(path.basename(header.name));
       if (!target) { stream.resume(); stream.on('end', next); return; }
       const out = fs.createWriteStream(target);
       stream.pipe(out);
@@ -76,17 +81,37 @@ async function downloadModel() {
     extract.on('finish', resolve);
     extract.on('error', reject);
   });
-  const source = await downloadStream(MODEL_URL);
-  source.pipe(unbzip2()).pipe(extract);
-  await done;
+  const source = await downloadStream(url);
+  await new Promise((resolve, reject) => {
+    let stall = setTimeout(() => reject(new Error('模型下载停滞')), 120000);
+    source.on('data', () => {
+      clearTimeout(stall);
+      stall = setTimeout(() => reject(new Error('模型下载停滞')), 120000);
+    });
+    source.on('error', reject);
+    source.pipe(unbzip2()).pipe(extract);
+    done.then(() => { clearTimeout(stall); resolve(); }, reject);
+  });
   for (const [name, part] of wanted) {
-    const finalPath = path.join(MODEL_DIR, name);
     if (!fs.existsSync(part) || fs.statSync(part).size === 0) {
       throw new Error(`模型文件 ${name} 下载不完整`);
     }
-    fs.renameSync(part, finalPath);
+    fs.renameSync(part, path.join(MODEL_DIR, name));
   }
   if (!modelReady()) throw new Error('模型文件校验失败（大小不符）');
+}
+
+async function downloadModel() {
+  let lastError = null;
+  for (const url of MODEL_URLS) {
+    try {
+      await downloadModelOnce(url);
+      return;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('模型下载失败');
 }
 
 function loadRecognizer() {
