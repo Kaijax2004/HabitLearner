@@ -507,16 +507,18 @@ const quickCheckIn = async (habit) => {
   }
 }
 
+// 专注两级：今日页整块/按钮先进入「专注工作台」（workspace=1），全屏专注在工作台内再进
 const goToFocus = (item = null) => {
   if (item?.id) {
     router.push({ path: '/focus', query: {
+      workspace: '1',
       title: item.title || '',
       duration: item.duration_minutes || 25,
       scheduleBlockId: item.id
     } })
     return
   }
-  router.push('/focus')
+  router.push({ path: '/focus', query: { workspace: '1' } })
 }
 
 

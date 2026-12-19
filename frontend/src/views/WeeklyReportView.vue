@@ -6,7 +6,7 @@
 <span class="wp-brand-mark"><Logo size="default" /></span>
 <span><strong>习知</strong><small>HabitLearner</small></span>
 </RouterLink>
-<RouterLink class="wp-back" to="/dashboard">← 回今日工作台</RouterLink>
+<button type="button" class="wp-back" @click="goBack">← 返回</button>
 </header>
 <main class="wp-main">
 <p class="wp-eyebrow">成长周报</p>
@@ -41,6 +41,11 @@ import Logo from '@/components/Logo.vue'
 import WeeklyShareCard from '@/components/WeeklyShareCard.vue'
 import DemoDataButton from '@/components/DemoDataButton.vue'
 import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { goBack as navigateBack } from '@/composables/useBackNavigation.js'
+const router = useRouter()
+const route = useRoute()
+const goBack = () => navigateBack(router, route, '/dashboard')
 import { rollbackWorkspaceEvent, runMascotAssistantAction } from '@/api/workspace.js'
 const completed = ref('')
 const nextStep = ref('')
@@ -89,7 +94,7 @@ padding: 16px clamp(20px, 5vw, 48px); border-bottom: 1px solid var(--wp-line);}
 .wp-brand span:last-child { display: grid; line-height: 1.1;}
 .wp-brand small { font-size: 10px; letter-spacing:.22em; text-transform: uppercase; color: var(--wp-muted);}
 .wp-brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #18181b; color: #fff; overflow: hidden;}
-.wp-back { color: var(--wp-muted); text-decoration: none; font-weight: 600; font-size: 15px; min-height: 44px; display: inline-flex; align-items: center;}
+.wp-back { color: var(--wp-muted); background: none; border: 0; cursor: pointer; font: inherit; text-decoration: none; font-weight: 600; font-size: 15px; min-height: 44px; min-width: 44px; padding: 0 8px; display: inline-flex; align-items: center; touch-action: manipulation;}
 .wp-main { max-width: 760px; margin: 0 auto; padding: clamp(36px, 6vw, 64px) clamp(20px, 5vw, 40px) 80px; display: grid; gap: 8px;}
 .wp-eyebrow { font-size: 12px; font-weight: 700; letter-spacing:.22em; text-transform: uppercase; color: var(--wp-muted); margin: 0;}
 .wp-main h1 { font-size: clamp(30px, 5vw, 46px); margin: 10px 0 12px; letter-spacing: -.02em;

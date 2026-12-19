@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="用户管理">
+  <AppLayout title="用户管理" show-back-button>
     <div class="admin-users-page">
       <section v-if="!isAdmin" class="admin-empty-state">
         <p class="admin-kicker">Admin Console</p>

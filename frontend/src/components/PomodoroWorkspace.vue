@@ -12,7 +12,7 @@
 
             <div>
               <h3 class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">番茄钟概览</h3>
-              <p class="mt-1 text-xs leading-5 text-muted-foreground">快速开始一轮专注，完整参数与历史记录在工作区内管理。</p>
+              <p class="mt-1 text-xs leading-5 text-muted-foreground">快速开始一轮专注，完整参数与历史记录在专注工作台内管理。</p>
             </div>
           </div>
 
@@ -22,16 +22,15 @@
               class="rounded-apple-xl border border-zinc-200 bg-white px-3.5 py-2 text-body font-semibold text-zinc-900 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:hover:border-zinc-600"
               @click="openWorkspace"
             >
-              打开工作区
+              打开专注工作台
             </button>
 
             <button
-              v-if="activeSession"
               type="button"
               class="rounded-2xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
               @click="openFocusMode"
             >
-              进入专注区
+              全屏专注
             </button>
 
             <button
@@ -75,7 +74,7 @@
             <div class="flex items-start justify-between gap-3">
               <div>
                 <p class="text-body-sm font-medium uppercase tracking-label text-muted-foreground">快速配置</p>
-                <p class="mt-0.5 text-meta leading-[1.15rem] text-muted-foreground">标题和核心时长可直接调整，更多设置在完整工作区内完成。</p>
+                <p class="mt-0.5 text-meta leading-[1.15rem] text-muted-foreground">标题和核心时长可直接调整，更多设置在专注工作台内完成。</p>
               </div>
             </div>
 
@@ -135,7 +134,7 @@
 
                 <template v-else>
                   <p class="mt-2 text-body font-semibold text-zinc-950 dark:text-white">准备开始新一轮专注</p>
-                  <p class="mt-1 text-meta leading-[1.15rem] text-muted-foreground">点击开始后会直接进入完整工作区，专注记录会自动沉淀。</p>
+                  <p class="mt-1 text-meta leading-[1.15rem] text-muted-foreground">点击开始后会直接进入专注工作台，专注记录会自动沉淀。</p>
                 </template>
               </div>
 
@@ -196,7 +195,7 @@
               <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div class="space-y-2">
                   <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-label-lg text-muted-foreground">
-                    <span>番茄钟工作区</span>
+                    <span>专注工作台</span>
                     <span
                       v-if="liveSession"
                       class="rounded-full border border-zinc-200 px-2.5 py-1 text-meta dark:border-zinc-700"
@@ -226,19 +225,18 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                   <button
-                    v-if="activeSession"
                     type="button"
                     class="rounded-2xl bg-zinc-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
                     @click="openFocusMode"
                   >
-                    进入全屏专注
+                    全屏专注
                   </button>
                   <button
                     type="button"
                     class="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm font-medium text-zinc-900 transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-                    @click="showWorkspace = false"
+                    @click="closeWorkspace"
                   >
-                    退出工作区
+                    ← 返回
                   </button>
                 </div>
               </div>
@@ -520,162 +518,41 @@
       </Transition>
     </Teleport>
 
+    <!-- 专注两级结构第二级：全屏专注极简层。只有时间 + 噪音快捷开关 + 返回；
+         点空白不退出，Esc 不退出（见脚本守卫），只有点「返回」才退出到专注工作台。 -->
     <Teleport to="body">
       <Transition name="workspace-fade">
-        <div v-if="showFocusMode" class="fixed inset-0 z-[100] overflow-hidden bg-zinc-950 text-white">
-          <div class="focus-ambient-orb focus-ambient-orb--one" />
-          <div class="focus-ambient-orb focus-ambient-orb--two" />
-          <div class="focus-ambient-orb focus-ambient-orb--three" />
-          <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent_20%,transparent_80%,rgba(255,255,255,0.04))]" />
-          <div class="absolute inset-0 opacity-35 [background-image:linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:34px_34px]" />
+        <div
+          v-if="showFocusMode"
+          class="fixed inset-0 z-[100] overflow-hidden bg-zinc-950 text-white"
+          role="dialog"
+          aria-modal="true"
+          aria-label="全屏专注"
+        >
+          <button
+            type="button"
+            class="absolute left-4 top-4 z-10 inline-flex min-h-11 min-w-11 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 sm:left-6 sm:top-6"
+            @click="showFocusMode = false"
+          >
+            ← 返回
+          </button>
 
-          <div class="relative flex h-full flex-col px-4 py-4 sm:px-6 sm:py-6">
-            <div class="flex h-full w-full flex-col gap-4">
-              <div class="flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-xs font-medium uppercase tracking-label-lg text-white/45">全屏专注区</p>
-                  <p class="mt-2 truncate text-sm text-white/75">
-                    {{ liveSession?.title || sessionTitleDraft || '今日专注任务' }}
-                  </p>
-                </div>
+          <div class="flex h-full flex-col items-center justify-center px-6">
+            <p class="text-[clamp(4.5rem,16vw,11rem)] font-semibold leading-none tracking-tight tabular-nums">
+              {{ liveSession ? formatDuration(liveSession.remainingSeconds) : formatDuration(preferences.focusDurationMinutes * 60) }}
+            </p>
 
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    class="rounded-2xl border border-white/10 bg-white/6 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10"
-                    @click="showFocusMode = false"
-                  >
-                    返回工作区
-                  </button>
-                </div>
-              </div>
-
-              <div class="min-h-0 flex-1">
-                <div class="grid h-full gap-5 xl:grid-cols-2">
-                  <div class="focus-stage-panel flex min-h-0 flex-col justify-between overflow-hidden rounded-apple-hero p-6 sm:p-8">
-                  <div class="flex flex-wrap items-center gap-2 text-sm text-white/78">
-                    <span class="rounded-full bg-white/10 px-3 py-1">{{ liveSession?.currentPhaseLabel || '准备开始' }}</span>
-                    <span class="rounded-full bg-white/10 px-3 py-1">已完成 {{ liveSession?.completedPomodoros || 0 }} / {{ liveSession?.totalCycles || preferences.totalCycles }} 轮</span>
-                    <span class="rounded-full bg-white/10 px-3 py-1">专注 {{ liveSession?.focusDurationMinutes || preferences.focusDurationMinutes }} 分钟</span>
-                  </div>
-
-                    <div class="flex flex-1 items-center justify-center py-6">
-                      <div class="timer-shell timer-shell--focus">
-                        <svg viewBox="0 0 220 220" class="h-[min(74vw,560px)] w-[min(74vw,560px)] max-w-full">
-                          <circle cx="110" cy="110" r="92" class="fill-none stroke-white/10" stroke-width="14" />
-                          <circle
-                            cx="110"
-                            cy="110"
-                            r="92"
-                            class="fill-none stroke-white transition-all duration-300"
-                            stroke-width="14"
-                            stroke-linecap="round"
-                            :stroke-dasharray="ringCircumference"
-                            :stroke-dashoffset="ringDashOffset"
-                            transform="rotate(-90 110 110)"
-                          />
-                        </svg>
-
-                        <div class="timer-center text-white">
-                          <p class="text-sm font-medium uppercase tracking-label-lg text-white/55">
-                            {{ liveSession ? (liveSession.currentPhaseLabel || '专注中') : '待开始' }}
-                          </p>
-                          <p class="mt-4 text-[clamp(3.8rem,9vw,7.4rem)] font-semibold leading-none tracking-tight">
-                            {{ liveSession ? formatDuration(liveSession.remainingSeconds) : formatDuration(preferences.focusDurationMinutes * 60) }}
-                          </p>
-                          <p class="mt-4 max-w-xl text-sm leading-6 text-white/65">
-                            {{ liveSessionDescription }}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="grid gap-3 sm:grid-cols-3">
-                      <div class="focus-metric-card">
-                        <p class="text-xs font-medium uppercase tracking-label text-white/45">已专注</p>
-                        <p class="mt-3 text-3xl font-semibold text-white">{{ formatFocusMinutes(liveFocusSeconds) }}</p>
-                      </div>
-                      <div class="focus-metric-card">
-                        <p class="text-xs font-medium uppercase tracking-label text-white/45">番茄累计</p>
-                        <p class="mt-3 text-3xl font-semibold text-white">{{ liveSession ? `${liveSession.completedPomodoros}` : '0' }}</p>
-                      </div>
-                      <div class="focus-metric-card">
-                        <p class="text-xs font-medium uppercase tracking-label text-white/45">下一步</p>
-                        <p class="mt-3 text-lg font-semibold text-white">{{ showAdvanceButton ? '可进入下一阶段' : '保持节奏' }}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="flex min-h-0 flex-col gap-4">
-                    <div class="focus-stage-panel rounded-apple-hero p-5">
-                      <p class="text-xs font-medium uppercase tracking-label text-white/45">专注状态</p>
-                      <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-white/80">
-                        <span class="rounded-full bg-white/10 px-3 py-1">{{ liveSession?.currentPhaseLabel || '准备开始' }}</span>
-                        <span class="rounded-full bg-white/10 px-3 py-1">{{ liveSession ? '进行中' : '未启动' }}</span>
-                      </div>
-                      <p class="mt-4 text-sm leading-6 text-white/60">{{ controlHint }}</p>
-                    </div>
-
-                    <div class="focus-stage-panel rounded-apple-hero p-5">
-                      <div class="flex flex-wrap gap-2">
-                        <button
-                          v-if="!activeSession"
-                          type="button"
-                          class="focus-action focus-action--primary"
-                          :disabled="isMutating"
-                          @click="startSession"
-                        >
-                          {{ isMutating ? '启动中...' : '开始专注' }}
-                        </button>
-
-                        <button
-                          v-else-if="activeSession.status === 'running'"
-                          type="button"
-                          class="focus-action"
-                          :disabled="isMutating"
-                          @click="pauseSession"
-                        >
-                          暂停
-                        </button>
-
-                        <button
-                          v-else
-                          type="button"
-                          class="focus-action focus-action--primary"
-                          :disabled="isMutating"
-                          @click="resumeSession"
-                        >
-                          继续
-                        </button>
-
-                        <button
-                          type="button"
-                          class="focus-action focus-action--success"
-                          :disabled="!activeSession || isMutating"
-                          @click="completeSession"
-                        >
-                          提前完成
-                        </button>
-
-                        <button
-                          v-if="showAdvanceButton"
-                          type="button"
-                          class="focus-action"
-                          :disabled="isMutating"
-                          @click="advanceSession"
-                        >
-                          下一阶段
-                        </button>
-                      </div>
-                    </div>
-
-                    <div class="min-h-0 flex-1 overflow-y-auto pr-1">
-                      <WhiteNoiseConsole mode="focus" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <button
+              type="button"
+              class="mt-14 inline-flex min-h-11 items-center rounded-full border px-6 py-2.5 text-sm font-medium transition"
+              :class="isNoiseOn
+                ? 'border-white bg-white text-zinc-950 hover:bg-white/85'
+                : 'border-white/20 bg-transparent text-white/80 hover:bg-white/10'"
+              :aria-pressed="isNoiseOn"
+              @click="toggleNoise"
+            >
+              {{ isNoiseOn ? '关闭噪音' : '开启噪音' }}
+            </button>
           </div>
         </div>
       </Transition>
@@ -729,7 +606,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { updateScheduleBlock } from '@/api/scheduleBlocks.js'
 import * as pomodoroAPI from '@/api/pomodoro.js'
@@ -740,7 +617,18 @@ import BaseCard from './BaseCard.vue'
 import WhiteNoiseConsole from './WhiteNoiseConsole.vue'
 
 const { success, error } = useToast()
-const { stopAll: stopAmbientPlayback } = useAmbientMixer()
+const {
+  stopAll: stopAmbientPlayback,
+  activeTrackIds,
+  isPlaybackPaused,
+  pauseAll: pauseAmbientPlayback,
+  resumeAll: resumeAmbientPlayback,
+  presets: ambientPresets,
+  applyPreset: applyAmbientPreset,
+  favoriteSoundIds,
+  toggleSound: toggleAmbientSound,
+  ambientSoundCatalog
+} = useAmbientMixer()
 const { playWorkbenchSound } = useWorkbenchSound()
 
 const DEFAULT_PREFERENCES = {
@@ -834,9 +722,7 @@ const applyDashboardPayload = (payload = {}) => {
     sessionTitleDraft.value = preferences.defaultTaskTitle || ''
   }
 
-  if (!activeSession.value) {
-    showFocusMode.value = false
-  }
+  // 全屏专注只由「返回」退出：会话结束/取消不自动关层，时间回到默认时长
 }
 
 const loadDashboard = async (silent = false) => {
@@ -1115,10 +1001,51 @@ const openWorkspace = () => {
   showWorkspace.value = true
 }
 
+const closeWorkspace = () => {
+  // 不清 URL 上的 workspace=1：改 query 会因 App.vue 的 route key 触发整页重挂载；
+  // 保留深链语义，刷新重开工作台，点侧栏「专注」进 /focus 则回概览
+  showWorkspace.value = false
+}
+
+// 全屏专注入口常驻（工作台内 + 概览卡）：未开始会话时显示默认时长，开始后显示剩余时间
 const openFocusMode = () => {
-  if (!activeSession.value) return
   showFocusMode.value = true
 }
+
+// 全屏极简层唯一的快捷开关：噪音开/关。
+// 开：优先恢复已暂停的组合，其次应用第一个预设/收藏，最后默认白噪音；关：暂停保留组合。
+const isNoiseOn = computed(() => activeTrackIds.value.length > 0 && !isPlaybackPaused.value)
+
+const toggleNoise = async () => {
+  if (isNoiseOn.value) {
+    pauseAmbientPlayback()
+    return
+  }
+  if (activeTrackIds.value.length) {
+    await resumeAmbientPlayback()
+    return
+  }
+  const firstPreset = ambientPresets.value?.[0]
+  if (firstPreset) {
+    await applyAmbientPreset(firstPreset.id)
+    return
+  }
+  const fallbackSoundId = favoriteSoundIds.value?.[0]
+    || ambientSoundCatalog.find((category) => category.id === 'noise')?.sounds?.find((sound) => sound.id === 'noise/white-noise')?.id
+    || ambientSoundCatalog[0]?.sounds?.[0]?.id
+  if (fallbackSoundId) await toggleAmbientSound(fallbackSoundId)
+}
+
+// 全屏专注：Esc 不退出（点空白本来就无 handler）。不用原生 requestFullscreen，
+// 否则浏览器强制 Esc 退出全屏，与「只有点返回才能退出」冲突。
+const handleFocusModeKeydown = (event) => {
+  if (event.key === 'Escape') event.preventDefault()
+}
+
+watch(showFocusMode, (open) => {
+  if (open) window.addEventListener('keydown', handleFocusModeKeydown, true)
+  else window.removeEventListener('keydown', handleFocusModeKeydown, true)
+})
 
 const savePreferences = async ({ quiet = false } = {}) => {
   if (isSavingPreferences.value) return
@@ -1391,21 +1318,26 @@ const stopClock = () => {
 onMounted(async () => {
   startClock()
   await loadDashboard()
+  // 今日页整块点击 / 各专注入口带 workspace=1：直接落到专注工作台这一级
+  if (route.query.workspace) {
+    showWorkspace.value = true
+  }
   // 从计划块进入：继承标题与时长，并记住关联块以便结束时同步状态
   if (route.query.scheduleBlockId) {
     linkedScheduleBlockId.value = route.query.scheduleBlockId
     sessionStorage.setItem('focusScheduleBlockId', String(route.query.scheduleBlockId))
+    showWorkspace.value = true
     if (!activeSession.value) {
       if (route.query.title) sessionTitleDraft.value = String(route.query.title)
       const duration = Number(route.query.duration)
       if (duration > 0) preferences.focusDurationMinutes = Math.min(180, Math.max(1, Math.round(duration)))
-      showWorkspace.value = true
     }
   }
 })
 
 onBeforeUnmount(() => {
   stopClock()
+  window.removeEventListener('keydown', handleFocusModeKeydown, true)
 })
 </script>
 
@@ -1612,91 +1544,6 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-.focus-ambient-orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(36px);
-  opacity: 0.45;
-  mix-blend-mode: screen;
-  animation: focus-orb-float 18s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.focus-ambient-orb--one {
-  top: -6rem;
-  left: -5rem;
-  width: 24rem;
-  height: 24rem;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 70%);
-}
-
-.focus-ambient-orb--two {
-  top: 14%;
-  right: -4rem;
-  width: 18rem;
-  height: 18rem;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.22), transparent 72%);
-  animation-duration: 22s;
-}
-
-.focus-ambient-orb--three {
-  right: 24%;
-  bottom: -7rem;
-  width: 30rem;
-  height: 30rem;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 72%);
-  animation-duration: 26s;
-}
-
-.focus-stage-panel {
-  position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)),
-    rgba(255, 255, 255, 0.04);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 24px 80px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(28px);
-}
-
-.focus-stage-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent 42%);
-  pointer-events: none;
-}
-
-.focus-metric-card {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.06);
-  padding: 1rem;
-  backdrop-filter: blur(20px);
-}
-
-.focus-metric-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 55%);
-  pointer-events: none;
-}
-
-@keyframes focus-orb-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(0, -18px, 0) scale(1.06);
-  }
-}
 </style>
 
 

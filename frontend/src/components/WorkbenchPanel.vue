@@ -135,7 +135,7 @@ const confirm = async () => {
     load()
   } catch (e) { msg.value = e?.message || '排入失败' } finally { busy.value = false }
 }
-const startFocus = (c) => router.push({ path: '/focus', query: { title: c.title, duration: 25 } })
+const startFocus = (c) => router.push({ path: '/focus', query: { workspace: '1', title: c.title, duration: 25 } })
 const answer = async (card, correct) => {
   const r = await answerReviewCard(card.id, correct)
   answerNext.value = r?.data?.nextAction || null
@@ -143,7 +143,7 @@ const answer = async (card, correct) => {
   load()
 }
 const dismiss = async (ev) => { interventions.value = interventions.value.filter(x => x.id !== ev.id); updateIntervention(ev.id, 'dismissed').catch(() => {}) }
-const focusEvent = (ev) => { updateIntervention(ev.id, 'done').catch(() => {}); router.push({ path: '/focus', query: { title: ev.payload?.title || ev.title, duration: ev.payload?.duration || 25, scheduleBlockId: ev.payload?.scheduleBlockId } }) }
+const focusEvent = (ev) => { updateIntervention(ev.id, 'done').catch(() => {}); router.push({ path: '/focus', query: { workspace: '1', title: ev.payload?.title || ev.title, duration: ev.payload?.duration || 25, scheduleBlockId: ev.payload?.scheduleBlockId } }) }
 // 统计滞后修复：同页完成计划块/打卡后 Dashboard 派发事件即刷新；切回页面也刷新
 let lastLoadAt = 0
 const refresh = () => { if (Date.now() - lastLoadAt < 800) return; lastLoadAt = Date.now(); load() }

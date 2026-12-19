@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="反馈共创" :showBackButton="true" :onBack="goBack">
+  <AppLayout title="反馈共创" show-back-button>
     <main class="feedback-page">
       <section class="feedback-hero">
         <div class="feedback-hero-copy">
@@ -94,13 +94,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getFeedbackConfig } from '@/api/feedback'
 import { resolveMediaUrl } from '@/utils/media.js'
 
-const router = useRouter()
 const authStore = useAuthStore()
 const isAdmin = computed(() => Boolean(authStore.user?.isAdmin || authStore.user?.security?.isAdmin))
 const isLoading = ref(false)
@@ -155,14 +153,6 @@ const loadConfig = async () => {
   } finally {
     isLoading.value = false
   }
-}
-
-const goBack = () => {
-  if (window.history.length > 1) {
-    router.back()
-    return
-  }
-  router.push('/dashboard')
 }
 
 onMounted(loadConfig)

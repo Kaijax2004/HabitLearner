@@ -69,7 +69,7 @@
         <p v-for="p in rescueItems" :key="p.blockId">{{ p.title }}：{{ p.from }} → <b>{{ p.to }}</b>（{{ p.reason }}）</p>
         <button class="killer-primary" :disabled="busy" @click="confirmRescue">确认执行救援</button>
       </div>
-      <EmptyState v-else-if="rescueChecked" compact mark="✓" title="今天没有积压安排" description="状态很好，不用救援。按今天的安排往前走，或者开始一块专注。" primary-label="开始一块专注" primary-to="/focus" />
+      <EmptyState v-else-if="rescueChecked" compact mark="✓" title="今天没有积压安排" description="状态很好，不用救援。按今天的安排往前走，或者开始一块专注。" primary-label="开始一块专注" primary-to="/focus?workspace=1" />
     </div>
 
     <p v-if="msg" class="killer-msg">{{ msg }}</p>

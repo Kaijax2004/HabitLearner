@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="使用教程" :showBackButton="true" :onBack="goBack">
+  <AppLayout title="使用教程" show-back-button>
     <main class="guide-page">
       <section class="guide-hero workbench-panel">
         <div class="guide-hero-copy">
@@ -111,19 +111,7 @@
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
-
-const router = useRouter()
-
-const goBack = () => {
-  if (window.history.length > 1) {
-    router.back()
-    return
-  }
-  router.push('/profile')
-}
-
 
 
 const productStoryCards = [

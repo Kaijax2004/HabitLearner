@@ -97,6 +97,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import RichTextBlock from '@/views/plan/blocks/RichTextBlock.vue'
 import { useToast } from '@/composables/useToast'
+import { goBack as navigateBack } from '@/composables/useBackNavigation.js'
 import {
   createEditorBlock,
   deleteEditorBlock,
@@ -304,7 +305,8 @@ const openChild = (child) => {
   router.push(`/records/${child.id}`)
 }
 
-const goBack = () => router.push(page.value?.page_type ? `/records?type=${page.value.page_type}` : '/records')
+// 有站内上一页回真实来处（保留筛选 query）；直达时 replace 到对应类型记录列表，不再 push 打转
+const goBack = () => navigateBack(router, route, page.value?.page_type ? `/records?type=${page.value.page_type}` : '/records')
 
 watch(() => route.params.id, loadPage)
 onMounted(loadPage)

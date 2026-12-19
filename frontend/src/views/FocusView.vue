@@ -7,7 +7,7 @@
             <p class="text-xs font-semibold uppercase tracking-display text-muted-foreground">Focus</p>
             <h2 class="mt-3 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">把注意力交给这一轮</h2>
             <p class="mt-3 max-w-2xl text-sm leading-7 text-zinc-600 dark:text-zinc-300">
-              专注工作区承接番茄钟、白噪音、全屏专注和专注统计。今日页只提醒你该做什么，这里负责让你真正开始。
+              专注工作台承接番茄钟、白噪音和专注统计；全屏专注只留时间和噪音开关。今日页整块点击先到工作台，这里负责让你真正开始。
             </p>
           </div>
 

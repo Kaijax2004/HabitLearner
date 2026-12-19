@@ -72,11 +72,14 @@
         <div class="flex items-center justify-between gap-2">
           <div class="flex min-w-0 flex-1 items-center">
             <button
-              v-if="showBackButton"
+              v-if="shouldShowBackButton"
+              type="button"
+              aria-label="返回"
+              title="返回"
               @click="handleBack"
-              class="mobile-icon-button"
+              class="mobile-icon-button app-back-button"
             >
-              <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="pointer-events-none h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
               </svg>
             </button>
@@ -114,11 +117,14 @@
           <div class="flex items-center justify-between gap-4">
             <div class="flex items-center">
               <button
-                v-if="showBackButton"
+                v-if="shouldShowBackButton"
+                type="button"
+                aria-label="返回"
+                title="返回"
                 @click="handleBack"
-                class="mobile-icon-button mr-3"
+                class="mobile-icon-button app-back-button mr-3"
               >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="pointer-events-none h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
@@ -239,15 +245,17 @@ import { listRecords } from '@/api/workspace.js'
 import WorkspacePet from './WorkspacePet.vue'
 import GlobalSearch from './GlobalSearch.vue'
 import { useOfflineQueue } from '@/composables/useOfflineQueue.js'
+import { goBack, resolveParentPath } from '@/composables/useBackNavigation.js'
 
 const props = defineProps({
   title: {
     type: String,
     default: 'HabitLearner'
   },
+  // null = 自动：除根页（今日）外所有页面都显示返回键；显式 true/false 覆盖自动判断
   showBackButton: {
     type: Boolean,
-    default: false
+    default: null
   },
   onBack: {
     type: Function,
@@ -375,26 +383,20 @@ const closeMobileWorkspace = () => {
   showMobileWorkspace.value = false
 }
 
+// 返回键默认全站可见（根页今日除外）：此前一级页（专注/收集/复盘/我的等）根本没有返回键，
+// 只能靠浏览器后退；有返回键的页又用 history.length 判断栈，直达时退站外、兜底 push 造成来回打转。
+const shouldShowBackButton = computed(() => (
+  props.showBackButton !== null
+    ? props.showBackButton
+    : resolveParentPath(route.path, route.params) !== null
+))
+
 const handleBack = () => {
   if (props.onBack) {
     props.onBack()
     return
   }
-
-  const currentPath = route.path
-
-  if (currentPath.includes('/habit/') && currentPath.includes('/edit')) {
-    const habitId = route.params.id
-    router.replace(`/habit/${habitId}`)
-  } else if (currentPath.includes('/habit/')) {
-    router.replace('/dashboard')
-  } else if (currentPath.startsWith('/plan/')) {
-    router.replace('/plan')
-  } else if (window.history.length > 1) {
-    router.back()
-  } else {
-    router.replace('/dashboard')
-  }
+  goBack(router, route)
 }
 
 // 记录三分组计数（计划/笔记/备忘）
@@ -1130,6 +1132,20 @@ export default {
   }
 }
 
+.app-back-button {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-back-button:focus-visible {
+  outline: 2px solid rgb(var(--workbench-accent-rgb) / 0.55);
+  outline-offset: 2px;
+}
 .global-search-trigger{padding:6px 12px;border-radius:999px;border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;font-size:13px;cursor:pointer}
 .sync-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.75}
 .sync-status i{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}

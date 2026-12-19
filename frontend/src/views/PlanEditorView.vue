@@ -420,6 +420,7 @@ import {
 } from '@/api/workspace'
 import { uploadImage } from '@/api/uploads'
 import { useImportExport } from '@/composables/useImportExport'
+import { goBack as navigateBack } from '@/composables/useBackNavigation.js'
 import { useEditorDocument } from '@/composables/useEditorDocument'
 import { useEditorHistory } from '@/composables/useEditorHistory'
 import { useEditorPersistence } from '@/composables/useEditorPersistence'
@@ -4485,7 +4486,7 @@ const confirmLeaveIfNeeded = async () => {
 
 const handleBack = async () => {
   if (!(await confirmLeaveIfNeeded())) return
-  router.push('/plan')
+  navigateBack(router, route, '/plan')
 }
 
 watch(() => `${route.params.id}:${route.query.editorPageId || ''}`, loadPlan, { immediate: true })
