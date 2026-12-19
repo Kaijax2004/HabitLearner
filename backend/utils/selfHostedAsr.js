@@ -36,7 +36,8 @@ const modelReady = () => {
 };
 
 const status = () => ({
-  ready: !!recognizer,
+  ready: !!recognizer || !!process.env.ASR_SERVICE_URL,
+  service: process.env.ASR_SERVICE_URL ? 'container' : 'embedded',
   modelDownloaded: modelReady(),
   preparing: !!preparing,
   error: prepareError ? String(prepareError.message || prepareError).slice(0, 200) : null
@@ -224,7 +225,54 @@ const asrError = (message, statusCode, code, hint) => {
   return error;
 };
 
+// 独立转写容器（后端镜像为 musl 时 sherpa 原生库不可用，走内网服务）
+async function transcribeViaService(buffer, onProgress) {
+  const base = String(process.env.ASR_SERVICE_URL || '').trim().replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 180000);
+  try {
+    const response = await fetch(`${base}/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'audio/wav' },
+      body: buffer,
+      signal: controller.signal
+    });
+    if (!response.ok || !response.body) throw new Error(`转写服务上游 ${response.status}`);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let text = null;
+    let error = null;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.stage === 'transcribing' && onProgress) onProgress(event.done, event.total);
+        else if (event.stage === 'result') text = event.text;
+        else if (event.stage === 'error') error = event.error;
+      }
+    }
+    if (error) throw new Error(error);
+    if (!String(text || '').trim()) throw asrError('没听清这段录音，请靠近麦克风再说一次。', 422, 'VOICE_EMPTY_RESULT');
+    return { text: String(text).trim(), model: 'SenseVoiceSmall-int8（自托管）', provider: 'self-hosted' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function transcribeSelfHosted({ buffer, mimeType = '' } = {}, onProgress) {
+  if (process.env.ASR_SERVICE_URL) {
+    if (!decodeWav(buffer)) {
+      throw asrError('自托管转写只支持 WAV 录音，这段语音格式不支持。', 415, 'VOICE_FORMAT_UNSUPPORTED',
+        '新录的语音会自动用 WAV；旧语音可到「AI 设置」把转写来源换成自己的 AI（BYOK）再转，或重新录一段。');
+    }
+    return transcribeViaService(buffer, onProgress);
+  }
   const samples = decodeWav(buffer);
   if (!samples) {
     throw asrError('自托管转写只支持 WAV 录音，这段语音格式不支持。', 415, 'VOICE_FORMAT_UNSUPPORTED',
