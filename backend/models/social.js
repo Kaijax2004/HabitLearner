@@ -26,7 +26,10 @@ const SocialSettings = sequelize.define('SocialSettings', {
   privateAccount: bool(false),
   followNotifyMuted: bool(false),
   profileStreakAudience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'mutual' },
-  profileWeeklyAudience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }
+  profileWeeklyAudience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' },
+  // G-P2：属性雷达/成就墙授权开关（默认不公开，逐项授权后才下发）
+  profileRadarAudience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' },
+  profileAchievementsAudience: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }
 }, { tableName: 'social_settings' });
 
 // G-P0 关注关系（有向，关系唯一事实源）：互关 = 好友。
@@ -433,6 +436,50 @@ const Message = sequelize.define('Message', {
   ]
 });
 
+// ================= G-P2 画像（雷达不建表实时聚合；成就解锁/人生清单/成果卡收藏建表） =================
+// 系统成就定义在服务端目录（socialController ACHIEVEMENTS，版本化），这里只存解锁记录
+const UserAchievement = sequelize.define('UserAchievement', {
+  id: id(),
+  user_id: int(),
+  code: { type: DataTypes.STRING(60), allowNull: false },
+  unlocked_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+  metric_value: int(true) // 解锁时指标快照（证据行）
+}, {
+  tableName: 'user_achievements',
+  indexes: [
+    { unique: true, fields: ['user_id', 'code'] },
+    { fields: ['user_id', 'unlocked_at'] }
+  ]
+});
+
+// 自定义人生清单：用户自写目标，勾选完成；对外只在成就墙授权后显已完成标题+进度
+const LifeListItem = sequelize.define('LifeListItem', {
+  id: id(),
+  user_id: int(),
+  title: { type: DataTypes.STRING(80), allowNull: false },
+  note: { type: DataTypes.STRING(200), allowNull: true },
+  target_date: { type: DataTypes.DATEONLY, allowNull: true },
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'todo' }, // todo|done
+  done_at: date(),
+  sort_order: int(false, 0)
+}, {
+  tableName: 'life_list_items',
+  indexes: [{ fields: ['user_id', 'status', 'sort_order'] }]
+});
+
+// 成果卡收藏（收藏页签 = 模板收藏 + 成果卡收藏，仅自己可见）
+const ShareFavorite = sequelize.define('ShareFavorite', {
+  id: id(),
+  user_id: int(),
+  share_id: int()
+}, {
+  tableName: 'share_favorites',
+  indexes: [
+    { unique: true, fields: ['user_id', 'share_id'] },
+    { fields: ['share_id'] }
+  ]
+});
+
 module.exports = {
   SocialSettings,
   Follow,
@@ -459,5 +506,8 @@ module.exports = {
   TemplateFavorite,
   Conversation,
   ConversationMember,
-  Message
+  Message,
+  UserAchievement,
+  LifeListItem,
+  ShareFavorite
 };

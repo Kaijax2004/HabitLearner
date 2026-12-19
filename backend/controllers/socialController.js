@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const {
-  User, Habit, HabitCheckIn, PomodoroSession, ReviewCard, ScheduleBlock
+  User, Habit, HabitCheckIn, PomodoroSession, ReviewCard, ScheduleBlock, QuickCapture, WorkspacePage
 } = require('../models');
 const {
   SocialSettings, Follow, FollowRequest, Friendship, FriendRequest, SocialInvite, UserBlock,
@@ -12,11 +12,12 @@ const {
   Share, ShareAudience, ShareComment, ShareReaction,
   Report, SocialSanction, SocialNotification, SocialAuditLog,
   Template, TemplateUse, TemplateFavorite,
-  Conversation, ConversationMember, Message
+  Conversation, ConversationMember, Message,
+  UserAchievement, LifeListItem, ShareFavorite
 } = require('../models/social');
 const { success, badRequest, forbidden, notFound, conflict } = require('../utils/response');
 const { checkContent } = require('../utils/contentFilter');
-const { todayKey, weekRange, addDays, dayStartUtc, dayEndUtc } = require('../utils/time');
+const { todayKey, weekRange, addDays, dayStartUtc, dayEndUtc, dayKey, tzHour } = require('../utils/time');
 const Logger = require('../utils/logger');
 
 const CONTACT = 'support@habitlearner.cn';
@@ -65,7 +66,9 @@ const settingsPayload = (s) => ({
   followNotifyMuted: Boolean(s.followNotifyMuted),
   // 连续天数默认对互关好友可见（老大拍板）；本周成果默认不对外
   profileStreakAudience: PROFILE_AUDIENCES.includes(s.profileStreakAudience) ? s.profileStreakAudience : 'mutual',
-  profileWeeklyAudience: PROFILE_AUDIENCES.includes(s.profileWeeklyAudience) ? s.profileWeeklyAudience : 'none'
+  profileWeeklyAudience: PROFILE_AUDIENCES.includes(s.profileWeeklyAudience) ? s.profileWeeklyAudience : 'none',
+  profileRadarAudience: PROFILE_AUDIENCES.includes(s.profileRadarAudience) ? s.profileRadarAudience : 'none',
+  profileAchievementsAudience: PROFILE_AUDIENCES.includes(s.profileAchievementsAudience) ? s.profileAchievementsAudience : 'none'
 });
 
 const notify = (userId, type, payload) =>
@@ -345,7 +348,7 @@ exports.putSettings = h(async (req, res) => {
   for (const key of ['socialEnabled', 'discoverable', 'friendCheckinVisible', 'showStreak', 'pokeEnabled', 'privateAccount', 'followNotifyMuted']) {
     if (body[key] !== undefined) s[key] = Boolean(body[key]);
   }
-  for (const key of ['profileStreakAudience', 'profileWeeklyAudience']) {
+  for (const key of ['profileStreakAudience', 'profileWeeklyAudience', 'profileRadarAudience', 'profileAchievementsAudience']) {
     if (body[key] !== undefined) {
       if (!PROFILE_AUDIENCES.includes(body[key])) return badRequest(res, `${key} 不合法`);
       s[key] = body[key];
@@ -764,7 +767,17 @@ exports.getFriendToday = h(async (req, res) => {
 // 连续天数：任意习惯打卡日集合的连续段（今天未打则从昨天起算，不清零展示）
 const streakStats = async (userId) => {
   const habits = await Habit.findAll({ where: { user_id: userId }, attributes: ['id'] });
-  if (!habits.length) return { currentStreak: 0, longestStreak: 0, heatmap: [] };
+  if (!habits.length) {
+    const today0 = todayKey();
+    const heatStart0 = addDays(weekRange(today0).startDate, -77);
+    return {
+      currentStreak: 0, longestStreak: 0, habitCount: 0, activeDays: 0, totalCheckins: 0, heatStart: heatStart0,
+      heatmap: Array.from({ length: 84 }, (_, i) => {
+        const date = addDays(heatStart0, i);
+        return { date, count: 0, level: 0, ...(date > today0 ? { future: true } : {}) };
+      })
+    };
+  }
   const today = todayKey();
   const from = addDays(today, -370);
   const checkins = await HabitCheckIn.findAll({
@@ -786,62 +799,392 @@ const streakStats = async (userId) => {
     longestStreak = Math.max(longestStreak, run);
     prev = d;
   }
+  // G-P2 热力图：12 列周 × 7 行，周一对齐（未来日标 future 不计），level 按当日打卡/习惯总数比例
+  const heatStart = addDays(weekRange(today).startDate, -77);
+  const habitCount = habits.length;
+  let activeDays = 0; let totalCheckins = 0;
   const heatmap = Array.from({ length: 84 }, (_, i) => {
-    const date = addDays(today, i - 83);
-    return { date, count: countByDay.get(date) || 0 };
+    const date = addDays(heatStart, i);
+    const future = date > today;
+    const count = future ? 0 : (countByDay.get(date) || 0);
+    if (!future && count > 0) activeDays += 1;
+    if (!future) totalCheckins += count;
+    const ratio = habitCount ? count / habitCount : 0;
+    const level = count === 0 ? 0 : ratio >= 1 ? 4 : ratio >= 0.67 ? 3 : ratio >= 0.34 ? 2 : 1;
+    return { date, count, level, ...(future ? { future: true } : {}) };
   });
-  return { currentStreak, longestStreak: Math.max(longestStreak, currentStreak), heatmap };
+  return {
+    currentStreak, longestStreak: Math.max(longestStreak, currentStreak), heatmap,
+    heatStart, habitCount, activeDays, totalCheckins
+  };
 };
 
 // 本周真实成果（L2 系统聚合，不可改）：专注/复习/习惯/计划块
 const weeklyStats = async (userId) => {
   const today = todayKey();
   const { startDate, endDate } = weekRange(today);
-  const [sessions, cards, habits, planDone] = await Promise.all([
+  // G-P2 周报曲线：近 8 周逐周聚合 + 本周逐日（同一批查询分桶，不另打卡）
+  const curveStart = addDays(startDate, -49);
+  const [sessions, cards, habits, planRows] = await Promise.all([
     PomodoroSession.findAll({
       where: {
         user_id: userId, status: 'completed',
-        started_at: { [Op.between]: [dayStartUtc(startDate), dayEndUtc(endDate)] }
+        started_at: { [Op.between]: [dayStartUtc(curveStart), dayEndUtc(endDate)] }
       },
       attributes: ['focus_duration_minutes', 'completed_pomodoros', 'started_at']
     }),
     ReviewCard.findAll({ where: { user_id: userId }, attributes: ['review_history'] }),
     Habit.findAll({ where: { user_id: userId }, attributes: ['id', 'frequency', 'target'] }),
-    ScheduleBlock.count({
-      where: { user_id: userId, scheduled_date: { [Op.between]: [startDate, endDate] }, status: 'completed' }
+    ScheduleBlock.findAll({
+      where: { user_id: userId, scheduled_date: { [Op.between]: [curveStart, endDate] }, status: 'completed' },
+      attributes: ['scheduled_date']
     })
   ]);
-  let focusMinutes = 0;
-  for (const s of sessions) {
-    focusMinutes += (Number(s.focus_duration_minutes) || 0) * (Number(s.completed_pomodoros) || 0);
+  const checkinRows = habits.length ? await HabitCheckIn.findAll({
+    where: { habit_id: { [Op.in]: habits.map((x) => x.id) }, date: { [Op.between]: [curveStart, endDate] } },
+    attributes: ['date']
+  }) : [];
+  const blank = () => ({ focusMinutes: 0, reviewTotal: 0, reviewCorrect: 0, habitCheckins: 0, planBlocksDone: 0 });
+  const byWeek = new Map(); const byDay = new Map();
+  const weekOf = (d) => weekRange(d).startDate;
+  const bucket = (map, key) => { if (!map.has(key)) map.set(key, blank()); return map.get(key); };
+  for (const sess of sessions) {
+    const d = dayKey(sess.started_at);
+    const mins = (Number(sess.focus_duration_minutes) || 0) * (Number(sess.completed_pomodoros) || 0);
+    bucket(byWeek, weekOf(d)).focusMinutes += mins;
+    if (d >= startDate && d <= endDate) bucket(byDay, d).focusMinutes += mins;
   }
-  focusMinutes = Math.min(focusMinutes, 720 * 7);
-  let reviewTotal = 0; let reviewCorrect = 0;
   for (const c of cards) {
     const hist = Array.isArray(c.review_history) ? c.review_history : [];
     for (const e of hist) {
       const d = String(e?.date || '').slice(0, 10);
-      if (d >= startDate && d <= endDate) {
-        reviewTotal += 1;
-        if (e.correct === true || (e.grade && e.grade !== 'again')) reviewCorrect += 1;
+      if (d < curveStart || d > endDate) continue;
+      const ok = e.correct === true || (e.grade && e.grade !== 'again');
+      const w = bucket(byWeek, weekOf(d)); w.reviewTotal += 1; if (ok) w.reviewCorrect += 1;
+      if (d >= startDate && d <= endDate) { const dd = bucket(byDay, d); dd.reviewTotal += 1; if (ok) dd.reviewCorrect += 1; }
+    }
+  }
+  for (const row of checkinRows) {
+    const d = String(row.date).slice(0, 10);
+    bucket(byWeek, weekOf(d)).habitCheckins += 1;
+    if (d >= startDate && d <= endDate) bucket(byDay, d).habitCheckins += 1;
+  }
+  for (const row of planRows) {
+    const d = String(row.scheduled_date).slice(0, 10);
+    bucket(byWeek, weekOf(d)).planBlocksDone += 1;
+    if (d >= startDate && d <= endDate) bucket(byDay, d).planBlocksDone += 1;
+  }
+  const habitTarget = habits.reduce(
+    (sum, x) => sum + (x.frequency === 'weekly' ? (Number(x.target) || 1) : 7), 0
+  );
+  const curve = Array.from({ length: 8 }, (_, i) => {
+    const ws = addDays(curveStart, i * 7);
+    const b = byWeek.get(ws) || blank();
+    return {
+      weekStart: ws, weekEnd: addDays(ws, 6),
+      focusMinutes: Math.min(b.focusMinutes, 720 * 7),
+      reviewTotal: b.reviewTotal, reviewCorrect: b.reviewCorrect,
+      reviewAccuracy: b.reviewTotal ? Math.round((b.reviewCorrect / b.reviewTotal) * 100) : null,
+      habitCheckins: b.habitCheckins, habitTarget, planBlocksDone: b.planBlocksDone
+    };
+  });
+  const daily = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(startDate, i);
+    const b = byDay.get(d) || blank();
+    return { date: d, future: d > today, ...b, focusMinutes: Math.min(b.focusMinutes, 720) };
+  });
+  const cur = curve[7];
+  return {
+    weekStart: startDate, weekEnd: endDate,
+    focusMinutes: cur.focusMinutes, reviewTotal: cur.reviewTotal, reviewCorrect: cur.reviewCorrect,
+    reviewAccuracy: cur.reviewAccuracy,
+    habitCheckins: cur.habitCheckins, habitTarget, planBlocksDone: cur.planBlocksDone,
+    curve, daily
+  };
+};
+
+// ================= G-P2 画像：属性雷达 / 成就墙+人生清单 / 收藏 =================
+// 雷达不建表：服务端按近 28 天现有行为聚合（专注/复习/习惯分类/活动时刻/收集与笔记/连续），
+// 不新增打卡负担；运动/作息/学习维靠习惯名与分类关键词映射，无对应习惯如实为低分并在 basis 说明。
+const RADAR_WINDOW_DAYS = 28;
+const SPORT_RE = /运动|跑步|跑|健身|瑜伽|游泳|骑行|力量|俯卧撑|深蹲|跳绳|篮球|足球|羽毛球|爬山|徒步|拉伸|晨练|锻炼/;
+const SLEEP_RE = /早睡|早起|睡眠|作息|起床|睡觉|熬夜|午休/;
+const LEARN_RE = /学习|阅读|读书|英语|单词|课程|复习|写作|编程|练字|听力|数学/;
+const habitKind = (habit) => {
+  const text = `${habit.name || ''} ${habit.category || ''}`;
+  if (SPORT_RE.test(text)) return 'sport';
+  if (SLEEP_RE.test(text)) return 'sleep';
+  if (LEARN_RE.test(text)) return 'learn';
+  return 'other';
+};
+const sqrtScore = (value, cap) => Math.round(100 * Math.sqrt(Math.min(Math.max(value, 0), cap) / cap));
+
+const activityMetrics = async (userId) => {
+  const today = todayKey();
+  const from28 = addDays(today, -(RADAR_WINDOW_DAYS - 1));
+  const habits = await Habit.findAll({
+    where: { user_id: userId }, attributes: ['id', 'name', 'category', 'frequency', 'target']
+  });
+  const habitIds = habits.map((x) => x.id);
+  const kindById = new Map(habits.map((x) => [x.id, habitKind(x)]));
+  const [checkins28, totalCheckins, sessions, cards, planDoneTotal, captures28, capturesTotal,
+    notePages28, notePagesTotal, templatesPublished, sharesTotal, lifeDone, streak] = await Promise.all([
+    habitIds.length ? HabitCheckIn.findAll({
+      where: { habit_id: { [Op.in]: habitIds }, date: { [Op.between]: [from28, today] } },
+      attributes: ['habit_id', 'date', 'time', 'comment_title', 'comment_content', 'createdAt']
+    }) : [],
+    habitIds.length ? HabitCheckIn.count({ where: { habit_id: { [Op.in]: habitIds } } }) : 0,
+    PomodoroSession.findAll({
+      where: { user_id: userId, status: 'completed' },
+      attributes: ['focus_duration_minutes', 'completed_pomodoros', 'started_at']
+    }),
+    ReviewCard.findAll({ where: { user_id: userId }, attributes: ['review_history', 'review_count', 'correct_count'] }),
+    ScheduleBlock.count({ where: { user_id: userId, status: 'completed' } }),
+    QuickCapture.count({
+      where: { user_id: userId, createdAt: { [Op.between]: [dayStartUtc(from28), dayEndUtc(today)] } }
+    }),
+    QuickCapture.count({ where: { user_id: userId } }),
+    WorkspacePage.count({
+      where: {
+        user_id: userId, page_type: { [Op.in]: ['note', 'memo'] }, status: 'active',
+        createdAt: { [Op.between]: [dayStartUtc(from28), dayEndUtc(today)] }
+      }
+    }),
+    WorkspacePage.count({ where: { user_id: userId, page_type: { [Op.in]: ['note', 'memo'] }, status: 'active' } }),
+    Template.count({ where: { author_id: userId } }),
+    Share.count({ where: { author_id: userId, revoked_at: null } }),
+    LifeListItem.count({ where: { user_id: userId, status: 'done' } }),
+    streakStats(userId)
+  ]);
+  let focusMinutes28 = 0; let focusMinutesTotal = 0;
+  const firstActivityHour = new Map();
+  const noteActivity = (dateKey, hour) => {
+    if (!firstActivityHour.has(dateKey) || hour < firstActivityHour.get(dateKey)) {
+      firstActivityHour.set(dateKey, hour);
+    }
+  };
+  for (const sess of sessions) {
+    const mins = (Number(sess.focus_duration_minutes) || 0) * (Number(sess.completed_pomodoros) || 0);
+    focusMinutesTotal += mins;
+    const d = dayKey(sess.started_at);
+    if (d >= from28 && d <= today) {
+      focusMinutes28 += mins;
+      noteActivity(d, tzHour(sess.started_at));
+    }
+  }
+  let reviewTotal28 = 0; let reviewCorrect28 = 0; let reviewCorrectTotal = 0;
+  for (const c of cards) {
+    reviewCorrectTotal += Number(c.correct_count) || 0;
+    const hist = Array.isArray(c.review_history) ? c.review_history : [];
+    for (const e of hist) {
+      const d = String(e?.date || '').slice(0, 10);
+      if (d >= from28 && d <= today) {
+        reviewTotal28 += 1;
+        if (e.correct === true || (e.grade && e.grade !== 'again')) reviewCorrect28 += 1;
       }
     }
   }
-  let habitCheckins = 0; let habitTarget = 0;
-  if (habits.length) {
-    habitCheckins = await HabitCheckIn.count({
-      where: { habit_id: { [Op.in]: habits.map((x) => x.id) }, date: { [Op.between]: [startDate, endDate] } }
-    });
-    habitTarget = habits.reduce(
-      (sum, x) => sum + (x.frequency === 'weekly' ? (Number(x.target) || 1) : 7), 0
-    );
+  const kindCheckins = { sport: 0, sleep: 0, learn: 0, other: 0 };
+  const kindTarget28 = { sport: 0, sleep: 0, learn: 0 };
+  for (const habit of habits) {
+    const kind = kindById.get(habit.id);
+    if (kindTarget28[kind] !== undefined) {
+      kindTarget28[kind] += habit.frequency === 'weekly'
+        ? (Number(habit.target) || 1) * 4 : RADAR_WINDOW_DAYS;
+    }
   }
+  const activeDaySet = new Set();
+  let checkinComments28 = 0;
+  for (const row of checkins28) {
+    const d = String(row.date).slice(0, 10);
+    activeDaySet.add(d);
+    kindCheckins[kindById.get(row.habit_id) || 'other'] += 1;
+    if (String(row.comment_content || row.comment_title || '').trim()) checkinComments28 += 1;
+    const hour = row.time ? parseInt(String(row.time).slice(0, 2), 10)
+      : (row.createdAt ? tzHour(row.createdAt) : null);
+    if (hour !== null && !Number.isNaN(hour)) noteActivity(d, hour);
+  }
+  const myTemplateIds = templatesPublished
+    ? (await Template.findAll({ where: { author_id: userId }, attributes: ['id'] })).map((t) => t.id) : [];
+  const templateUseCount = myTemplateIds.length ? await TemplateUse.count({
+    where: { template_id: { [Op.in]: myTemplateIds }, status: 'active', user_id: { [Op.ne]: userId } }
+  }) : 0;
+  const friends = (await friendIds(userId)).length;
   return {
-    weekStart: startDate, weekEnd: endDate,
-    focusMinutes, reviewTotal, reviewCorrect,
-    reviewAccuracy: reviewTotal ? Math.round((reviewCorrect / reviewTotal) * 100) : null,
-    habitCheckins, habitTarget, planBlocksDone: planDone
+    today, from28, habits, kindCheckins, kindTarget28,
+    focusMinutes28: Math.min(focusMinutes28, 720 * RADAR_WINDOW_DAYS),
+    focusMinutesTotal, reviewTotal28, reviewCorrect28, reviewCorrectTotal,
+    totalCheckins, planDoneTotal, captures28, capturesTotal,
+    notePages28, notePagesTotal, checkinComments28,
+    activeDays28: activeDaySet.size, firstActivityHour,
+    currentStreak: streak.currentStreak, longestStreak: streak.longestStreak,
+    templatesPublished, templateUseCount, sharesTotal, friends, lifeDone
   };
+};
+
+const radarPayload = (m, { withBasis = false } = {}) => {
+  const ratioScore = (done, target) => (target > 0 ? Math.round(Math.min(100, (done / target) * 100)) : 0);
+  // 作息：作息类习惯完成率 + 首次活动时刻规律性（标准差越小越规律，样本<5 天按比例折减）
+  const hours = [...m.firstActivityHour.values()];
+  let regularity = 0;
+  if (hours.length >= 2) {
+    const mean = hours.reduce((a, b) => a + b, 0) / hours.length;
+    const std = Math.sqrt(hours.reduce((a, b) => a + (b - mean) ** 2, 0) / hours.length);
+    regularity = Math.max(0, Math.min(100, 100 - std * 25)) * Math.min(1, hours.length / 5);
+  }
+  const sleepScore = ratioScore(m.kindCheckins.sleep, m.kindTarget28.sleep);
+  const routineScore = m.kindTarget28.sleep > 0
+    ? Math.round(sleepScore * 0.5 + regularity * 0.5) : Math.round(regularity);
+  const learnValue = m.reviewTotal28 + m.kindCheckins.learn * 5;
+  const recordValue = m.captures28 + m.notePages28 * 3 + m.checkinComments28;
+  const dims = [
+    { key: 'focus', label: '专注', score: sqrtScore(m.focusMinutes28, 1500),
+      basis: `近28天专注 ${m.focusMinutes28} 分钟` },
+    { key: 'learn', label: '学习', score: sqrtScore(learnValue, 300),
+      basis: `近28天复习 ${m.reviewTotal28} 题（答对 ${m.reviewCorrect28}）· 学习类打卡 ${m.kindCheckins.learn} 次` },
+    { key: 'sport', label: '运动', score: ratioScore(m.kindCheckins.sport, m.kindTarget28.sport),
+      basis: m.kindTarget28.sport > 0
+        ? `近28天运动类打卡 ${m.kindCheckins.sport}/${m.kindTarget28.sport}`
+        : '暂无运动类习惯（按习惯名/分类识别），建一个运动习惯后开始计' },
+    { key: 'routine', label: '作息', score: routineScore,
+      basis: m.kindTarget28.sleep > 0
+        ? `作息类打卡 ${m.kindCheckins.sleep}/${m.kindTarget28.sleep} · 活动时刻规律性 ${Math.round(regularity)}`
+        : `按首次活动时刻规律性估算（${hours.length} 天样本），建早睡/早起习惯更准` },
+    { key: 'record', label: '记录', score: sqrtScore(recordValue, 60),
+      basis: `近28天收集 ${m.captures28} 条 · 笔记/备忘 ${m.notePages28} 篇 · 打卡自述 ${m.checkinComments28} 次` },
+    { key: 'persist', label: '坚持',
+      score: Math.round((m.activeDays28 / RADAR_WINDOW_DAYS) * 70 + (Math.min(m.currentStreak, 30) / 30) * 30),
+      basis: `近28天活跃 ${m.activeDays28} 天 · 当前连续 ${m.currentStreak} 天` }
+  ];
+  return {
+    windowDays: RADAR_WINDOW_DAYS, from: m.from28, to: m.today, version: 1,
+    dimensions: dims.map((d) => (withBasis ? d : { key: d.key, label: d.label, score: d.score }))
+  };
+};
+
+// 系统成就目录（服务端定义、自动解锁，不可客户端提交）；metric 对应 activityMetrics 字段
+const ACHIEVEMENTS = [
+  { code: 'streak_3', title: '三日不断', desc: '连续坚持 3 天', icon: '🌱', metric: 'longestStreak', threshold: 3, unit: '天' },
+  { code: 'streak_7', title: '一周之约', desc: '连续坚持 7 天', icon: '🔥', metric: 'longestStreak', threshold: 7, unit: '天' },
+  { code: 'streak_21', title: '习惯成形', desc: '连续坚持 21 天', icon: '🌿', metric: 'longestStreak', threshold: 21, unit: '天' },
+  { code: 'streak_30', title: '月度坚持者', desc: '连续坚持 30 天', icon: '🏅', metric: 'longestStreak', threshold: 30, unit: '天' },
+  { code: 'streak_100', title: '百日筑基', desc: '连续坚持 100 天', icon: '👑', metric: 'longestStreak', threshold: 100, unit: '天' },
+  { code: 'checkins_10', title: '初试身手', desc: '累计打卡 10 次', icon: '✦', metric: 'totalCheckins', threshold: 10, unit: '次' },
+  { code: 'checkins_100', title: '百次打卡', desc: '累计打卡 100 次', icon: '💯', metric: 'totalCheckins', threshold: 100, unit: '次' },
+  { code: 'checkins_500', title: '五百次的重量', desc: '累计打卡 500 次', icon: '🗿', metric: 'totalCheckins', threshold: 500, unit: '次' },
+  { code: 'focus_300', title: '专注入门', desc: '累计专注 5 小时', icon: '🎯', metric: 'focusMinutesTotal', threshold: 300, unit: '分钟' },
+  { code: 'focus_1500', title: '深度专注', desc: '累计专注 25 小时', icon: '🧠', metric: 'focusMinutesTotal', threshold: 1500, unit: '分钟' },
+  { code: 'focus_6000', title: '心流常客', desc: '累计专注 100 小时', icon: '🌊', metric: 'focusMinutesTotal', threshold: 6000, unit: '分钟' },
+  { code: 'review_50', title: '温故知新', desc: '复习答对累计 50 题', icon: '📚', metric: 'reviewCorrectTotal', threshold: 50, unit: '题' },
+  { code: 'review_300', title: '过目不忘', desc: '复习答对累计 300 题', icon: '🦉', metric: 'reviewCorrectTotal', threshold: 300, unit: '题' },
+  { code: 'plan_20', title: '计划执行者', desc: '完成计划块 20 个', icon: '🗓', metric: 'planDoneTotal', threshold: 20, unit: '个' },
+  { code: 'plan_100', title: '言出必行', desc: '完成计划块 100 个', icon: '⚓', metric: 'planDoneTotal', threshold: 100, unit: '个' },
+  { code: 'record_50', title: '记录者', desc: '收集与笔记/备忘累计 50 条', icon: '✍️', metric: 'recordTotal', threshold: 50, unit: '条' },
+  { code: 'template_1', title: '方法分享者', desc: '发布第一个方案模板', icon: '🧩', metric: 'templatesPublished', threshold: 1, unit: '个' },
+  { code: 'template_used_3', title: '被同行采用', desc: '方案被 3 人在用', icon: '🤝', metric: 'templateUseCount', threshold: 3, unit: '人' },
+  { code: 'share_1', title: '晒出成果', desc: '发布第一张成果卡', icon: '📣', metric: 'sharesTotal', threshold: 1, unit: '张' },
+  { code: 'friend_1', title: '同行者', desc: '拥有第一位互关好友', icon: '👥', metric: 'friends', threshold: 1, unit: '位' },
+  { code: 'friend_5', title: '小小同修圈', desc: '互关好友达到 5 位', icon: '⛺', metric: 'friends', threshold: 5, unit: '位' },
+  { code: 'life_1', title: '人生清单第一勾', desc: '完成 1 项自定义人生清单', icon: '✅', metric: 'lifeDone', threshold: 1, unit: '项' },
+  { code: 'life_5', title: '愿望清单推进中', desc: '完成 5 项自定义人生清单', icon: '🌠', metric: 'lifeDone', threshold: 5, unit: '项' }
+];
+const metricValue = (m, key) => (key === 'recordTotal'
+  ? m.capturesTotal + m.notePagesTotal : (Number(m[key]) || 0));
+
+// 评估并落库解锁；首次批量补解锁（存量用户）静默不刷通知，之后新解锁进通知聚合
+const evaluateAchievements = async (userId, m) => {
+  const existing = await UserAchievement.findAll({ where: { user_id: userId } });
+  const have = new Map(existing.map((r) => [r.code, r]));
+  const newly = [];
+  for (const def of ACHIEVEMENTS) {
+    const value = metricValue(m, def.metric);
+    if (value >= def.threshold && !have.has(def.code)) {
+      const [row, created] = await UserAchievement.findOrCreate({
+        where: { user_id: userId, code: def.code },
+        defaults: { user_id: userId, code: def.code, unlocked_at: new Date(), metric_value: value }
+      });
+      have.set(def.code, row);
+      if (created) newly.push(def);
+    }
+  }
+  if (newly.length && existing.length > 0) {
+    for (const def of newly) {
+      notify(userId, 'achievement_unlocked', { code: def.code, title: def.title, icon: def.icon });
+    }
+  }
+  return { have, newly };
+};
+
+const lifeListPayload = async (userId, { self = false } = {}) => {
+  const rows = await LifeListItem.findAll({
+    where: { user_id: userId }, order: [['sort_order', 'ASC'], ['id', 'ASC']], limit: 200
+  });
+  const done = rows.filter((r) => r.status === 'done');
+  const item = (r) => ({
+    id: r.id, title: r.title, note: self ? (r.note || null) : null,
+    targetDate: r.target_date, status: r.status, doneAt: r.done_at
+  });
+  return {
+    total: rows.length, doneCount: done.length,
+    // 对外只显已完成标题与进度，未完成清单内容不下发
+    items: self ? rows.map(item) : done.map(item)
+  };
+};
+
+const achievementsPayload = async (userId, m, { self = false } = {}) => {
+  const { have, newly } = await evaluateAchievements(userId, m);
+  const list = ACHIEVEMENTS.map((def) => {
+    const row = have.get(def.code);
+    const base = {
+      code: def.code, title: def.title, desc: def.desc, icon: def.icon,
+      unlocked: Boolean(row), unlockedAt: row ? row.unlocked_at : null
+    };
+    if (self) {
+      base.current = Math.min(metricValue(m, def.metric), def.threshold);
+      base.threshold = def.threshold;
+      base.unit = def.unit;
+    }
+    return base;
+  });
+  return {
+    unlockedCount: list.filter((x) => x.unlocked).length,
+    total: list.length,
+    // 自己看全目录（含未解锁进度）；他人只看已解锁徽章
+    achievements: self ? list : list.filter((x) => x.unlocked),
+    ...(self ? { newlyUnlocked: newly.map((d) => d.code) } : {}),
+    lifeList: await lifeListPayload(userId, { self })
+  };
+};
+
+// 收藏页签（仅自己）：模板收藏 + 成果卡收藏，失效/撤回/无权看的不下发
+const favoritesPayload = async (userId) => {
+  const [tplFavs, shareFavs] = await Promise.all([
+    TemplateFavorite.findAll({ where: { user_id: userId }, order: [['createdAt', 'DESC']], limit: 100 }),
+    ShareFavorite.findAll({ where: { user_id: userId }, order: [['createdAt', 'DESC']], limit: 100 })
+  ]);
+  const tplRows = tplFavs.length
+    ? await Template.findAll({ where: { id: { [Op.in]: tplFavs.map((f) => f.template_id) } } }) : [];
+  const tplById = new Map(tplRows.map((t) => [t.id, t]));
+  const tplUserMap = await usersByIds(tplRows.map((t) => t.author_id));
+  const templates = [];
+  for (const fav of tplFavs) {
+    const tpl = tplById.get(fav.template_id);
+    if (tpl && await canViewTemplate(tpl, userId)) {
+      templates.push(await templatePayload(tpl, userId, tplUserMap));
+    }
+  }
+  const shareRows = shareFavs.length
+    ? await Share.findAll({ where: { id: { [Op.in]: shareFavs.map((f) => f.share_id) }, revoked_at: null } }) : [];
+  const shareById = new Map(shareRows.map((x) => [x.id, x]));
+  const shareUserMap = await usersByIds(shareRows.map((x) => x.author_id));
+  const shares = [];
+  for (const fav of shareFavs) {
+    const share = shareById.get(fav.share_id);
+    if (share && await canViewShare(share, userId)) {
+      shares.push(await sharePayload(share, userId, shareUserMap, await shareAudienceOf(share.id)));
+    }
+  }
+  return { templates, shares };
 };
 
 // audience 授权判定：none 谁都不给 / mutual 只互关 / follower 关注者（含互关）
@@ -852,9 +1195,11 @@ const audienceAllows = (audience, relation) => {
   return false;
 };
 
-const buildProfile = async (viewerId, target) => {
-  const relation = await relationOf(viewerId, target.id);
-  const isSelf = relation === 'self';
+const buildProfile = async (viewerId, target, { previewAs = null } = {}) => {
+  // G-P2 好友视角预览：服务端按模拟关系裁决（mutual/following/stranger），
+  // 指定好友/房间受众在预览中不下发并明示，避免误以为对方看不到。
+  const relation = previewAs || await relationOf(viewerId, target.id);
+  const isSelf = !previewAs && relation === 'self';
   const settings = await getSettings(target.id);
   const payload = settingsPayload(settings);
   const base = {
@@ -862,7 +1207,11 @@ const buildProfile = async (viewerId, target) => {
     relation,
     isSelf,
     socialEnabled: payload.socialEnabled,
-    privateAccount: payload.privateAccount
+    privateAccount: payload.privateAccount,
+    ...(previewAs ? {
+      previewAs,
+      previewNote: '预览按模拟关系裁决；指定好友/共修房间受众的内容不在预览内下发'
+    } : {})
   };
   if (isSelf) {
     base.settings = payload;
@@ -871,10 +1220,13 @@ const buildProfile = async (viewerId, target) => {
     base.unreadTotal = base.notificationsUnread + base.messagesUnread;
   }
   // 社交未开启：他人只见头部+关系（无计数/数据）；自己全量
-  if (!isSelf && !payload.socialEnabled) return base;
+  if (!isSelf && !payload.socialEnabled) {
+    if (previewAs) { base.shares = []; base.templates = []; }
+    return base;
+  }
   // 关系计数公开显数字（老大拍板）
   base.counts = await relationCounts(target.id);
-  if (!isSelf) {
+  if (!isSelf && !previewAs) {
     base.followRequestPending = Boolean(await FollowRequest.findOne({
       where: { from_id: viewerId, to_id: target.id, status: 'pending' }
     }));
@@ -886,6 +1238,14 @@ const buildProfile = async (viewerId, target) => {
   if (audienceAllows(payload.profileWeeklyAudience, relation)) {
     base.weekly = await weeklyStats(target.id);
   }
+  // G-P2 雷达/成就墙：授权开关裁决；指标只算一次共用
+  const wantRadar = audienceAllows(payload.profileRadarAudience, relation);
+  const wantAchievements = audienceAllows(payload.profileAchievementsAudience, relation);
+  if (wantRadar || wantAchievements) {
+    const metrics = await activityMetrics(target.id);
+    if (wantRadar) base.radar = radarPayload(metrics, { withBasis: isSelf });
+    if (wantAchievements) base.achievements = await achievementsPayload(target.id, metrics, { self: isSelf });
+  }
   if (relation === 'mutual' || isSelf) {
     base.habitCards = await cardsForUser(target.id, 'friend');
   } else if (relation === 'following') {
@@ -896,20 +1256,26 @@ const buildProfile = async (viewerId, target) => {
     where: { author_id: target.id, revoked_at: null },
     order: [['createdAt', 'DESC']], limit: 50
   });
+  const audiencesAll = shareRows.length
+    ? await ShareAudience.findAll({ where: { share_id: { [Op.in]: shareRows.map((x) => x.id) } } }) : [];
+  const audienceByShare = new Map(audiencesAll.map((a) => [a.share_id, a]));
   const visibleShares = [];
   for (const share of shareRows) {
-    if (await canViewShare(share, viewerId)) visibleShares.push(share);
+    if (previewAs) {
+      const aud = audienceByShare.get(share.id);
+      const expired = share.expire_at && new Date(share.expire_at) <= new Date();
+      if (!expired && aud && (
+        (aud.audience_type === 'friend_all' && relation === 'mutual')
+        || (aud.audience_type === 'follower_all' && (relation === 'mutual' || relation === 'following'))
+      )) visibleShares.push(share);
+    } else if (await canViewShare(share, viewerId)) visibleShares.push(share);
   }
+  base.shares = [];
   if (visibleShares.length) {
-    const audiences = await ShareAudience.findAll({ where: { share_id: { [Op.in]: visibleShares.map((x) => x.id) } } });
-    const audienceByShare = new Map(audiences.map((a) => [a.share_id, a]));
     const userMap = await usersByIds([target.id]);
-    base.shares = [];
     for (const share of visibleShares) {
       base.shares.push(await sharePayload(share, viewerId, userMap, audienceByShare.get(share.id)));
     }
-  } else {
-    base.shares = [];
   }
   // G-P1 模板墙：按受众裁决，未授权不下发
   const templateRows = await Template.findAll({
@@ -919,10 +1285,14 @@ const buildProfile = async (viewerId, target) => {
   base.templates = [];
   const templateUserMap = await usersByIds([target.id]);
   for (const tpl of templateRows) {
-    if (await canViewTemplate(tpl, viewerId)) {
-      base.templates.push(await templatePayload(tpl, viewerId, templateUserMap));
-    }
+    const visible = previewAs
+      ? ((tpl.audience === 'mutual' && relation === 'mutual')
+        || (tpl.audience === 'follower' && (relation === 'mutual' || relation === 'following')))
+      : await canViewTemplate(tpl, viewerId);
+    if (visible) base.templates.push(await templatePayload(tpl, viewerId, templateUserMap));
   }
+  // G-P2 收藏页签仅自己
+  if (isSelf) base.favorites = await favoritesPayload(viewerId);
   return base;
 };
 
@@ -950,6 +1320,88 @@ exports.getUserProfile = h(async (req, res) => {
     return notFound(res, '未找到可添加的用户');
   }
   return success(res, await buildProfile(req.userId, target));
+});
+
+// G-P2 好友视角预览（服务端模拟关系裁决，as=mutual|following|stranger）
+exports.previewMyProfile = h(async (req, res) => {
+  const as = String(req.query.as || 'mutual');
+  if (!['mutual', 'following', 'stranger'].includes(as)) return badRequest(res, 'as 不合法');
+  const me = await User.findByPk(req.userId, {
+    attributes: ['id', 'nickname', 'avatar', 'username', 'signature', 'status']
+  });
+  if (!me) return notFound(res, '用户不存在');
+  return success(res, await buildProfile(req.userId, me, { previewAs: as }));
+});
+
+// G-P2 自定义人生清单 CRUD（仅自己；对外经成就墙授权只显已完成）
+const lifeItemPayload = (r) => ({
+  id: r.id, title: r.title, note: r.note || null, targetDate: r.target_date,
+  status: r.status, doneAt: r.done_at, sortOrder: r.sort_order
+});
+exports.createLifeListItem = h(async (req, res) => {
+  if (await guardWrite(req, res, { speech: true })) return undefined;
+  const title = String(req.body?.title || '').trim().slice(0, 80);
+  const note = String(req.body?.note || '').trim().slice(0, 200) || null;
+  if (!title) return badRequest(res, '清单标题不能为空');
+  if (!passFilter(res, title, note)) return undefined;
+  const count = await LifeListItem.count({ where: { user_id: req.userId } });
+  if (count >= 200) return badRequest(res, '人生清单最多 200 项，先完成或删掉一些');
+  const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.targetDate || ''))
+    ? String(req.body.targetDate) : null;
+  const row = await LifeListItem.create({
+    user_id: req.userId, title, note, target_date: targetDate, sort_order: count
+  });
+  return success(res, lifeItemPayload(row));
+});
+exports.updateLifeListItem = h(async (req, res) => {
+  if (await guardWrite(req, res, { speech: true })) return undefined;
+  const row = await LifeListItem.findOne({ where: { id: req.params.id, user_id: req.userId } });
+  if (!row) return notFound(res, '清单项不存在');
+  const body = req.body || {};
+  if (body.title !== undefined) {
+    const title = String(body.title || '').trim().slice(0, 80);
+    if (!title) return badRequest(res, '清单标题不能为空');
+    if (!passFilter(res, title)) return undefined;
+    row.title = title;
+  }
+  if (body.note !== undefined) {
+    const note = String(body.note || '').trim().slice(0, 200) || null;
+    if (!passFilter(res, note)) return undefined;
+    row.note = note;
+  }
+  if (body.targetDate !== undefined) {
+    row.target_date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.targetDate || '')) ? String(body.targetDate) : null;
+  }
+  if (body.status !== undefined) {
+    if (!['todo', 'done'].includes(body.status)) return badRequest(res, 'status 不合法');
+    row.status = body.status;
+    row.done_at = body.status === 'done' ? (row.done_at || new Date()) : null;
+  }
+  if (body.sortOrder !== undefined) row.sort_order = clampInt(body.sortOrder, 0, 10000, row.sort_order);
+  await row.save();
+  return success(res, lifeItemPayload(row));
+});
+exports.deleteLifeListItem = h(async (req, res) => {
+  const row = await LifeListItem.findOne({ where: { id: req.params.id, user_id: req.userId } });
+  if (!row) return notFound(res, '清单项不存在');
+  await row.destroy();
+  return success(res, { deleted: true });
+});
+
+// G-P2 成果卡收藏（收藏页签；只能收藏自己有权看的卡）
+exports.favoriteShare = h(async (req, res) => {
+  if (await guardWrite(req, res)) return undefined;
+  const share = await Share.findByPk(req.params.id);
+  if (!share || !(await canViewShare(share, req.userId))) return notFound(res, '成果卡不存在');
+  await ShareFavorite.findOrCreate({
+    where: { user_id: req.userId, share_id: share.id },
+    defaults: { user_id: req.userId, share_id: share.id }
+  });
+  return success(res, { favorited: true });
+});
+exports.unfavoriteShare = h(async (req, res) => {
+  await ShareFavorite.destroy({ where: { user_id: req.userId, share_id: req.params.id } });
+  return success(res, { favorited: false });
 });
 
 // ================= 习惯可见性 =================
@@ -1414,10 +1866,11 @@ const canViewShare = async (share, viewerId) => {
 };
 
 const sharePayload = async (share, viewerId, userMap, audience) => {
-  const [reactionCount, commentCount, myReaction] = await Promise.all([
+  const [reactionCount, commentCount, myReaction, myFavorite] = await Promise.all([
     ShareReaction.count({ where: { share_id: share.id } }),
     ShareComment.count({ where: { share_id: share.id, deleted_at: null } }),
-    ShareReaction.findOne({ where: { share_id: share.id, user_id: viewerId } })
+    ShareReaction.findOne({ where: { share_id: share.id, user_id: viewerId } }),
+    ShareFavorite.findOne({ where: { share_id: share.id, user_id: viewerId } })
   ]);
   const payload = {
     id: share.id,
@@ -1431,6 +1884,7 @@ const sharePayload = async (share, viewerId, userMap, audience) => {
     createdAt: share.createdAt,
     reactionCount,
     reactedByMe: Boolean(myReaction),
+    favorited: Boolean(myFavorite),
     commentCount,
     isMine: share.author_id === viewerId,
     audienceType: audience ? audience.audience_type : null

@@ -703,6 +703,22 @@
                   <option value="follower">关注者</option>
                 </select>
               </label>
+              <label class="social-switch-row">
+                <span><strong>主页属性雷达</strong><small>专注/学习/运动/作息/记录/坚持六维对谁可见（默认不公开）</small></span>
+                <select v-model="settings.profileRadarAudience" class="social-select" :disabled="busyKey === 'settings'" @change="saveSettings">
+                  <option value="none">不公开</option>
+                  <option value="mutual">互关好友</option>
+                  <option value="follower">关注者</option>
+                </select>
+              </label>
+              <label class="social-switch-row">
+                <span><strong>主页成就墙</strong><small>已解锁成就与人生清单已完成项对谁可见（默认不公开）</small></span>
+                <select v-model="settings.profileAchievementsAudience" class="social-select" :disabled="busyKey === 'settings'" @change="saveSettings">
+                  <option value="none">不公开</option>
+                  <option value="mutual">互关好友</option>
+                  <option value="follower">关注者</option>
+                </select>
+              </label>
             </div>
           </article>
 
@@ -905,7 +921,9 @@ const settings = reactive({
   privateAccount: false,
   followNotifyMuted: false,
   profileStreakAudience: 'mutual',
-  profileWeeklyAudience: 'none'
+  profileWeeklyAudience: 'none',
+  profileRadarAudience: 'none',
+  profileAchievementsAudience: 'none'
 })
 const settingSwitches = [
   { key: 'socialEnabled', label: '社交总开关', hint: '关掉后所有好友/房间可见性立即失效，戳也收不到（数据不删）' },

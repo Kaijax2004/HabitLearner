@@ -45,9 +45,18 @@
             <p v-if="relationLabel" class="growth-relation">{{ relationLabel }}</p>
           </div>
           <div class="growth-head-actions">
-            <template v-if="profile.isSelf">
+            <template v-if="previewAs">
+              <button type="button" class="workbench-primary" @click="exitPreview">退出预览</button>
+            </template>
+            <template v-else-if="profile.isSelf">
               <button type="button" class="workbench-secondary" @click="openEdit">编辑资料</button>
               <button type="button" class="workbench-secondary" @click="copyProfileLink">分享主页</button>
+              <select v-if="profile.socialEnabled" class="growth-preview-select" aria-label="以好友视角预览" @change="enterPreview($event.target.value); $event.target.value = ''">
+                <option value="">以好友视角预览…</option>
+                <option value="mutual">互关好友看到的</option>
+                <option value="following">单向关注者看到的</option>
+                <option value="stranger">陌生人看到的</option>
+              </select>
             </template>
             <template v-else>
               <button
@@ -82,6 +91,10 @@
           开启社交，关注朋友一起坚持 ›
         </button>
 
+        <p v-if="previewAs" class="growth-preview-banner">
+          正在预览「{{ { mutual: '互关好友', following: '单向关注者', stranger: '陌生人' }[previewAs] }}」视角看到的主页（服务端按模拟关系裁决）。{{ profile.previewNote || '' }}
+        </p>
+
         <!-- 关系计数公开显数字 -->
         <section v-if="profile.counts" class="growth-counts">
           <button type="button" @click="goRelations('following')"><strong>{{ profile.counts.following }}</strong><span>关注</span></button>
@@ -95,17 +108,23 @@
             <div>
               <p class="growth-kicker">连续坚持</p>
               <p class="growth-streak"><strong>{{ profile.identity.currentStreak }}</strong> 天</p>
-              <p class="growth-muted">最长 {{ profile.identity.longestStreak }} 天 · 近 12 周坚持轨迹</p>
+              <p class="growth-muted">
+                最长 {{ profile.identity.longestStreak }} 天 · 近 12 周活跃 {{ profile.identity.activeDays ?? '—' }} 天 · 打卡 {{ profile.identity.totalCheckins ?? '—' }} 次
+              </p>
             </div>
           </div>
-          <div class="growth-heatmap" aria-hidden="true">
-            <i
-              v-for="day in profile.identity.heatmap"
-              :key="day.date"
-              :class="'lv' + Math.min(4, day.count)"
-              :title="`${day.date} · ${day.count} 次打卡`"
-            ></i>
+          <div class="growth-heatmap-wrap">
+            <div class="growth-heatmap-days" aria-hidden="true"><span>一</span><span>三</span><span>五</span><span>日</span></div>
+            <div class="growth-heatmap">
+              <i
+                v-for="day in profile.identity.heatmap"
+                :key="day.date"
+                :class="['lv' + (day.level ?? Math.min(4, day.count)), { 'is-future': day.future }]"
+                :title="day.future ? day.date : `${day.date} · ${day.count} 次打卡`"
+              ></i>
+            </div>
           </div>
+          <p class="growth-muted growth-heatmap-legend">每列一周（周一至周日），颜色越深当日完成习惯比例越高。</p>
         </section>
 
         <!-- 本周真实成果（L2 系统聚合，未授权不下发） -->
@@ -117,8 +136,90 @@
             <div><span>习惯打卡</span><strong>{{ profile.weekly.habitCheckins }}/{{ profile.weekly.habitTarget }}</strong></div>
             <div><span>计划块完成</span><strong>{{ profile.weekly.planBlocksDone }}</strong></div>
           </div>
+          <div v-if="profile.weekly.curve?.length" class="growth-curve">
+            <div class="growth-curve-head"><span>近 8 周专注曲线</span><span class="growth-muted">柱高=专注分钟，悬停看打卡/复习</span></div>
+            <div class="growth-curve-bars">
+              <div
+                v-for="w in profile.weekly.curve"
+                :key="w.weekStart"
+                class="growth-curve-col"
+                :title="`${w.weekStart} 起 · 专注 ${formatFocus(w.focusMinutes)} · 打卡 ${w.habitCheckins}/${w.habitTarget} · 复习 ${w.reviewCorrect}/${w.reviewTotal} · 计划块 ${w.planBlocksDone}`"
+              >
+                <i :style="{ height: curveHeight(w.focusMinutes) }"></i>
+                <span>{{ w.weekStart.slice(5) }}</span>
+              </div>
+            </div>
+          </div>
           <p class="growth-muted">系统自动汇总，不可修改。</p>
         </section>
+
+        <!-- G-P2 属性雷达 + 成就墙（授权开关裁决，未授权整块不渲染） -->
+        <div v-if="profile.radar || profile.achievements" class="growth-duo">
+          <section v-if="profile.radar" class="growth-panel">
+            <h2>属性雷达</h2>
+            <div class="growth-radar-wrap">
+              <svg class="growth-radar" viewBox="0 0 200 200" role="img" aria-label="六维属性雷达图">
+                <polygon v-for="ring in [1, 0.66, 0.33]" :key="ring" :points="radarPoints(ring)" class="growth-radar-ring" />
+                <line v-for="(d, i) in profile.radar.dimensions" :key="'axis' + d.key" x1="100" y1="100" :x2="radarAxis(i).x" :y2="radarAxis(i).y" class="growth-radar-axis" />
+                <polygon :points="radarValuePoints" class="growth-radar-value" />
+                <text v-for="(d, i) in profile.radar.dimensions" :key="'label' + d.key" :x="radarLabel(i).x" :y="radarLabel(i).y" text-anchor="middle" class="growth-radar-label">{{ d.label }} {{ d.score }}</text>
+              </svg>
+            </div>
+            <ul v-if="profile.isSelf" class="growth-radar-basis">
+              <li v-for="d in profile.radar.dimensions" :key="d.key"><strong>{{ d.label }} {{ d.score }}</strong><span>{{ d.basis }}</span></li>
+            </ul>
+            <p class="growth-muted">近 {{ profile.radar.windowDays }} 天行为自动聚合，不用额外打卡。</p>
+          </section>
+
+          <section v-if="profile.achievements" class="growth-panel">
+            <div class="growth-panel-head">
+              <h2>成就墙</h2>
+              <span class="growth-muted">已解锁 {{ profile.achievements.unlockedCount }}/{{ profile.achievements.total }}</span>
+            </div>
+            <div class="growth-ach-grid">
+              <article
+                v-for="a in profile.achievements.achievements"
+                :key="a.code"
+                class="growth-ach"
+                :class="{ 'is-locked': !a.unlocked }"
+                :title="a.desc"
+              >
+                <span class="growth-ach-icon">{{ a.icon }}</span>
+                <strong>{{ a.title }}</strong>
+                <small v-if="a.unlocked">{{ formatDate(a.unlockedAt) }} 解锁</small>
+                <small v-else-if="a.threshold">{{ a.current }}/{{ a.threshold }}{{ a.unit }}</small>
+              </article>
+            </div>
+            <div class="growth-life">
+              <div class="growth-panel-head">
+                <h3>人生清单</h3>
+                <span class="growth-muted">已完成 {{ profile.achievements.lifeList.doneCount }}/{{ profile.achievements.lifeList.total }}</span>
+              </div>
+              <ul class="growth-life-list">
+                <li v-for="item in profile.achievements.lifeList.items" :key="item.id" :class="{ 'is-done': item.status === 'done' }">
+                  <button
+                    v-if="profile.isSelf"
+                    type="button"
+                    class="growth-life-check"
+                    :aria-label="item.status === 'done' ? '标为未完成' : '标为完成'"
+                    @click="toggleLifeItem(item)"
+                  >{{ item.status === 'done' ? '✓' : '' }}</button>
+                  <span v-else class="growth-life-check is-static">✓</span>
+                  <span class="growth-life-title">{{ item.title }}<small v-if="item.targetDate"> · 目标 {{ item.targetDate }}</small></span>
+                  <button v-if="profile.isSelf" type="button" class="growth-link" @click="removeLifeItem(item)">删除</button>
+                </li>
+                <li v-if="!profile.achievements.lifeList.items.length" class="growth-muted">
+                  {{ profile.isSelf ? '写下想完成的人生目标，勾掉它时成就墙会亮一格。' : '暂无已完成的人生清单项。' }}
+                </li>
+              </ul>
+              <form v-if="profile.isSelf" class="growth-life-form" @submit.prevent="addLifeItem">
+                <input v-model.trim="lifeForm.title" maxlength="80" placeholder="新增人生清单，如：跑一次半马" />
+                <input v-model="lifeForm.targetDate" type="date" aria-label="目标日期（可选）" />
+                <button type="submit" class="workbench-secondary" :disabled="busy || !lifeForm.title">添加</button>
+              </form>
+            </div>
+          </section>
+        </div>
 
         <!-- 授权习惯卡（互关=好友受众 / 单向=关注者受众） -->
         <section v-if="profile.habitCards?.length" class="growth-panel">
@@ -137,51 +238,104 @@
           </div>
         </section>
 
-        <!-- 模板墙（按受众裁决） -->
-        <section v-if="profile.templates?.length || profile.isSelf" class="growth-panel">
-          <div class="growth-panel-head">
-            <h2>{{ profile.isSelf ? '我分享的模板' : 'TA 分享的模板' }}</h2>
-            <button v-if="profile.isSelf" type="button" class="workbench-secondary" @click="router.push({ path: '/social', query: { tab: 'templates' } })">+ 发布方案</button>
+        <!-- G-P2 主页三页签：成果卡 / 模板 / 收藏（收藏仅自己） -->
+        <section class="growth-panel">
+          <div class="growth-tabs" role="tablist">
+            <button type="button" role="tab" :class="{ 'is-active': profileTab === 'shares' }" @click="profileTab = 'shares'">
+              成果卡<span v-if="profile.shares?.length"> {{ profile.shares.length }}</span>
+            </button>
+            <button type="button" role="tab" :class="{ 'is-active': profileTab === 'templates' }" @click="profileTab = 'templates'">
+              {{ profile.isSelf ? '我分享的模板' : 'TA 分享的模板' }}<span v-if="profile.templates?.length"> {{ profile.templates.length }}</span>
+            </button>
+            <button v-if="profile.isSelf" type="button" role="tab" :class="{ 'is-active': profileTab === 'favorites' }" @click="profileTab = 'favorites'">
+              收藏<span v-if="favoriteCount"> {{ favoriteCount }}</span>
+            </button>
+            <button
+              v-if="profile.isSelf && profileTab === 'templates'"
+              type="button"
+              class="workbench-secondary growth-tabs-action"
+              @click="router.push({ path: '/social', query: { tab: 'templates' } })"
+            >+ 发布方案</button>
           </div>
-          <p v-if="!profile.templates?.length" class="growth-muted">还没发布方案。把习惯/计划组合发布成活模板，好友导入后执行数据匿名回流。</p>
-          <div v-else class="growth-card-grid">
-            <article v-for="tpl in profile.templates" :key="tpl.id" class="growth-mini-card">
-              <header><strong>{{ tpl.title }}</strong><span class="growth-muted">{{ tpl.stats.label }}</span></header>
-              <p v-if="tpl.description" class="growth-share-body">{{ tpl.description }}</p>
-              <p class="growth-muted">{{ tpl.habitCount }} 个习惯 · {{ tpl.blockCount }} 个计划块{{ tpl.status === 'delisted' ? ' · 已下架' : '' }}</p>
-              <ul class="growth-tpl-items">
-                <li v-for="(h, i) in tpl.structure.habits" :key="'h' + i">{{ h.name }} · {{ h.relativeText }}</li>
-                <li v-for="(b, i) in tpl.structure.blocks" :key="'b' + i">{{ b.title }} · 第 {{ b.dayOffset + 1 }} 天 {{ b.relativeText }}</li>
-              </ul>
-              <div v-if="!tpl.isMine" class="growth-tpl-actions">
-                <button type="button" class="workbench-primary" :disabled="tpl.imported" @click="adaptId = tpl.id">
-                  {{ tpl.imported ? '已在用' : '用这个方案' }}
-                </button>
-                <button type="button" class="workbench-secondary" @click="toggleFavorite(tpl)">{{ tpl.favorited ? '已收藏' : '收藏' }}</button>
-                <button type="button" class="growth-link" @click="reportTemplate(tpl)">举报</button>
-              </div>
-              <div v-else-if="tpl.stats.thanked?.length" class="growth-muted">
-                感谢过你：{{ tpl.stats.thanked.map((u) => `${u.nickname || u.username} @${u.username}`).join('、') }}
-              </div>
-            </article>
-          </div>
-        </section>
 
-        <!-- 公开成果卡墙 -->
-        <section v-if="profile.shares?.length" class="growth-panel">
-          <h2>成果卡</h2>
-          <div class="growth-card-grid">
-            <article v-for="share in profile.shares" :key="share.id" class="growth-mini-card">
-              <header><strong>{{ share.title }}</strong></header>
-              <p class="growth-share-body">{{ share.body }}</p>
-              <p class="growth-muted">{{ audienceLabel(share.audienceType) }} · 有收获 {{ share.reactionCount }} · 评论 {{ share.commentCount }}</p>
-              <p v-if="share.sourceTemplate" class="growth-muted">方案来自 {{ share.sourceTemplate.author?.nickname || share.sourceTemplate.author?.username }} @{{ share.sourceTemplate.author?.username }} · 「{{ share.sourceTemplate.title }}」</p>
-            </article>
-          </div>
+          <template v-if="profileTab === 'shares'">
+            <p v-if="!profile.shares?.length" class="growth-muted">
+              {{ profile.isSelf ? '还没发布成果卡。在社交页发一张周报/成就卡，互关好友就能看到。' : '对方暂未对你公开成果卡。' }}
+            </p>
+            <div v-else class="growth-card-grid">
+              <article v-for="share in profile.shares" :key="share.id" class="growth-mini-card">
+                <header><strong>{{ share.title }}</strong></header>
+                <p class="growth-share-body">{{ share.body }}</p>
+                <p class="growth-muted">{{ audienceLabel(share.audienceType) }} · 有收获 {{ share.reactionCount }} · 评论 {{ share.commentCount }}</p>
+                <p v-if="share.sourceTemplate" class="growth-muted">方案来自 {{ share.sourceTemplate.author?.nickname || share.sourceTemplate.author?.username }} @{{ share.sourceTemplate.author?.username }} · 「{{ share.sourceTemplate.title }}」</p>
+                <div v-if="!share.isMine && !previewAs" class="growth-tpl-actions">
+                  <button type="button" class="workbench-secondary" @click="toggleShareFavorite(share)">{{ share.favorited ? '已收藏' : '收藏' }}</button>
+                </div>
+              </article>
+            </div>
+          </template>
+
+          <template v-else-if="profileTab === 'templates'">
+            <p v-if="!profile.templates?.length" class="growth-muted">
+              {{ profile.isSelf ? '还没发布方案。把习惯/计划组合发布成活模板，好友导入后执行数据匿名回流。' : '对方暂未对你公开方案。' }}
+            </p>
+            <div v-else class="growth-card-grid">
+              <article v-for="tpl in profile.templates" :key="tpl.id" class="growth-mini-card">
+                <header><strong>{{ tpl.title }}</strong><span class="growth-muted">{{ tpl.stats.label }}</span></header>
+                <p v-if="tpl.description" class="growth-share-body">{{ tpl.description }}</p>
+                <p class="growth-muted">{{ tpl.habitCount }} 个习惯 · {{ tpl.blockCount }} 个计划块{{ tpl.status === 'delisted' ? ' · 已下架' : '' }}</p>
+                <ul class="growth-tpl-items">
+                  <li v-for="(h, i) in tpl.structure.habits" :key="'h' + i">{{ h.name }} · {{ h.relativeText }}</li>
+                  <li v-for="(b, i) in tpl.structure.blocks" :key="'b' + i">{{ b.title }} · 第 {{ b.dayOffset + 1 }} 天 {{ b.relativeText }}</li>
+                </ul>
+                <div v-if="!tpl.isMine && !previewAs" class="growth-tpl-actions">
+                  <button type="button" class="workbench-primary" :disabled="tpl.imported" @click="adaptId = tpl.id">
+                    {{ tpl.imported ? '已在用' : '用这个方案' }}
+                  </button>
+                  <button type="button" class="workbench-secondary" @click="toggleFavorite(tpl)">{{ tpl.favorited ? '已收藏' : '收藏' }}</button>
+                  <button type="button" class="growth-link" @click="reportTemplate(tpl)">举报</button>
+                </div>
+                <div v-else-if="tpl.isMine && tpl.stats.thanked?.length" class="growth-muted">
+                  感谢过你：{{ tpl.stats.thanked.map((u) => `${u.nickname || u.username} @${u.username}`).join('、') }}
+                </div>
+              </article>
+            </div>
+          </template>
+
+          <template v-else-if="profileTab === 'favorites' && profile.isSelf">
+            <p v-if="!favoriteCount" class="growth-muted">还没收藏。看到好友的好方案或成果卡，点「收藏」就会收进这里（只有你能看到）。</p>
+            <template v-if="profile.favorites?.templates?.length">
+              <h3 class="growth-fav-head">收藏的方案</h3>
+              <div class="growth-card-grid">
+                <article v-for="tpl in profile.favorites.templates" :key="'ft' + tpl.id" class="growth-mini-card">
+                  <header><strong>{{ tpl.title }}</strong><span class="growth-muted">{{ tpl.author?.nickname || tpl.author?.username }} @{{ tpl.author?.username }}</span></header>
+                  <p v-if="tpl.description" class="growth-share-body">{{ tpl.description }}</p>
+                  <p class="growth-muted">{{ tpl.habitCount }} 个习惯 · {{ tpl.blockCount }} 个计划块 · {{ tpl.stats.label }}</p>
+                  <div class="growth-tpl-actions">
+                    <button type="button" class="workbench-primary" :disabled="tpl.imported" @click="adaptId = tpl.id">{{ tpl.imported ? '已在用' : '用这个方案' }}</button>
+                    <button type="button" class="workbench-secondary" @click="toggleFavorite(tpl, true)">取消收藏</button>
+                  </div>
+                </article>
+              </div>
+            </template>
+            <template v-if="profile.favorites?.shares?.length">
+              <h3 class="growth-fav-head">收藏的成果卡</h3>
+              <div class="growth-card-grid">
+                <article v-for="share in profile.favorites.shares" :key="'fs' + share.id" class="growth-mini-card">
+                  <header><strong>{{ share.title }}</strong><span class="growth-muted">{{ share.author?.nickname || share.author?.username }} @{{ share.author?.username }}</span></header>
+                  <p class="growth-share-body">{{ share.body }}</p>
+                  <p v-if="share.sourceTemplate" class="growth-muted">方案来自 {{ share.sourceTemplate.author?.nickname || share.sourceTemplate.author?.username }} @{{ share.sourceTemplate.author?.username }} · 「{{ share.sourceTemplate.title }}」</p>
+                  <div class="growth-tpl-actions">
+                    <button type="button" class="workbench-secondary" @click="toggleShareFavorite(share, true)">取消收藏</button>
+                  </div>
+                </article>
+              </div>
+            </template>
+          </template>
         </section>
 
         <p
-          v-if="!profile.isSelf && profile.socialEnabled && !profile.identity && !profile.weekly && !profile.habitCards?.length && !profile.shares?.length && !profile.templates?.length"
+          v-if="!profile.isSelf && profile.socialEnabled && !profile.identity && !profile.weekly && !profile.radar && !profile.achievements && !profile.habitCards?.length && !profile.shares?.length && !profile.templates?.length"
           class="growth-muted growth-empty-note"
         >
           对方暂未公开成果。关注后只能看到对方授权给关注者的内容，互关后按对方授权互看。
@@ -221,7 +375,11 @@ import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
 import { resolveMediaUrl } from '@/utils/media.js'
-import { getMyGrowthProfile, getUserGrowthProfile, followUser, unfollowUser, favoriteTemplate, unfavoriteTemplate, createReport } from '@/api/social.js'
+import {
+  getMyGrowthProfile, getUserGrowthProfile, previewMyGrowthProfile, followUser, unfollowUser,
+  favoriteTemplate, unfavoriteTemplate, favoriteShare, unfavoriteShare,
+  createLifeListItem, updateLifeListItem, deleteLifeListItem, createReport
+} from '@/api/social.js'
 import TemplateAdaptModal from '@/components/social/TemplateAdaptModal.vue'
 import * as authAPI from '@/api/auth.js'
 
@@ -238,6 +396,11 @@ const avatarFailed = ref(false)
 const showEdit = ref(false)
 const editForm = reactive({ nickname: '', signature: '' })
 const adaptId = ref(null)
+const profileTab = ref('shares')
+const previewAs = ref('')
+const lifeForm = reactive({ title: '', targetDate: '' })
+const favoriteCount = computed(() =>
+  (profile.value?.favorites?.templates?.length || 0) + (profile.value?.favorites?.shares?.length || 0))
 
 const isSelfView = computed(() => !route.params.username)
 const avatarUrl = computed(() => (avatarFailed.value ? '' : resolveMediaUrl(profile.value?.user?.avatar || '')))
@@ -263,7 +426,9 @@ const load = async () => {
   avatarFailed.value = false
   try {
     const username = route.params.username
-    const response = username ? await getUserGrowthProfile(username) : await getMyGrowthProfile()
+    const response = previewAs.value && !username
+      ? await previewMyGrowthProfile(previewAs.value)
+      : username ? await getUserGrowthProfile(username) : await getMyGrowthProfile()
     if (!response?.success) {
       loadError.value = response?.error || '主页加载失败'
       profile.value = null
@@ -340,10 +505,64 @@ const saveEdit = async () => {
   } finally { busy.value = false }
 }
 
-const toggleFavorite = async (tpl) => {
+const enterPreview = async (as) => { if (!as) return; previewAs.value = as; await load() }
+const exitPreview = async () => { previewAs.value = ''; await load() }
+
+const formatDate = (value) => (value ? String(value).slice(0, 10) : '')
+const curveHeight = (minutes) => {
+  const max = Math.max(60, ...(profile.value?.weekly?.curve || []).map((w) => w.focusMinutes || 0))
+  return `${Math.max(4, Math.round(((Number(minutes) || 0) / max) * 72))}px`
+}
+// 雷达几何：中心 100,100，半径 72，首维朝上顺时针
+const radarPoint = (i, ratio) => {
+  const angle = (Math.PI * 2 * i) / 6 - Math.PI / 2
+  return { x: 100 + 72 * ratio * Math.cos(angle), y: 100 + 72 * ratio * Math.sin(angle) }
+}
+const radarPoints = (ratio) => Array.from({ length: 6 }, (_, i) => {
+  const pt = radarPoint(i, ratio); return `${pt.x},${pt.y}`
+}).join(' ')
+const radarAxis = (i) => radarPoint(i, 1)
+const radarLabel = (i) => radarPoint(i, 1.24)
+const radarValuePoints = computed(() => (profile.value?.radar?.dimensions || []).map((d, i) => {
+  const pt = radarPoint(i, Math.max(0.04, (Number(d.score) || 0) / 100)); return `${pt.x},${pt.y}`
+}).join(' '))
+
+const addLifeItem = async () => {
+  busy.value = true
+  try {
+    const r = await createLifeListItem({ title: lifeForm.title, targetDate: lifeForm.targetDate || undefined })
+    if (!r?.success) { toast.error(r?.error || '添加失败'); return }
+    lifeForm.title = ''; lifeForm.targetDate = ''
+    toast.success('已加入人生清单')
+    await load()
+  } finally { busy.value = false }
+}
+const toggleLifeItem = async (item) => {
+  const next = item.status === 'done' ? 'todo' : 'done'
+  const r = await updateLifeListItem(item.id, { status: next })
+  if (!r?.success) { toast.error(r?.error || '操作失败'); return }
+  if (next === 'done') toast.success('人生清单完成一项，成就墙已更新')
+  await load()
+}
+const removeLifeItem = async (item) => {
+  const ok = await confirmDialog({ title: '删除清单项', message: `删除「${item.title}」？` }).catch(() => false)
+  if (!ok) return
+  const r = await deleteLifeListItem(item.id)
+  if (!r?.success) { toast.error(r?.error || '删除失败'); return }
+  await load()
+}
+
+const toggleFavorite = async (tpl, reload = false) => {
   const r = tpl.favorited ? await unfavoriteTemplate(tpl.id) : await favoriteTemplate(tpl.id)
   if (!r?.success) { toast.error(r?.error || '操作失败'); return }
   tpl.favorited = !tpl.favorited
+  if (reload) await load()
+}
+const toggleShareFavorite = async (share, reload = false) => {
+  const r = share.favorited ? await unfavoriteShare(share.id) : await favoriteShare(share.id)
+  if (!r?.success) { toast.error(r?.error || '操作失败'); return }
+  share.favorited = !share.favorited
+  if (reload) await load()
 }
 const reportTemplate = async (tpl) => {
   const r = await createReport({ targetType: 'template', targetId: tpl.id, category: 'spam' })
@@ -382,8 +601,51 @@ onMounted(load)
 .growth-streak { font-size: 1.1rem; margin: 0.2rem 0; }
 .growth-streak strong { font-size: 2rem; }
 .growth-muted { opacity: 0.65; font-size: 0.88rem; }
-.growth-heatmap { display: grid; grid-template-columns: repeat(28, 1fr); gap: 3px; margin-top: 0.8rem; }
+.growth-preview-select { padding: 0.5rem 0.7rem; border-radius: 10px; border: 1px solid var(--workbench-border, #ddd6c4); background: transparent; color: inherit; }
+.growth-preview-banner { padding: 0.8rem 1rem; border-radius: 14px; border: 1px dashed #b45309; background: rgb(180 83 9 / 0.08); margin: 0; font-size: 0.9rem; }
+.growth-heatmap-wrap { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
+.growth-heatmap-days { display: grid; grid-template-rows: repeat(7, 1fr); font-size: 0.68rem; opacity: 0.55; }
+.growth-heatmap-days span:nth-child(1) { grid-row: 1; } .growth-heatmap-days span:nth-child(2) { grid-row: 3; }
+.growth-heatmap-days span:nth-child(3) { grid-row: 5; } .growth-heatmap-days span:nth-child(4) { grid-row: 7; }
+.growth-heatmap { flex: 1; display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
 .growth-heatmap i { aspect-ratio: 1; border-radius: 3px; background: rgb(120 113 108 / 0.14); }
+.growth-heatmap i.is-future { background: transparent; border: 1px dashed rgb(120 113 108 / 0.25); }
+.growth-heatmap-legend { margin: 0.5rem 0 0; }
+.growth-curve { margin-top: 1rem; }
+.growth-curve-head { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.88rem; margin-bottom: 0.5rem; }
+.growth-curve-bars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.5rem; align-items: end; }
+.growth-curve-col { display: grid; gap: 0.3rem; justify-items: center; }
+.growth-curve-col i { width: 70%; min-height: 4px; border-radius: 5px 5px 2px 2px; background: rgb(180 83 9 / 0.75); display: block; }
+.growth-curve-col span { font-size: 0.7rem; opacity: 0.6; }
+.growth-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+.growth-radar-wrap { display: grid; place-items: center; }
+.growth-radar { width: min(280px, 100%); }
+.growth-radar-ring { fill: none; stroke: rgb(120 113 108 / 0.3); }
+.growth-radar-axis { stroke: rgb(120 113 108 / 0.25); }
+.growth-radar-value { fill: rgb(180 83 9 / 0.28); stroke: #b45309; stroke-width: 2; }
+.growth-radar-label { font-size: 11px; fill: currentColor; opacity: 0.85; }
+.growth-radar-basis { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.35rem; font-size: 0.86rem; }
+.growth-radar-basis li { display: flex; gap: 0.6rem; } .growth-radar-basis span { opacity: 0.68; }
+.growth-ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.6rem; }
+.growth-ach { border: 1px solid var(--workbench-border, #e5e0d5); border-radius: 14px; padding: 0.7rem; display: grid; gap: 0.2rem; justify-items: center; text-align: center; }
+.growth-ach.is-locked { opacity: 0.45; filter: grayscale(0.7); }
+.growth-ach-icon { font-size: 1.5rem; } .growth-ach strong { font-size: 0.86rem; } .growth-ach small { opacity: 0.65; font-size: 0.72rem; }
+.growth-life { margin-top: 1.1rem; border-top: 1px solid var(--workbench-border, #e5e0d5); padding-top: 0.9rem; }
+.growth-life h3, .growth-fav-head { margin: 0; font-size: 0.95rem; }
+.growth-life-list { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.45rem; }
+.growth-life-list li { display: flex; align-items: center; gap: 0.6rem; }
+.growth-life-list li.is-done .growth-life-title { text-decoration: line-through; opacity: 0.65; }
+.growth-life-check { width: 22px; height: 22px; border-radius: 999px; border: 1.5px solid #b45309; background: transparent; color: #b45309; cursor: pointer; flex: none; display: grid; place-items: center; font-size: 0.8rem; }
+.growth-life-check.is-static { cursor: default; }
+.growth-life-title { flex: 1; } .growth-life-title small { opacity: 0.6; }
+.growth-life-form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.growth-life-form input { padding: 0.55rem 0.7rem; border-radius: 10px; border: 1px solid var(--workbench-border, #ddd6c4); background: transparent; color: inherit; }
+.growth-life-form input:first-child { flex: 1; min-width: 180px; }
+.growth-tabs { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.growth-tabs button[role='tab'] { border: 0; background: transparent; color: inherit; padding: 0.5rem 0.9rem; border-radius: 999px; cursor: pointer; opacity: 0.7; font-size: 0.95rem; }
+.growth-tabs button[role='tab'].is-active { background: rgb(180 83 9 / 0.14); opacity: 1; font-weight: 600; }
+.growth-tabs-action { margin-left: auto; }
+.growth-fav-head { margin: 0.8rem 0 0.6rem; }
 .growth-heatmap i.lv1 { background: rgb(180 83 9 / 0.35); }
 .growth-heatmap i.lv2 { background: rgb(180 83 9 / 0.55); }
 .growth-heatmap i.lv3 { background: rgb(180 83 9 / 0.78); }

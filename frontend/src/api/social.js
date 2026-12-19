@@ -132,3 +132,11 @@ export const pinConversation = (conversationId, pinned) => api.put(`/social/mess
 export const muteConversation = (conversationId, muted) => api.put(`/social/messages/conversations/${enc(conversationId)}/mute`, { muted })
 export const deleteConversation = (conversationId) => api.delete(`/social/messages/conversations/${enc(conversationId)}`)
 export const recallMessage = (messageId) => api.post(`/social/messages/${enc(messageId)}/recall`, {})
+
+// —— G-P2 画像：好友视角预览 / 人生清单 / 成果卡收藏 ——
+export const previewMyGrowthProfile = (as) => api.get(`/social/profile/me/preview?as=${enc(as)}`)
+export const createLifeListItem = (payload) => api.post('/social/profile/me/life-list', payload)
+export const updateLifeListItem = (id, payload) => api.put(`/social/profile/me/life-list/${enc(id)}`, payload)
+export const deleteLifeListItem = (id) => api.delete(`/social/profile/me/life-list/${enc(id)}`)
+export const favoriteShare = (shareId) => api.post(`/social/shares/${enc(shareId)}/favorite`, {})
+export const unfavoriteShare = (shareId) => api.delete(`/social/shares/${enc(shareId)}/favorite`)

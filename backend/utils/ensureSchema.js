@@ -1185,6 +1185,9 @@ const ensureSocialFollowSchema = async (sequelize) => {
     await addColumnIfMissing(qi, 'social_settings', 'followNotifyMuted', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, cols);
     await addColumnIfMissing(qi, 'social_settings', 'profileStreakAudience', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'mutual' }, cols);
     await addColumnIfMissing(qi, 'social_settings', 'profileWeeklyAudience', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }, cols);
+    // G-P2 雷达/成就墙授权列（新表 user_achievements/life_list_items/share_favorites 由 ensureSocialTables sync 建）
+    await addColumnIfMissing(qi, 'social_settings', 'profileRadarAudience', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }, cols);
+    await addColumnIfMissing(qi, 'social_settings', 'profileAchievementsAudience', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }, cols);
   }
   for (const table of ['friendships', 'friend_requests']) {
     if (await tableExists(qi, table)) {
