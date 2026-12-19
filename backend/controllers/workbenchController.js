@@ -21,7 +21,8 @@ function ruleClassify(content, type) {
   if (type === 'habit' || /每天|坚持|习惯|打卡|早起|运动|跑步/.test(c)) return { category: 'habit', destination: 'habit', reason: '像长期习惯，建议转习惯备注/新建习惯' };
   if (type === 'task' || type === 'plan' || /完成|提交|做|写|准备|安排|截止|明天|今天/.test(c)) return { category: 'task', destination: 'plan', reason: '像待办任务，建议转计划排期' };
   if (/复盘|反思|总结|卡住|情绪/.test(c)) return { category: 'reflection', destination: 'review', reason: '像复盘素材，建议转复盘' };
-  return { category: 'idea', destination: 'archive', reason: '暂时无明确行动，建议归档待孵化' };
+  if (/资料|链接|文章|https?:\/\//.test(c) && c.length > 60) return { category: 'note', destination: 'note', reason: '像要留的资料，建议存笔记' };
+  return { category: 'idea', destination: 'memo', reason: '零碎想法，建议存备忘（不提醒、随时找得到）' };
 }
 
 // 教练提示：与干预队列同一件事只出现一次——今日已在干预队列(pending)或已被
@@ -182,7 +183,7 @@ exports.organizeCapture = async (req, res, next) => {
   try {
     const cap = await QuickCapture.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', message: '这条收集找不到了，可能已被删除，刷新看看', code: 404 });
-    let result = await tryAiJson(req.userId, `把这条收集分类，只输出JSON {"category":"learning|task|habit|reflection|idea","destination":"review_card|plan|habit|review|archive","reason":"一句话"}。内容：${cap.content}`);
+    let result = await tryAiJson(req.userId, `把这条收集分类，只输出JSON {"category":"learning|task|habit|reflection|note|idea","destination":"review_card|plan|note|memo|habit|review|archive","reason":"一句话"}。内容：${cap.content}`);
     const source = result?.destination ? 'ai' : 'rule';
     if (!result?.destination) result = ruleClassify(cap.content, cap.type);
     cap.metadata = { ...(cap.metadata || {}), organize: { ...result, source, at: new Date().toISOString() } };

@@ -87,7 +87,9 @@ const ASSISTANT_BACKEND_ACTIONS = new Set([
   'rescue_habit',
   'apply_review_adjustment',
   'schedule_blocks',
-  'update_blocks'
+  'update_blocks',
+  'summarize_page',
+  'split_page_tasks'
 ]);
 const ASSISTANT_CLIENT_TYPES = new Set(['assistant_action', 'start_flow', 'navigate', 'open_quick_capture']);
 const ASSISTANT_FLOWS = new Set(['habit', 'plan', 'capture', 'review']);
@@ -415,7 +417,8 @@ const normalizeAssistantAction = (item = {}, contextIndex, planContext = null) =
     const planBlockId = parsePositiveId(payload.planBlockId || payload.plan_block_id);
     const block = planBlockId ? contextIndex.pendingBlocks.get(planBlockId) : null;
     if (!cards.length && !block && !trimText(payload.text, 100)) return null;
-    const nextPayload = { cards, ...(block ? { planBlockId: block.id } : {}), ...(payload.text ? { text: trimText(payload.text, 3000) } : {}) };
+    const sourcePageId = parsePositiveId(payload.sourcePageId || payload.source_page_id || payload.pageId || payload.page_id);
+    const nextPayload = { cards, ...(block ? { planBlockId: block.id } : {}), ...(sourcePageId ? { sourcePageId } : {}), ...(payload.text ? { text: trimText(payload.text, 3000) } : {}) };
     return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
       title: cards[0]?.title || block?.title || '生成复习卡', payload: nextPayload,
       preview: buildPreview(action, nextPayload), reason, confidence, sourceSignals };
@@ -426,6 +429,14 @@ const normalizeAssistantAction = (item = {}, contextIndex, planContext = null) =
     const nextPayload = { items };
     return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
       title: `批量分类 ${items.length} 条收集`, payload: nextPayload,
+      preview: buildPreview(action, nextPayload), reason, confidence, sourceSignals };
+  }
+  if (action === 'summarize_page' || action === 'split_page_tasks') {
+    const pageId = parsePositiveId(payload.pageId || payload.page_id || payload.recordPageId);
+    if (!pageId) return null;
+    const nextPayload = { pageId, ...(payload.text ? { text: trimText(payload.text, 3000) } : {}), ...(payload.createPlan || payload.create_plan ? { createPlan: true } : {}) };
+    return { type: 'assistant_action', action, label: trimText(source.label, 24) || ACTION_LABELS[action],
+      title: ACTION_LABELS[action], payload: nextPayload,
       preview: buildPreview(action, nextPayload), reason, confidence, sourceSignals };
   }
   if (action === 'rescue_habit') {

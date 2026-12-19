@@ -17,6 +17,7 @@ const { recordWorkspaceEvent } = require('../utils/workspaceOps');
 const { invalidateUserCache } = require('../utils/cache');
 const { normalizeOutlineBlocks, parseOutlineText, toEditorContent } = require('../utils/planOutline');
 const { normalizeCards, normalizeClassifyItems, normalizeRescue, normalizeReviewAdjustment, normalizeScheduleBlocks, normalizeUpdateBlocks } = require('../utils/aiActionProtocol');
+const recordsInternals = require('./recordsController')._internals;
 
 const VALID_ACTIONS = new Set([
   'create_habit',
@@ -32,7 +33,9 @@ const VALID_ACTIONS = new Set([
   'rescue_habit',
   'apply_review_adjustment',
   'schedule_blocks',
-  'update_blocks'
+  'update_blocks',
+  'summarize_page',
+  'split_page_tasks'
 ]);
 const VALID_HABIT_FREQUENCIES = new Set(['daily', 'weekly']);
 const VALID_CAPTURE_TYPES = new Set(['idea', 'task', 'learning', 'plan', 'habit']);
@@ -637,6 +640,7 @@ const createReviewCardsAction = async (userId, payload = {}) => {
     for (const card of cards) {
       rows.push(await ReviewCard.create({
         user_id: userId, capture_id: parsePositiveId(payload.captureId) || null,
+        source_page_id: parsePositiveId(payload.sourcePageId || payload.source_page_id || payload.pageId || payload.page_id) || null,
         title: card.title, points: card.points, question: card.question,
         answer: card.answer || card.title, next_review_date: nextDate
       }, { transaction }));
@@ -673,6 +677,12 @@ const classifyCapturesAction = async (userId, payload = {}) => {
       } else if (item.destination === 'review') {
         const [entry] = await ReviewEntry.findOrCreate({ where: { user_id: userId, review_date: toDayKey(), type: 'daily' }, defaults: { user_id: userId, review_date: toDayKey(), type: 'daily', completed: trimText(capture.content, 1600) }, transaction });
         linkedType = 'review'; linkedId = entry.id;
+      } else if (item.destination === 'note' || item.destination === 'memo') {
+        const { page } = await recordsInternals.createRecordPage(userId, {
+          page_type: item.destination, title, content: capture.content
+        }, transaction);
+        linkedType = item.destination; linkedId = page.id;
+        capture.metadata = { ...(capture.metadata || {}), recordPageId: page.id, archivedTo: item.destination };
       } else { // plan
         const plan = await Plan.create({ user_id: userId, title, status: 'not_started', priority: 'medium', type: 'project' }, { transaction });
         const page = await WorkspacePage.create({ user_id: userId, title, source_plan_id: plan.id, properties: { status: plan.status, priority: 'medium', type: 'project' }, position: 1 }, { transaction });
@@ -813,6 +823,31 @@ const updateBlocksAction = async (userId, payload = {}) => {
     message: `已更新 ${updated.length} 个计划块。`, actionState: 'done', suggestions: [] };
 };
 
+// 记录页 AI：总结插入页首 / 拆待办落库（复用 recordsController 核心，BYOK+规则兜底）
+const summarizePageAction = async (userId, payload = {}) => {
+  const pageId = parsePositiveId(payload.pageId || payload.page_id || payload.recordPageId);
+  if (!pageId) throw err('缺少要总结的页面。');
+  const page = await recordsInternals.getOwnedPage(pageId, userId);
+  if (!page || page.status === 'archived') throw err('页面不存在。', 404);
+  const result = await recordsInternals.summarizePage(userId, page, { text: payload.text });
+  return { entity: { summary: result.summary, source: result.source, recordPageId: page.id },
+    message: '摘要已插入页首。', actionState: 'done',
+    suggestions: [{ type: 'navigate', label: '打开记录', title: page.title, to: `/records/${page.id}` }] };
+};
+
+const splitPageTasksAction = async (userId, payload = {}) => {
+  const pageId = parsePositiveId(payload.pageId || payload.page_id || payload.recordPageId);
+  if (!pageId) throw err('缺少要拆任务的页面。');
+  const page = await recordsInternals.getOwnedPage(pageId, userId);
+  if (!page || page.status === 'archived') throw err('页面不存在。', 404);
+  const result = await recordsInternals.splitPageTasks(userId, page, {
+    text: payload.text, create_plan: Boolean(payload.createPlan || payload.create_plan)
+  });
+  return { entity: { tasks: result.tasks, source: result.source, recordPageId: result.targetPage.id, planId: result.plan?.id || null },
+    message: `已拆出 ${result.tasks.length} 条待办并落库。`, actionState: 'done',
+    suggestions: [{ type: 'navigate', label: '打开记录', title: result.targetPage.title, to: `/records/${result.targetPage.id}` }] };
+};
+
 const handlers = {
   create_habit: createHabitAction,
   create_plan: createPlanAction,
@@ -827,7 +862,9 @@ const handlers = {
   rescue_habit: rescueHabitAction,
   apply_review_adjustment: applyReviewAdjustmentAction,
   schedule_blocks: scheduleBlocksAction,
-  update_blocks: updateBlocksAction
+  update_blocks: updateBlocksAction,
+  summarize_page: summarizePageAction,
+  split_page_tasks: splitPageTasksAction
 };
 
 // 供聊天确认意图直执行复用（同一套落库逻辑，避免两处实现漂移）

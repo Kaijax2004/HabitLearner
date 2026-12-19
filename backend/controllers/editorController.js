@@ -345,6 +345,8 @@ exports.createPage = async (req, res, next) => {
       parent_id: parentId,
       position: Number(maxPage?.position || 0) + 1,
       source_plan_id: req.body.source_plan_id || null,
+      page_type: ['plan', 'note', 'memo'].includes(req.body.page_type) ? req.body.page_type : 'plan',
+      pinned: Boolean(req.body.pinned),
       ...normalizePagePayload(req.body)
     });
     invalidateUserCache(req.userId);

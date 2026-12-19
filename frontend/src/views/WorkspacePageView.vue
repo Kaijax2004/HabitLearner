@@ -1,23 +1,48 @@
 <template>
-  <AppLayout title="工作台页面" :show-back-button="true" :on-back="goBack">
+  <AppLayout :title="pageTitleLabel" :show-back-button="true" :on-back="goBack">
     <div class="workspace-page-shell">
       <div v-if="loading" class="workspace-page-empty">正在加载页面...</div>
       <template v-else-if="page">
         <header class="workspace-page-header">
-          <div class="workspace-page-icon">{{ page.icon || 'P' }}</div>
+          <div class="workspace-page-icon">{{ page.icon || typeIcon }}</div>
           <input v-model="pageTitle" class="workspace-page-title" placeholder="无标题" @blur="savePage" @keydown.enter.prevent="savePage" />
           <span class="workspace-page-save">{{ saveState }}</span>
         </header>
 
-        <section class="workspace-page-properties">
-          <label v-for="property in properties" :key="property.id || property.key" class="workspace-page-property">
-            <span>{{ property.key }}</span>
-            <input :value="property.value" @change="updateProperty(property, $event.target.value)" />
-          </label>
-          <button type="button" class="workspace-page-add-property" @click="addProperty">+ 添加属性</button>
+        <div class="record-toolbar">
+          <span class="record-type-badge">{{ typeLabel }}</span>
+          <button type="button" @click="togglePin">{{ page.pinned ? '取消置顶' : '置顶' }}</button>
+          <span class="record-toolbar-sep" />
+          <button
+            v-for="option in convertOptions"
+            :key="option.value"
+            type="button"
+            :disabled="busy"
+            @click="convertTo(option.value)"
+          >
+            转{{ option.label }}
+          </button>
+          <span class="record-toolbar-sep" />
+          <button type="button" :disabled="busy" @click="runSummarize">{{ busyAction === 'summarize' ? '总结中…' : 'AI 总结' }}</button>
+          <button type="button" :disabled="busy" @click="runSplitTasks">{{ busyAction === 'split' ? '拆分中…' : '拆成待办' }}</button>
+          <button type="button" :disabled="busy" @click="makeReviewCards()">{{ busyAction === 'cards' ? '生成中…' : '生成复习卡' }}</button>
+          <button v-if="page.source_plan_id" type="button" @click="router.push(`/plan/${page.source_plan_id}`)">打开计划编辑器</button>
+        </div>
+
+        <section v-if="children.length" class="record-children">
+          <p class="record-children-title">子页面</p>
+          <button
+            v-for="child in children"
+            :key="child.id"
+            type="button"
+            class="record-child"
+            @click="openChild(child)"
+          >
+            <span>{{ typeLabelOf(child.page_type) }}</span>{{ child.title || '无标题' }}
+          </button>
         </section>
 
-        <main class="workspace-page-document">
+        <main class="workspace-page-document" @mouseup="captureSelection" @keyup="captureSelection">
           <div v-for="(block, index) in blocks" :key="block.id" class="workspace-page-block">
             <RichTextBlock
               v-if="block.type === 'text' || block.type === 'heading'"
@@ -27,12 +52,24 @@
               @create-new-block="createBlock(index + 1)"
               @delete-block="deleteBlock(block)"
             />
+            <label v-else-if="block.type === 'todo'" class="record-todo">
+              <input type="checkbox" :checked="Boolean(block.content?.done)" @change="toggleTodo(block, $event.target.checked)" />
+              <span :class="{ 'is-done': block.content?.done }">{{ block.content?.text || '' }}</span>
+            </label>
+            <blockquote v-else-if="block.type === 'quote'" class="record-quote">{{ block.content?.text || '' }}</blockquote>
             <div v-else class="workspace-page-unsupported">
-              {{ block.type }} 块
+              {{ block.type }} 块{{ block.content?.text ? `：${block.content.text}` : '' }}
             </div>
           </div>
           <button type="button" class="workspace-page-add-block" @click="createBlock(blocks.length)">+ 添加一行</button>
         </main>
+
+        <div v-if="selectedText" class="selection-bar">
+          <span class="selection-preview">{{ selectedText.slice(0, 40) }}…</span>
+          <button type="button" :disabled="busy" @click="makeReviewCards(selectedText)">生成复习卡</button>
+          <button type="button" :disabled="busy" @click="selectionToTask">转任务</button>
+          <button type="button" @click="selectedText = ''">关闭</button>
+        </div>
       </template>
       <div v-else class="workspace-page-empty">页面不存在或已归档。</div>
     </div>
@@ -40,36 +77,67 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import RichTextBlock from '@/views/plan/blocks/RichTextBlock.vue'
+import { useToast } from '@/composables/useToast'
 import {
   createEditorBlock,
   deleteEditorBlock,
   getEditorPage,
   updateEditorBlock,
-  updateEditorPage,
-  updateEditorProperties
+  updateEditorPage
 } from '@/api/editor'
+import {
+  convertRecord,
+  createRecordReviewCards,
+  getRecord,
+  splitRecordTasks,
+  summarizeRecord,
+  updateRecord
+} from '@/api/workspace.js'
 
 const route = useRoute()
 const router = useRouter()
+const { success, error } = useToast()
 const page = ref(null)
 const blocks = ref([])
-const properties = ref([])
+const children = ref([])
 const pageTitle = ref('')
 const loading = ref(true)
 const saveState = ref('已保存')
+const busyAction = ref('')
+const selectedText = ref('')
+
+const busy = computed(() => Boolean(busyAction.value))
+const typeOptions = [
+  { label: '计划', value: 'plan' },
+  { label: '笔记', value: 'note' },
+  { label: '备忘', value: 'memo' }
+]
+const typeLabelOf = (type) => typeOptions.find((option) => option.value === type)?.label || '计划'
+const typeLabel = computed(() => typeLabelOf(page.value?.page_type))
+const typeIcon = computed(() => ({ plan: '计', note: '记', memo: '备' }[page.value?.page_type] || 'P'))
+const pageTitleLabel = computed(() => (route.path.startsWith('/records') ? '记录' : '工作台页面'))
+const convertOptions = computed(() => typeOptions.filter((option) => option.value !== (page.value?.page_type || 'plan')))
 
 const loadPage = async () => {
   loading.value = true
-  const response = await getEditorPage(route.params.id)
-  if (response.success) {
-    page.value = response.data?.page || null
-    blocks.value = response.data?.blocks || []
-    properties.value = response.data?.properties || []
+  const [editorResponse, recordResponse] = await Promise.all([
+    getEditorPage(route.params.id),
+    getRecord(route.params.id).catch(() => null)
+  ])
+  if (editorResponse.success) {
+    page.value = {
+      ...(editorResponse.data?.page || {}),
+      ...(recordResponse?.success ? recordResponse.data.page : {})
+    }
+    blocks.value = editorResponse.data?.blocks || []
+    children.value = recordResponse?.success ? (recordResponse.data.children || []) : []
     pageTitle.value = page.value?.title || ''
+  } else {
+    page.value = null
   }
   loading.value = false
 }
@@ -79,7 +147,7 @@ const savePage = async () => {
   saveState.value = '保存中'
   const response = await updateEditorPage(page.value.id, { title: pageTitle.value })
   saveState.value = response.success ? '已保存' : '保存失败'
-  if (response.success) page.value = response.data
+  if (response.success) page.value = { ...page.value, ...response.data }
 }
 
 const updateBlock = async (block, content) => {
@@ -87,6 +155,11 @@ const updateBlock = async (block, content) => {
   saveState.value = '保存中'
   const response = await updateEditorBlock(block.id, { content })
   saveState.value = response.success ? '已保存' : '保存失败'
+}
+
+const toggleTodo = async (block, done) => {
+  block.content = { ...(block.content || {}), done }
+  await updateEditorBlock(block.id, { content: block.content })
 }
 
 const createBlock = async (position) => {
@@ -100,21 +173,92 @@ const deleteBlock = async (block) => {
   if (response.success) blocks.value = blocks.value.filter((item) => item.id !== block.id)
 }
 
-const addProperty = async () => {
-  if (!page.value) return
-  const next = [...properties.value, { key: `属性 ${properties.value.length + 1}`, type: 'text', value: '' }]
-  const response = await updateEditorProperties(page.value.id, next)
-  if (response.success) properties.value = response.data || next
+const togglePin = async () => {
+  const response = await updateRecord(page.value.id, { pinned: !page.value.pinned })
+  if (response.success) page.value = { ...page.value, pinned: response.data.pinned }
 }
 
-const updateProperty = async (property, value) => {
-  property.value = value
-  if (!page.value) return
-  await updateEditorProperties(page.value.id, properties.value)
+const convertTo = async (targetType) => {
+  busyAction.value = 'convert'
+  const response = await convertRecord(page.value.id, { page_type: targetType })
+  busyAction.value = ''
+  if (!response.success) {
+    error('转换失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  success(`已转为${typeLabelOf(targetType)}`)
+  if (targetType === 'plan' && response.data.plan_id) {
+    router.push(`/plan/${response.data.plan_id}`)
+    return
+  }
+  await loadPage()
 }
 
-const goBack = () => router.push('/plan')
+const runSummarize = async () => {
+  busyAction.value = 'summarize'
+  const response = await summarizeRecord(page.value.id)
+  busyAction.value = ''
+  if (!response.success) {
+    error('总结失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  success(response.data.source === 'rule' ? '摘要已插入页首（规则兜底）' : 'AI 摘要已插入页首')
+  await loadPage()
+}
 
+const runSplitTasks = async () => {
+  busyAction.value = 'split'
+  const response = await splitRecordTasks(page.value.id)
+  busyAction.value = ''
+  if (!response.success) {
+    error('拆任务失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  success(`已拆出 ${response.data.tasks.length} 条待办`)
+  await loadPage()
+}
+
+const makeReviewCards = async (text) => {
+  busyAction.value = 'cards'
+  const response = await createRecordReviewCards(page.value.id, text ? { text } : {})
+  busyAction.value = ''
+  if (!response.success) {
+    error('生成复习卡失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  selectedText.value = ''
+  success(`已生成 ${response.data.count} 张复习卡，明天到期，可回看原文`)
+}
+
+const captureSelection = () => {
+  const text = window.getSelection?.()?.toString().trim() || ''
+  if (text.length >= 4) selectedText.value = text
+}
+
+const selectionToTask = async () => {
+  busyAction.value = 'split'
+  const response = await splitRecordTasks(page.value.id, { text: selectedText.value })
+  busyAction.value = ''
+  if (!response.success) {
+    error('转任务失败', { description: response.error || '请稍后重试' })
+    return
+  }
+  selectedText.value = ''
+  success(`已转 ${response.data.tasks.length} 条待办`)
+  await loadPage()
+}
+
+const openChild = (child) => {
+  if (child.page_type === 'plan' && child.source_plan_id) {
+    router.push(`/plan/${child.source_plan_id}`)
+    return
+  }
+  router.push(`/records/${child.id}`)
+}
+
+const goBack = () => router.push(page.value?.page_type ? `/records?type=${page.value.page_type}` : '/records')
+
+watch(() => route.params.id, loadPage)
 onMounted(loadPage)
 </script>
 
@@ -124,7 +268,6 @@ onMounted(loadPage)
   margin: 0 auto;
   padding: 2rem clamp(1rem, 4vw, 4rem) 6rem;
 }
-
 .workspace-page-header {
   display: flex;
   align-items: center;
@@ -132,7 +275,6 @@ onMounted(loadPage)
   border-bottom: 1px solid var(--workbench-border);
   padding-bottom: 1.2rem;
 }
-
 .workspace-page-icon {
   display: grid;
   width: 2.4rem;
@@ -142,7 +284,6 @@ onMounted(loadPage)
   border-radius: 12px;
   color: var(--workbench-text-muted);
 }
-
 .workspace-page-title {
   min-width: 0;
   flex: 1;
@@ -154,60 +295,91 @@ onMounted(loadPage)
   letter-spacing: -0.06em;
   outline: none;
 }
-
 .workspace-page-save {
   color: var(--workbench-text-muted);
   font-size: 0.72rem;
 }
-
-.workspace-page-properties {
+.record-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 1rem 0;
-}
-
-.workspace-page-property,
-.workspace-page-add-property {
-  display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.6rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--workbench-border);
+}
+.record-type-badge {
   border: 1px solid var(--workbench-border);
-  border-radius: 0.75rem;
+  border-radius: 999px;
   background: var(--workbench-surface-muted);
-  padding: 0.4rem 0.65rem;
-  color: var(--workbench-text-muted);
-  font-size: 0.72rem;
-}
-
-.workspace-page-property input {
-  width: 7rem;
-  border: 0;
-  background: transparent;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
   color: var(--workbench-text);
-  outline: none;
 }
-
-.workspace-page-add-property {
+.record-toolbar button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--workbench-text-muted);
   cursor: pointer;
 }
-
+.record-toolbar button:hover { color: var(--workbench-text); }
+.record-toolbar button:disabled { opacity: 0.5; cursor: default; }
+.record-toolbar-sep {
+  width: 1px;
+  height: 1rem;
+  background: var(--workbench-border);
+}
+.record-children {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.9rem 0 0;
+}
+.record-children-title {
+  font-size: 0.78rem;
+  color: var(--workbench-text-muted);
+  width: 100%;
+}
+.record-child {
+  border: 1px solid var(--workbench-border);
+  border-radius: 999px;
+  background: var(--workbench-surface-muted);
+  color: var(--workbench-text);
+  padding: 0.35rem 0.8rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.record-child span { color: var(--workbench-text-muted); margin-right: 0.4rem; font-size: 0.72rem; }
 .workspace-page-document {
   width: min(100%, 52rem);
   margin: 1.5rem auto 0;
 }
-
-.workspace-page-block {
-  min-height: 2.5rem;
+.workspace-page-block { min-height: 2.5rem; }
+.record-todo {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.45rem 0;
+  color: var(--workbench-text);
+  cursor: pointer;
 }
-
+.record-todo .is-done { text-decoration: line-through; color: var(--workbench-text-muted); }
+.record-quote {
+  border-left: 3px solid var(--workbench-border);
+  margin: 0.5rem 0;
+  padding: 0.4rem 0 0.4rem 1rem;
+  color: var(--workbench-text-muted);
+  line-height: 1.6;
+}
 .workspace-page-unsupported {
   border: 1px dashed var(--workbench-border);
   color: var(--workbench-text-muted);
-  padding: 0.8rem 0;
+  padding: 0.8rem;
   font-size: 0.8rem;
 }
-
 .workspace-page-add-block {
   width: 100%;
   border: 1px dashed var(--workbench-border);
@@ -216,11 +388,45 @@ onMounted(loadPage)
   color: var(--workbench-text-muted);
   padding: 0.8rem;
   text-align: left;
+  cursor: pointer;
 }
-
 .workspace-page-empty {
   padding: 5rem 1rem;
   color: var(--workbench-text-muted);
   text-align: center;
+}
+.selection-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  border: 1px solid var(--workbench-border);
+  border-radius: 999px;
+  background: var(--workbench-surface-muted);
+  padding: 0.6rem 1.1rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  z-index: 60;
+  max-width: calc(100vw - 2rem);
+}
+.selection-preview {
+  color: var(--workbench-text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 14rem;
+}
+.selection-bar button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--workbench-text);
+  cursor: pointer;
+  white-space: nowrap;
 }
 </style>

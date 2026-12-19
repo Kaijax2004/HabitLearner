@@ -4,6 +4,7 @@ const ReviewCard = sequelize.define('ReviewCard', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   user_id: { type: DataTypes.INTEGER, allowNull: false },
   capture_id: { type: DataTypes.INTEGER, allowNull: true },
+  source_page_id: { type: DataTypes.INTEGER, allowNull: true },
   title: { type: DataTypes.STRING(255), allowNull: false },
   points: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
   question: { type: DataTypes.TEXT, allowNull: false },

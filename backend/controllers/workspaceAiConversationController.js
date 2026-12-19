@@ -11,7 +11,7 @@ const normalizePlanId = (value) => {
 
 
 // 待确认动作随消息保存：所有 assistant_action 可回放，payload 限长防膨胀
-const ALLOWED_ACTIONS = new Set(['create_habit','create_plan','fill_plan_outline','create_capture','save_review','complete_today_schedule_block','schedule_plan_block_today','start_focus_session','create_review_cards','classify_captures','rescue_habit','apply_review_adjustment','schedule_blocks','update_blocks']);
+const ALLOWED_ACTIONS = new Set(['create_habit','create_plan','fill_plan_outline','create_capture','save_review','complete_today_schedule_block','schedule_plan_block_today','start_focus_session','create_review_cards','classify_captures','rescue_habit','apply_review_adjustment','schedule_blocks','update_blocks','summarize_page','split_page_tasks']);
 const normalizeMessageActions = (actions) => {
   if (!Array.isArray(actions)) return undefined;
   const normalized = actions

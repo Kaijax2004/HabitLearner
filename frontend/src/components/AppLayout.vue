@@ -37,9 +37,8 @@
         <nav class="sidebar-nav min-h-0 flex-1 overflow-y-auto px-4 py-5">
           <div v-for="group in navigationGroups" :key="group.label" class="sidebar-nav-group">
             <p class="sidebar-nav-group-label">{{ group.label }}</p>
+            <template v-for="item in group.items" :key="item.name">
             <router-link
-              v-for="item in group.items"
-              :key="item.name"
               :to="item.to"
               class="sidebar-nav-link flex items-center px-4 py-3 text-sm font-medium"
               :title="isSidebarCollapsed ? item.label : ''"
@@ -52,6 +51,17 @@
               />
               <span class="sidebar-nav-label">{{ item.label }}</span>
             </router-link>
+            <router-link
+              v-for="child in (item.children || [])"
+              :key="child.name"
+              :to="child.to"
+              class="sidebar-nav-link sidebar-nav-child flex items-center px-4 py-2 text-sm"
+              :class="isRecordChildActive(child) ? 'is-active' : ''"
+            >
+              <span class="sidebar-nav-label">{{ child.label }}</span>
+              <span v-if="recordCounts[child.type] !== null" class="sidebar-nav-count">{{ recordCounts[child.type] }}</span>
+            </router-link>
+            </template>
           </div>
         </nav>
       </div>
@@ -220,6 +230,7 @@ import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
 import { useSidebarState } from '@/composables/useSidebarState'
 import Logo from './Logo.vue'
+import { listRecords } from '@/api/workspace.js'
 import WorkspacePet from './WorkspacePet.vue'
 
 const props = defineProps({
@@ -262,7 +273,14 @@ const navigationGroups = [
     label: '\u6838\u5fc3',
     items: [
       { name: 'dashboard', label: '\u4eca\u65e5', to: '/dashboard', icon: 'HomeIcon' },
-      { name: 'plan', label: '\u8ba1\u5212', to: '/plan', icon: 'CalendarIcon' },
+      {
+        name: 'records', label: '\u8bb0\u5f55', to: '/records', icon: 'CalendarIcon',
+        children: [
+          { name: 'records-plan', label: '\u8ba1\u5212', type: 'plan', to: { path: '/records', query: { type: 'plan' } } },
+          { name: 'records-note', label: '\u7b14\u8bb0', type: 'note', to: { path: '/records', query: { type: 'note' } } },
+          { name: 'records-memo', label: '\u5907\u5fd8', type: 'memo', to: { path: '/records', query: { type: 'memo' } } }
+        ]
+      },
       { name: 'feedback', label: '\u53cd\u9988', to: '/feedback', icon: 'FeedbackIcon' },
       { name: 'profile', label: '\u6211\u7684', to: '/profile', icon: 'UserIcon' }
     ]
@@ -287,7 +305,7 @@ const navigationGroups = [
 ]
 
 const navigationItems = navigationGroups.flatMap((group) => group.items)
-const mobilePrimaryNavigationItems = navigationItems.filter((item) => ['dashboard', 'plan', 'profile'].includes(item.name))
+const mobilePrimaryNavigationItems = navigationItems.filter((item) => ['dashboard', 'records', 'profile'].includes(item.name))
 const showMobileWorkspace = ref(false)
 
 const mobileWorkspaceGroups = computed(() => [
@@ -367,12 +385,24 @@ const handleBack = () => {
   }
 }
 
+// 记录三分组计数（计划/笔记/备忘）
+const recordCounts = ref({ plan: null, note: null, memo: null })
+const isRecordChildActive = (child) => route.path === '/records' && (route.query.type || 'plan') === child.type
+const loadRecordCounts = async () => {
+  try {
+    const response = await listRecords({ limit: 1 })
+    if (response.success && response.counts) recordCounts.value = response.counts
+  } catch (_error) { /* 计数失败不挡导航 */ }
+}
+
 onMounted(() => {
   themeStore.initTheme()
+  loadRecordCounts()
 })
 
 watch(() => route.fullPath, () => {
   closeMobileWorkspace()
+  loadRecordCounts()
 })
 </script>
 
@@ -878,6 +908,16 @@ export default {
   border-radius: 16px;
 }
 
+.sidebar-nav-child {
+  margin-left: 2.25rem;
+  font-size: 0.82rem;
+}
+.sidebar-nav-count {
+  margin-left: auto;
+  font-size: 0.72rem;
+  opacity: 0.7;
+}
+.is-sidebar-collapsed .sidebar-nav-child { display: none; }
 .sidebar-nav-link {
   position: relative;
   overflow: hidden;

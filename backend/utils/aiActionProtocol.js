@@ -9,7 +9,7 @@ const ACTION_TYPES = [
   'create_habit', 'create_plan', 'fill_plan_outline', 'create_capture', 'save_review',
   'complete_today_schedule_block', 'schedule_plan_block_today', 'start_focus_session',
   'create_review_cards', 'classify_captures', 'rescue_habit', 'apply_review_adjustment',
-  'schedule_blocks', 'update_blocks'
+  'schedule_blocks', 'update_blocks', 'summarize_page', 'split_page_tasks'
 ];
 const ACTION_LABELS = {
   create_habit: '创建习惯', create_plan: '创建计划', fill_plan_outline: '一键填充到计划',
@@ -17,7 +17,8 @@ const ACTION_LABELS = {
   schedule_plan_block_today: '安排到今天', start_focus_session: '开始专注',
   create_review_cards: '生成复习卡', classify_captures: '批量分类收集箱',
   rescue_habit: '习惯救援', apply_review_adjustment: '应用复盘调整',
-  schedule_blocks: '批量排程', update_blocks: '批量改计划块'
+  schedule_blocks: '批量排程', update_blocks: '批量改计划块',
+  summarize_page: '总结当前页', split_page_tasks: '拆成待办'
 };
 
 const normalizeCards = (cards) => (Array.isArray(cards) ? cards : []).slice(0, 20).map((c) => ({
@@ -27,7 +28,7 @@ const normalizeCards = (cards) => (Array.isArray(cards) ? cards : []).slice(0, 2
   points: (Array.isArray(c?.points) ? c.points : []).slice(0, 8).map((p) => trimText(p, 200)).filter(Boolean)
 })).filter((c) => c.title && c.question);
 
-const DESTINATIONS = new Set(['plan', 'habit', 'review_card', 'review', 'archive', 'schedule']);
+const DESTINATIONS = new Set(['plan', 'note', 'memo', 'habit', 'review_card', 'review', 'archive', 'schedule']);
 const normalizeClassifyItems = (items, captureIndex = null) => (Array.isArray(items) ? items : []).slice(0, 20).map((it) => {
   const captureId = posId(it?.captureId || it?.capture_id || it?.id);
   if (!captureId) return null;
@@ -100,6 +101,8 @@ const buildPreview = (action, payload = {}) => {
   if (action === 'fill_plan_outline') (payload.blocks || []).slice(0, 6).forEach((b) => lines.push(`${b.type === 'heading' ? '▸' : b.type === 'todo' ? '☐' : '·'} ${trimText(b.text || b.title, 60)}`));
   else if (action === 'create_review_cards') (payload.cards || []).slice(0, 6).forEach((c) => lines.push(`卡：${c.title}`));
   else if (action === 'classify_captures') (payload.items || []).slice(0, 8).forEach((i) => lines.push(`#${i.captureId} → ${i.destination}${i.title ? `「${i.title}」` : ''}`));
+  else if (action === 'summarize_page') lines.push(`总结页面 #${payload.pageId || payload.page_id || ''} 并插入页首`);
+  else if (action === 'split_page_tasks') lines.push(`把页面 #${payload.pageId || payload.page_id || ''} 拆成待办落库`);
   else if (action === 'rescue_habit') lines.push(`策略：${{ minimum: '最小版', reschedule: '改提醒时间', pause: '暂停提醒' }[payload.strategy] || payload.strategy}${payload.minimumText ? ` · ${payload.minimumText}` : ''}${payload.reminderTime ? ` · ${payload.reminderTime}` : ''}`);
   else if (action === 'apply_review_adjustment') (payload.adjustments || []).slice(0, 8).forEach((a) => lines.push(`${a.kind}：${a.title || a.planBlockId || a.habitId}`));
   else if (action === 'schedule_blocks') (payload.items || []).slice(0, 8).forEach((i) => lines.push(`块#${i.planBlockId} → ${i.date || '今天'} ${i.startTime || ''} ${i.durationMinutes}分钟`));

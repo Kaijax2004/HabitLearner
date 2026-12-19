@@ -42,6 +42,17 @@ const WorkspacePage = sequelize.define('WorkspacePage', {
     type: DataTypes.INTEGER,
     allowNull: true
   },
+  // 记录体系：plan 计划 / note 笔记 / memo 备忘（存量页默认 plan）
+  page_type: {
+    type: DataTypes.ENUM('plan', 'note', 'memo'),
+    allowNull: false,
+    defaultValue: 'plan'
+  },
+  pinned: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  },
   properties: {
     type: DataTypes.JSON,
     allowNull: false,

@@ -524,6 +524,7 @@ const ensureWorkspaceTables = async (sequelize) => {
       id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
       user_id: { type: DataTypes.INTEGER, allowNull: false },
       capture_id: { type: DataTypes.INTEGER, allowNull: true },
+      source_page_id: { type: DataTypes.INTEGER, allowNull: true },
       title: { type: DataTypes.STRING(255), allowNull: false },
       points: { type: DataTypes.JSON, allowNull: false },
       question: { type: DataTypes.TEXT, allowNull: false },
@@ -537,6 +538,14 @@ const ensureWorkspaceTables = async (sequelize) => {
       updatedAt: now
     });
     await queryInterface.addIndex('review_cards', ['user_id', 'next_review_date']);
+  }
+  if (await tableExists(queryInterface, 'review_cards')) {
+    const reviewCardColumns = await queryInterface.describeTable('review_cards');
+    await addColumnIfMissing(queryInterface, 'review_cards', 'source_page_id', {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    }, reviewCardColumns);
+    await ensureIndexIfMissing(queryInterface, 'review_cards', ['source_page_id']);
   }
 
   // AI 常驻混合制：干预事件队列 / 托管额度 / 生成缓存
@@ -842,6 +851,8 @@ const ensureEditorTables = async (sequelize) => {
       position: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       status: { type: DataTypes.ENUM('active', 'archived'), allowNull: false, defaultValue: 'active' },
       source_plan_id: { type: DataTypes.INTEGER, allowNull: true },
+      page_type: { type: DataTypes.ENUM('plan', 'note', 'memo'), allowNull: false, defaultValue: 'plan' },
+      pinned: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       properties: { type: DataTypes.JSON, allowNull: false },
       createdAt: now,
       updatedAt: now
@@ -853,6 +864,21 @@ const ensureEditorTables = async (sequelize) => {
   await ensureIndexIfMissing(queryInterface, 'workspace_pages', ['user_id', 'parent_id', 'position']);
   await ensureIndexIfMissing(queryInterface, 'workspace_pages', ['user_id', 'status']);
   await ensureIndexIfMissing(queryInterface, 'workspace_pages', ['user_id', 'source_plan_id']);
+  // 记录体系增量：page_type（存量默认 plan）/ pinned，幂等加列兼容 MySQL 线上 + sqlite 沙箱
+  if (await tableExists(queryInterface, 'workspace_pages')) {
+    const pageColumns = await queryInterface.describeTable('workspace_pages');
+    await addColumnIfMissing(queryInterface, 'workspace_pages', 'page_type', {
+      type: DataTypes.ENUM('plan', 'note', 'memo'),
+      allowNull: false,
+      defaultValue: 'plan'
+    }, pageColumns);
+    await addColumnIfMissing(queryInterface, 'workspace_pages', 'pinned', {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    }, pageColumns);
+    await ensureIndexIfMissing(queryInterface, 'workspace_pages', ['user_id', 'page_type', 'updatedAt']);
+  }
 
   if (!(await tableExists(queryInterface, 'workspace_blocks'))) {
     await queryInterface.createTable('workspace_blocks', {

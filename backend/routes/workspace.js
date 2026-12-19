@@ -8,6 +8,7 @@ const workspacePetController = require('../controllers/workspacePetController');
 const workspacePetAssistantController = require('../controllers/workspacePetAssistantController');
 const workspaceAiController = require('../controllers/workspaceAiController');
 const workspaceAiConversationController = require('../controllers/workspaceAiConversationController');
+const recordsController = require('../controllers/recordsController');
 const authMiddleware = require('../middleware/auth');
 const { petPackUpload } = require('../utils/upload');
 
@@ -31,6 +32,17 @@ router.put('/captures/batch', workspaceController.batchUpdateCaptures);
 router.put('/captures/:id', workspaceController.updateCapture);
 router.delete('/captures/:id', workspaceController.deleteCapture);
 router.post('/captures/:id/link', workspaceController.linkCapture);
+router.post('/captures/:id/archive', recordsController.archiveCapture);
+// 记录体系：计划 / 笔记 / 备忘
+router.get('/records', recordsController.listRecords);
+router.post('/records', recordsController.createRecord);
+router.get('/records/:id', recordsController.getRecord);
+router.put('/records/:id', recordsController.updateRecord);
+router.delete('/records/:id', recordsController.deleteRecord);
+router.post('/records/:id/convert', recordsController.convertRecord);
+router.post('/records/:id/review-cards', recordsController.createRecordReviewCards);
+router.post('/records/:id/ai/summarize', recordsController.summarizeRecord);
+router.post('/records/:id/ai/split-tasks', recordsController.splitRecordTasks);
 router.get('/reviews', workspaceController.getReview);
 router.post('/reviews', workspaceController.saveReview);
 router.get('/evening-review', workspaceController.getEveningReview);

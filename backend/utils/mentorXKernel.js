@@ -87,7 +87,9 @@ const ACTION_CAPABILITIES = [
     signals: ['memory_pattern']
   },
   { action: 'create_review_cards', label: '生成复习卡', when: '用户要把计划块/学习内容变成复习卡，或复习错题要补强。', requiredPayload: ['cards'], optionalPayload: ['planBlockId', 'text'], signals: ['pending_plan_blocks'] },
-  { action: 'classify_captures', label: '批量分类收集箱', when: '收集箱有积压，用户要整理收集箱；items 必须用真实 capture id，destination 为 plan/habit/review_card/review/schedule/archive。', requiredPayload: ['items'], optionalPayload: [], signals: ['capture_backlog'] },
+  { action: 'summarize_page', label: '总结当前页', when: '用户要总结笔记/计划页，摘要插入页首落库。', requiredPayload: ['pageId'], optionalPayload: ['text'], signals: [] },
+  { action: 'split_page_tasks', label: '拆成待办', when: '用户要把笔记/备忘拆成可执行待办并落库。', requiredPayload: ['pageId'], optionalPayload: ['text', 'createPlan'], signals: [] },
+  { action: 'classify_captures', label: '批量分类收集箱', when: '收集箱有积压，用户要整理收集箱；items 必须用真实 capture id，destination 为 plan/note/memo/habit/review_card/review/schedule/archive（笔记=要留的知识，备忘=零碎想法）。', requiredPayload: ['items'], optionalPayload: [], signals: ['capture_backlog'] },
   { action: 'rescue_habit', label: '习惯救援', when: '习惯断链/坚持不下去；strategy 为 minimum/reschedule/pause，habitId 必须真实。', requiredPayload: ['habitId', 'strategy'], optionalPayload: ['minimumText', 'reminderTime', 'target'], signals: ['memory_pattern'] },
   { action: 'apply_review_adjustment', label: '应用复盘调整', when: '周复盘/日复盘后要调整下周：adjustments 含 add_block/schedule_block/habit_intensity/create_habit，并带 review 草稿。', requiredPayload: ['adjustments'], optionalPayload: ['review'], signals: ['review_missing'] },
   { action: 'schedule_blocks', label: '批量排程', when: '多个待安排计划块要排到具体日期，items 用真实 planBlockId。', requiredPayload: ['items'], optionalPayload: [], signals: ['pending_plan_blocks'] },
