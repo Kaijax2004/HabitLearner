@@ -17,6 +17,11 @@ const {
 } = require('../models/social');
 const { success, badRequest, forbidden, notFound, conflict } = require('../utils/response');
 const { checkContent } = require('../utils/contentFilter');
+const {
+  MAX_VOICE_BYTES, MAX_VOICE_SECONDS, VOICE_MIMES,
+  saveVoiceAudio, readVoiceAudio, deleteVoiceAudio
+} = require('../utils/voiceMessageStorage');
+const { transcribeAudio } = require('../utils/voiceTranscribe');
 const { todayKey, weekRange, addDays, dayStartUtc, dayEndUtc, dayKey, tzHour } = require('../utils/time');
 const Logger = require('../utils/logger');
 
@@ -2190,7 +2195,15 @@ exports.createReport = h(async (req, res) => {
       order: [['id', 'ASC']]
     });
     snapshot = {
-      message: { id: msg.id, kind: msg.kind, body: msg.body, senderId: msg.sender_id, createdAt: msg.createdAt },
+      message: {
+        id: msg.id, kind: msg.kind, body: msg.body, senderId: msg.sender_id, createdAt: msg.createdAt,
+        // 语音消息取证：时长/转写状态/已转写文本 + 存储定位（快照仅管理员可见）
+        ...(msg.kind === 'voice' ? {
+          durationSec: msg.duration_sec, transcriptStatus: msg.transcript_status,
+          transcript: msg.transcript_status === 'done' ? msg.transcript : null,
+          audioStorage: msg.audio_storage, audioKey: msg.audio_key
+        } : {})
+      },
       context: context.map((m) => ({ id: m.id, senderId: m.sender_id, kind: m.kind, body: m.body, createdAt: m.createdAt }))
     };
   } else {
@@ -2951,6 +2964,7 @@ const messageSummary = (msg) => {
   if (!msg) return '';
   if (msg.recalled_at) return '撤回了一条消息';
   if (msg.kind === 'poke') return '戳了你一下';
+  if (msg.kind === 'voice') return `[语音 ${Math.max(1, msg.duration_sec || 1)}″]`;
   if (msg.kind === 'card') return msg.template_id ? '[方案卡片]' : '[成果卡]';
   if (msg.kind === 'system') return String(msg.body || '');
   return String(msg.body || '').slice(0, 60);
@@ -2978,6 +2992,17 @@ const messagePayloads = async (rows, viewerId) => {
       presetText: msg.preset_code ? (POKE_PRESETS[msg.preset_code] || null) : null,
       createdAt: msg.createdAt
     };
+    if (!msg.recalled_at && msg.kind === 'voice') {
+      // audioUrl 是鉴权代理路径（相对 /api），客户端带 token 拉 blob 播放；不下发存储 key/直链
+      payload.voice = {
+        durationSec: msg.duration_sec || null,
+        mimeType: msg.audio_mime || null,
+        size: msg.audio_size || null,
+        audioUrl: `/social/messages/${msg.id}/audio`,
+        transcript: msg.transcript_status === 'done' ? (msg.transcript || null) : null,
+        transcriptStatus: msg.transcript_status || 'none'
+      };
+    }
     if (!msg.recalled_at && msg.kind === 'card' && msg.share_id) {
       const share = shareById.get(msg.share_id);
       payload.card = share && !share.revoked_at
@@ -3151,7 +3176,7 @@ exports.sendMessage = h(async (req, res) => {
   const sendState = await canSendInConversation(req.userId, peerId);
   if (!sendState.ok) return forbidden(res, sendState.reason);
   const body = req.body || {};
-  const kind = ['text', 'card', 'poke'].includes(body.kind) ? body.kind : 'text';
+  const kind = ['text', 'card', 'poke', 'voice'].includes(body.kind) ? body.kind : 'text';
   const clientMsgId = body.clientMsgId ? String(body.clientMsgId).slice(0, 64) : null;
   if (clientMsgId) {
     const dup = await Message.findOne({ where: { sender_id: req.userId, client_msg_id: clientMsgId } });
@@ -3191,6 +3216,33 @@ exports.sendMessage = h(async (req, res) => {
     }
     fields.preset_code = presetCode;
     fields.body = POKE_PRESETS[presetCode];
+  } else if (kind === 'voice') {
+    // 语音消息：base64 音频（复用网页 MediaRecorder helper），限 60 秒 / 6MB；
+    // 权限与文本一致（互关/拉黑/禁言/限频已在上方统一校验）
+    const durationSec = Math.round(Number(body.durationSec));
+    if (!Number.isFinite(durationSec) || durationSec < 1) return badRequest(res, '录音太短啦，按住多说一会儿');
+    if (durationSec > MAX_VOICE_SECONDS) return badRequest(res, `一条语音不能超过 ${MAX_VOICE_SECONDS} 秒`);
+    const mimeType = String(body.mimeType || '').split(';')[0].trim().toLowerCase();
+    if (!VOICE_MIMES.includes(mimeType)) return badRequest(res, '录音格式不正确，请重新录一段');
+    const raw = String(body.audioBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+    if (!raw) return badRequest(res, '没有收到录音，请重新录一段');
+    if (Math.floor(raw.length * 3 / 4) > MAX_VOICE_BYTES) return badRequest(res, '录音过大，请控制在 60 秒内再试');
+    const buffer = Buffer.from(raw, 'base64');
+    if (!buffer.length) return badRequest(res, '没有收到录音，请重新录一段');
+    if (buffer.length > MAX_VOICE_BYTES) return badRequest(res, '录音过大，请控制在 60 秒内再试');
+    let stored;
+    try {
+      stored = await saveVoiceAudio({ buffer, mimeType });
+    } catch (e) {
+      Logger.warn('voice message save failed', { error: e.message });
+      return badRequest(res, '语音保存失败，请稍后重试');
+    }
+    fields.audio_storage = stored.storage;
+    fields.audio_key = stored.key;
+    fields.audio_mime = mimeType;
+    fields.audio_size = stored.size;
+    fields.duration_sec = durationSec;
+    fields.transcript_status = 'none';
   } else {
     const shareId = parseInt(body.shareId, 10) || null;
     const templateId = parseInt(body.templateId, 10) || null;
@@ -3211,8 +3263,117 @@ exports.sendMessage = h(async (req, res) => {
       fields.template_id = tpl.id;
     }
   }
-  const msg = await deliverMessage(conv, req.userId, fields);
+  let msg;
+  try {
+    msg = await deliverMessage(conv, req.userId, fields);
+  } catch (e) {
+    // 语音已落存储但消息落库失败：回滚删音频，不留孤儿文件
+    if (fields.audio_key) await deleteVoiceAudio({ storage: fields.audio_storage, key: fields.audio_key });
+    throw e;
+  }
   return success(res, (await messagePayloads([msg], req.userId))[0]);
+});
+
+// 语音消息鉴权读取：会话成员 + 未撤回 + 未拉黑才给音频字节（Range 供拖动/续播）
+const loadMyVoiceMessage = async (req, res) => {
+  const msg = await Message.findByPk(req.params.id);
+  if (!msg || msg.kind !== 'voice' || msg.recalled_at) { notFound(res, '消息不存在'); return null; }
+  const conv = await Conversation.findByPk(msg.conversation_id);
+  if (!conv || (conv.user_low_id !== req.userId && conv.user_high_id !== req.userId)) {
+    notFound(res, '消息不存在');
+    return null;
+  }
+  if (await blockedPair(req.userId, peerOf(conv, req.userId))) { notFound(res, '消息不存在'); return null; }
+  return msg;
+};
+
+exports.getMessageAudio = h(async (req, res) => {
+  const msg = await loadMyVoiceMessage(req, res);
+  if (!msg) return undefined;
+  const audio = await readVoiceAudio(msg).catch((e) => {
+    Logger.warn('voice message read failed', { error: e.message });
+    return null;
+  });
+  if (!audio) return notFound(res, '语音文件不存在');
+  const { buffer, mimeType } = audio;
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Accept-Ranges', 'bytes');
+  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+  if (range && (range[1] || range[2])) {
+    let start = range[1] ? parseInt(range[1], 10) : 0;
+    let end = range[2] ? parseInt(range[2], 10) : buffer.length - 1;
+    if (!range[1]) { start = Math.max(0, buffer.length - end); end = buffer.length - 1; }
+    if (start > end || start >= buffer.length) {
+      res.setHeader('Content-Range', `bytes */${buffer.length}`);
+      return res.status(416).end();
+    }
+    end = Math.min(end, buffer.length - 1);
+    res.setHeader('Content-Range', `bytes ${start}-${end}/${buffer.length}`);
+    res.setHeader('Content-Length', end - start + 1);
+    return res.status(206).end(buffer.subarray(start, end + 1));
+  }
+  res.setHeader('Content-Length', buffer.length);
+  return res.status(200).end(buffer);
+});
+
+// 语音转文字：请求者 BYOK 转写，结果缓存到消息（再次请求直接返回缓存，不重复扣额度）；
+// 转写文本过内容过滤，命中则标记 blocked、不存原文、不展示（语音本体仍可播放/举报）
+exports.transcribeMessage = h(async (req, res) => {
+  if (await guardWrite(req, res)) return undefined;
+  const msg = await loadMyVoiceMessage(req, res);
+  if (!msg) return undefined;
+  if (msg.transcript_status === 'done' && msg.transcript) {
+    return success(res, { messageId: msg.id, transcript: msg.transcript, transcriptStatus: 'done', cached: true });
+  }
+  if (msg.transcript_status === 'blocked') {
+    return success(res, {
+      messageId: msg.id, transcript: null, transcriptStatus: 'blocked', cached: true,
+      blockedReason: '这条语音的转写内容包含违规信息，已被拦截'
+    });
+  }
+  const audio = await readVoiceAudio(msg).catch(() => null);
+  if (!audio) return notFound(res, '语音文件不存在');
+  let result;
+  try {
+    result = await transcribeAudio(req.userId, {
+      buffer: audio.buffer, mimeType: audio.mimeType, filename: `voice-${msg.id}`
+    });
+  } catch (e) {
+    msg.transcript_status = 'failed';
+    msg.transcript_at = new Date();
+    await msg.save().catch(() => null);
+    const status = Number(e.statusCode) || 500;
+    return res.status(status).json({
+      success: false,
+      error: status >= 500 && !e.code ? '语音转文字失败，请稍后重试。' : e.message,
+      message: status >= 500 && !e.code ? '语音转文字失败，请稍后重试。' : e.message,
+      code: status,
+      errorCode: e.code || 'VOICE_TRANSCRIBE_FAILED',
+      ...(e.hint ? { hint: e.hint } : {}),
+      timestamp: new Date().toISOString()
+    });
+  }
+  const text = String(result.text || '').trim().slice(0, 2000);
+  const check = checkContent(text);
+  msg.transcript_at = new Date();
+  if (!check.ok) {
+    msg.transcript = null;
+    msg.transcript_status = 'blocked';
+    await msg.save();
+    await audit(req.userId, 'message_voice_transcript_blocked', 'message', msg.id, {
+      conversationId: msg.conversation_id, category: check.category
+    });
+    return success(res, {
+      messageId: msg.id, transcript: null, transcriptStatus: 'blocked', cached: false,
+      blockedReason: check.reason
+    });
+  }
+  msg.transcript = text;
+  msg.transcript_status = 'done';
+  await msg.save();
+  return success(res, { messageId: msg.id, transcript: text, transcriptStatus: 'done', cached: false });
 });
 
 // 分享选人发卡：选互关好友，把成果卡/方案卡发进私聊

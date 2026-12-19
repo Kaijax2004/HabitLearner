@@ -103,7 +103,7 @@ export async function startCloudRecording({ maxMs = 60000, onAutoStop } = {}) {
   }
 }
 
-const blobToBase64 = (blob) => new Promise((resolve, reject) => {
+export const blobToBase64 = (blob) => new Promise((resolve, reject) => {
   const reader = new FileReader()
   reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '')
   reader.onerror = () => reject(new Error('录音读取失败，请重试'))

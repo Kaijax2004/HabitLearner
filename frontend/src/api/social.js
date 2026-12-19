@@ -1,4 +1,5 @@
-import api from './index.js'
+import api, { storage } from './index.js'
+import { API_BASE_URL } from '../utils/apiBase.js'
 
 // 社交接口（/api/social，响应 { success, data }；api 层已拼 API_BASE_URL 并带 token）
 // 设计稿：social-design-v2.md + social-growth-profile-design-v3.md（G-P0 关注模型）
@@ -132,6 +133,17 @@ export const pinConversation = (conversationId, pinned) => api.put(`/social/mess
 export const muteConversation = (conversationId, muted) => api.put(`/social/messages/conversations/${enc(conversationId)}/mute`, { muted })
 export const deleteConversation = (conversationId) => api.delete(`/social/messages/conversations/${enc(conversationId)}`)
 export const recallMessage = (messageId) => api.post(`/social/messages/${enc(messageId)}/recall`, {})
+// v1.8.5 私聊语音：转文字（BYOK，服务端缓存）；音频走鉴权代理带 token 拉 blob
+export const transcribeMessage = (messageId) => api.post(`/social/messages/${enc(messageId)}/transcribe`, {})
+export const fetchMessageAudio = async (messageId) => {
+  const token = storage.getItem('token')
+  const res = await fetch(`${API_BASE_URL}/social/messages/${enc(messageId)}/audio`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: 'include'
+  })
+  if (!res.ok) throw new Error('语音加载失败，请重试')
+  return res.blob()
+}
 
 // —— G-P2 画像：好友视角预览 / 人生清单 / 成果卡收藏 ——
 export const previewMyGrowthProfile = (as) => api.get(`/social/profile/me/preview?as=${enc(as)}`)

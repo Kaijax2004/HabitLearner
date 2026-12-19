@@ -1268,6 +1268,21 @@ const ensureSocialFollowSchema = async (sequelize) => {
   await Friendship.update({ migrated_at: new Date() }, { where: { migrated_at: null, status: { [Op.ne]: 'active' } } });
 };
 
+// v1.8.5 私聊语音消息：messages 存量表加音频/转写缓存列（新装由 model sync 建全）
+const ensureMessageVoiceSchema = async (sequelize) => {
+  const qi = sequelize.getQueryInterface();
+  if (!(await tableExists(qi, 'messages'))) return;
+  const cols = await qi.describeTable('messages');
+  await addColumnIfMissing(qi, 'messages', 'audio_storage', { type: DataTypes.STRING(20), allowNull: true }, cols);
+  await addColumnIfMissing(qi, 'messages', 'audio_key', { type: DataTypes.STRING(500), allowNull: true }, cols);
+  await addColumnIfMissing(qi, 'messages', 'audio_mime', { type: DataTypes.STRING(80), allowNull: true }, cols);
+  await addColumnIfMissing(qi, 'messages', 'audio_size', { type: DataTypes.INTEGER, allowNull: true }, cols);
+  await addColumnIfMissing(qi, 'messages', 'duration_sec', { type: DataTypes.INTEGER, allowNull: true }, cols);
+  await addColumnIfMissing(qi, 'messages', 'transcript', { type: DataTypes.TEXT, allowNull: true }, cols);
+  await addColumnIfMissing(qi, 'messages', 'transcript_status', { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' }, cols);
+  await addColumnIfMissing(qi, 'messages', 'transcript_at', { type: DataTypes.DATE, allowNull: true }, cols);
+};
+
 const ensureSchema = async (sequelize) => {
   await ensurePlanSchema(sequelize);
   await ensureHabitSchema(sequelize);
@@ -1283,6 +1298,7 @@ const ensureSchema = async (sequelize) => {
   await ensureBootstrapSnapshotTables(sequelize);
   await ensureArchiveTables(sequelize);
   await ensureSocialTables();
+  await ensureMessageVoiceSchema(sequelize);
   await ensureSocialFollowSchema(sequelize);
   await ensurePerformanceIndexes(sequelize);
 };

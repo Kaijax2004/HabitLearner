@@ -99,6 +99,9 @@ router.put('/messages/conversations/:id/pin', socialController.pinConversation);
 router.put('/messages/conversations/:id/mute', socialController.muteConversation);
 router.delete('/messages/conversations/:id', socialController.deleteConversation);
 router.post('/messages/:id/recall', socialController.recallMessage);
+// v1.8.5 私聊语音：鉴权播放代理 + BYOK 转文字（缓存）
+router.get('/messages/:id/audio', socialController.getMessageAudio);
+router.post('/messages/:id/transcribe', socialController.transcribeMessage);
 
 router.get('/notifications', socialController.listNotifications);
 router.post('/notifications/read', socialController.readNotifications);

@@ -69,6 +69,20 @@
             <div v-else :class="['msg-bubble-row', { 'is-mine': msg.isMine }]">
               <div class="msg-bubble" @contextmenu.prevent="msgMenu(msg)">
                 <template v-if="msg.recalled"><span class="social-muted">撤回了一条消息</span></template>
+                <template v-else-if="msg.kind === 'voice' && msg.voice">
+                  <button type="button" class="msg-voice" :style="{ width: voiceWidth(msg) }" @click="togglePlay(msg)" :aria-label="playingId === msg.id ? '暂停语音' : '播放语音'">
+                    <span class="msg-voice-icon">{{ playingId === msg.id ? '❚❚' : '▶' }}</span>
+                    <span :class="['msg-voice-bars', { 'is-playing': playingId === msg.id }]" aria-hidden="true">
+                      <i v-for="(h, i) in voiceBars(msg)" :key="i" :style="{ height: h + 'px' }"></i>
+                    </span>
+                    <span class="msg-voice-dur">{{ msg.voice.durationSec || 1 }}″</span>
+                  </button>
+                  <p v-if="msg.voice.transcript" class="msg-transcript">{{ msg.voice.transcript }}</p>
+                  <p v-else-if="msg.voice.transcriptStatus === 'blocked'" class="msg-transcript social-muted">转写内容包含违规信息，已被拦截</p>
+                  <button v-else type="button" class="msg-transcribe-btn" :disabled="transcribingId === msg.id" @click="transcribe(msg)">
+                    {{ transcribingId === msg.id ? '转写中…' : '转文字' }}
+                  </button>
+                </template>
                 <template v-else-if="msg.kind === 'card' && msg.card">
                   <template v-if="msg.card.revoked"><span class="social-muted">卡片已撤回或下架</span></template>
                   <template v-else>
@@ -87,6 +101,7 @@
                 <template v-else>{{ msg.body }}</template>
               </div>
               <span v-if="menuFor === msg.id" class="msg-menu">
+                <button v-if="msg.kind === 'voice' && !msg.recalled && !msg.voice?.transcript && msg.voice?.transcriptStatus !== 'blocked'" type="button" @click="menuFor = null; transcribe(msg)">转文字</button>
                 <button v-if="msg.isMine && !msg.recalled" type="button" @click="recall(msg)">撤回</button>
                 <button v-if="!msg.isMine" type="button" @click="report(msg)">举报</button>
               </span>
@@ -106,9 +121,20 @@
             </button>
             <span v-if="!myTemplates.length && !myShares.length" class="social-muted">还没有可发的方案或成果卡，先去模板/分享页发布。</span>
           </div>
+          <p v-if="recording" class="msg-recording">录音中 {{ recordSec }}″ · 松开发送，移出按钮松开取消（最长 60″）</p>
           <div class="msg-input-row">
             <button type="button" class="workbench-secondary social-btn-sm" @click="showCards = !showCards">＋卡片</button>
             <button type="button" class="workbench-secondary social-btn-sm" @click="sendPoke">戳一下</button>
+            <button
+              type="button"
+              :class="['workbench-secondary', 'social-btn-sm', 'msg-hold-btn', { 'is-recording': recording }]"
+              :disabled="sending && !recording"
+              @pointerdown.prevent="startHold"
+              @pointerup.prevent="endHold(false)"
+              @pointerleave="holdLeave"
+              @pointercancel="endHold(true)"
+              @contextmenu.prevent
+            >{{ recording ? `松开发送 ${recordSec}″` : '按住说话' }}</button>
             <input v-model.trim="draft" maxlength="1000" placeholder="发消息给互关好友" @keyup.enter="sendText" />
             <button type="button" class="workbench-primary social-btn-sm" :disabled="!draft || sending" @click="sendText">发送</button>
           </div>
@@ -126,8 +152,12 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   getConversations, openConversation, getMessages, sendMessage, readConversation,
   pinConversation, muteConversation, deleteConversation, recallMessage,
+  transcribeMessage, fetchMessageAudio,
   getMyTemplates, getShares, createReport, blockUser
 } from '@/api/social.js'
+import {
+  ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, blobToBase64
+} from '@/utils/voice.js'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
 import TemplateAdaptModal from './TemplateAdaptModal.vue'
@@ -150,8 +180,18 @@ const myShares = ref([])
 const menuFor = ref(null)
 const adaptId = ref(null)
 const scrollBox = ref(null)
+const recording = ref(false)
+const recordSec = ref(0)
+const playingId = ref(null)
+const transcribingId = ref(null)
 let listTimer = null
 let chatTimer = null
+let recorder = null
+let recordTimer = null
+let recordStartedAt = 0
+let holdCancelled = false
+let audioEl = null
+const audioUrlCache = new Map()
 
 const initialOf = (name) => String(name || '习').trim().slice(0, 1) || '习'
 const formatTime = (value) => {
@@ -230,6 +270,106 @@ const sendCard = async (card) => {
   showCards.value = false
   await send({ kind: 'card', ...card })
 }
+// —— 语音消息（v1.8.5）：按住说话，松开发送；移出按钮松开取消；60 秒自动发 ——
+const voiceWidth = (msg) => `${Math.min(220, 96 + (msg.voice?.durationSec || 1) * 3)}px`
+const voiceBars = (msg) => {
+  // 波形占位：按消息 id 确定性生成，同一条每次渲染一致
+  let seed = Number(msg.id) * 2654435761 % 4294967296
+  return Array.from({ length: 14 }, () => {
+    seed = (seed * 1103515245 + 12345) % 4294967296
+    return 5 + (seed % 13)
+  })
+}
+const finishRecording = async (resultPromise, durationSec) => {
+  recording.value = false
+  if (recordTimer) { clearInterval(recordTimer); recordTimer = null }
+  recorder = null
+  try {
+    const { blob, mimeType } = await resultPromise
+    if (durationSec < 1) { toast.error('录音太短啦，按住多说一会儿'); return }
+    const audioBase64 = await blobToBase64(blob)
+    await send({ kind: 'voice', audioBase64, mimeType, durationSec: Math.min(60, durationSec) })
+  } catch (e) {
+    toast.error(e?.message || '录音失败，请重试')
+  }
+}
+const startHold = async () => {
+  if (recording.value || sending.value) return
+  if (!isCloudRecordingSupported()) { toast.error('此浏览器不支持录音，请用 Chrome/Edge 或手机端'); return }
+  const perm = await ensureMicrophonePermission()
+  if (!perm.ok) { toast.error(perm.title, { description: perm.description }); return }
+  holdCancelled = false
+  try {
+    recorder = await startCloudRecording({
+      maxMs: 60000,
+      onAutoStop: (p) => { if (recording.value) finishRecording(p, 60) }
+    })
+  } catch {
+    toast.error('麦克风启动失败，请重试')
+    return
+  }
+  recording.value = true
+  recordSec.value = 0
+  recordStartedAt = Date.now()
+  recordTimer = setInterval(() => {
+    recordSec.value = Math.min(60, Math.floor((Date.now() - recordStartedAt) / 1000))
+  }, 250)
+}
+const holdLeave = () => { if (recording.value) holdCancelled = true }
+const endHold = (cancelled) => {
+  if (!recording.value || !recorder) return
+  const durationSec = Math.round((Date.now() - recordStartedAt) / 1000)
+  if (cancelled || holdCancelled) {
+    recording.value = false
+    if (recordTimer) { clearInterval(recordTimer); recordTimer = null }
+    recorder.cancel()
+    recorder = null
+    toast.success('已取消录音')
+    return
+  }
+  finishRecording(recorder.stop(), durationSec)
+}
+const togglePlay = async (msg) => {
+  if (playingId.value === msg.id && audioEl) {
+    audioEl.pause()
+    playingId.value = null
+    return
+  }
+  try {
+    let url = audioUrlCache.get(msg.id)
+    if (!url) {
+      const blob = await fetchMessageAudio(msg.id)
+      url = URL.createObjectURL(blob)
+      audioUrlCache.set(msg.id, url)
+    }
+    if (!audioEl) audioEl = new Audio()
+    audioEl.pause()
+    audioEl.src = url
+    audioEl.onended = () => { playingId.value = null }
+    audioEl.onerror = () => { playingId.value = null; toast.error('语音播放失败，请重试') }
+    await audioEl.play()
+    playingId.value = msg.id
+  } catch (e) {
+    playingId.value = null
+    toast.error(e?.message || '语音播放失败，请重试')
+  }
+}
+const transcribe = async (msg) => {
+  if (transcribingId.value) return
+  transcribingId.value = msg.id
+  try {
+    const r = await transcribeMessage(msg.id)
+    if (!r?.success) {
+      toast.error(r?.error || '转文字失败', { description: r?.details?.hint || r?.hint || '' })
+      return
+    }
+    if (msg.voice) {
+      msg.voice.transcript = r.data.transcript || null
+      msg.voice.transcriptStatus = r.data.transcriptStatus || 'done'
+    }
+    if (r.data.transcriptStatus === 'blocked') toast.error(r.data.blockedReason || '转写内容已被拦截')
+  } finally { transcribingId.value = null }
+}
 const togglePin = async () => {
   const r = await pinConversation(activeId.value, !active.value.pinned)
   if (r?.success) { active.value.pinned = r.data.pinned; loadList() }
@@ -259,7 +399,8 @@ const recall = async (msg) => {
   menuFor.value = null
   const r = await recallMessage(msg.id)
   if (!r?.success) { toast.error(r?.error || '撤回失败'); return }
-  msg.recalled = true; msg.body = null; msg.card = null
+  msg.recalled = true; msg.body = null; msg.card = null; msg.voice = null
+  if (playingId.value === msg.id && audioEl) { audioEl.pause(); playingId.value = null }
 }
 const report = async (msg) => {
   menuFor.value = null
@@ -280,7 +421,14 @@ onMounted(async () => {
   listTimer = setInterval(() => { if (!document.hidden) loadList() }, 15000)
   chatTimer = setInterval(() => { if (!document.hidden && activeId.value) loadChat(true) }, 4000)
 })
-onBeforeUnmount(() => { clearInterval(listTimer); clearInterval(chatTimer) })
+onBeforeUnmount(() => {
+  clearInterval(listTimer); clearInterval(chatTimer)
+  if (recordTimer) clearInterval(recordTimer)
+  if (recorder) recorder.cancel()
+  if (audioEl) audioEl.pause()
+  audioUrlCache.forEach((url) => URL.revokeObjectURL(url))
+  audioUrlCache.clear()
+})
 </script>
 
 <style scoped>
@@ -316,4 +464,19 @@ onBeforeUnmount(() => { clearInterval(listTimer); clearInterval(chatTimer) })
 .msg-input-row input { flex: 1; padding: 0.6rem 0.8rem; border-radius: 999px; border: 1px solid var(--workbench-border, #ddd6c4); background: transparent; color: inherit; }
 .msg-card-picker { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; padding: 0.6rem 0; }
 .msg-disabled, .msg-empty-note { text-align: center; padding: 0.8rem; }
+.msg-voice { display: flex; align-items: center; gap: 0.55rem; max-width: 100%; padding: 0.1rem 0.2rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.msg-voice-icon { font-size: 0.8rem; flex: none; }
+.msg-voice-bars { flex: 1; display: flex; align-items: center; gap: 2.5px; min-width: 0; }
+.msg-voice-bars i { width: 3px; border-radius: 2px; background: currentColor; opacity: 0.45; }
+.msg-voice-bars.is-playing i { opacity: 0.9; animation: msg-voice-pulse 0.9s ease-in-out infinite alternate; }
+.msg-voice-bars.is-playing i:nth-child(2n) { animation-delay: 0.15s; }
+.msg-voice-bars.is-playing i:nth-child(3n) { animation-delay: 0.3s; }
+@keyframes msg-voice-pulse { from { transform: scaleY(0.55); } to { transform: scaleY(1.15); } }
+.msg-voice-dur { flex: none; opacity: 0.75; font-size: 0.85rem; }
+.msg-transcript { margin: 0; padding-top: 0.45rem; border-top: 1px dashed var(--workbench-border, #e5e0d5); font-size: 0.92rem; }
+.msg-transcribe-btn { justify-self: start; border: 0; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; font-size: 0.8rem; padding: 0; }
+.msg-transcribe-btn:hover:not(:disabled) { opacity: 1; text-decoration: underline; }
+.msg-hold-btn { touch-action: none; user-select: none; -webkit-user-select: none; white-space: nowrap; }
+.msg-hold-btn.is-recording { background: rgb(220 38 38 / 0.14); border-color: rgb(220 38 38 / 0.45); }
+.msg-recording { text-align: center; margin: 0.5rem 0 0; font-size: 0.85rem; opacity: 0.8; }
 </style>

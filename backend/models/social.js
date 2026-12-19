@@ -414,8 +414,11 @@ const ConversationMember = sequelize.define('ConversationMember', {
   ]
 });
 
-// kind: text|card|poke|system；card 引用 shares 快照或 templates（撤回/下架后显已失效）
+// kind: text|card|poke|system|voice；card 引用 shares 快照或 templates（撤回/下架后显已失效）
 // 明文存服务端（非端到端加密，协议明示）；client_msg_id 幂等防重试重复
+// voice（v1.8.5）：音频存 R2 私有桶/本地私有目录，只存相对 key，播放走鉴权代理；
+// transcript 为 BYOK 转写缓存，transcript_status: none|done|blocked|failed
+// （blocked=转写命中内容过滤，不存原文、不展示，只标记+审计）
 const Message = sequelize.define('Message', {
   id: id(),
   conversation_id: int(),
@@ -426,6 +429,14 @@ const Message = sequelize.define('Message', {
   template_id: int(true),
   preset_code: { type: DataTypes.STRING(40), allowNull: true },
   client_msg_id: { type: DataTypes.STRING(64), allowNull: true },
+  audio_storage: { type: DataTypes.STRING(20), allowNull: true },
+  audio_key: { type: DataTypes.STRING(500), allowNull: true },
+  audio_mime: { type: DataTypes.STRING(80), allowNull: true },
+  audio_size: int(true),
+  duration_sec: int(true),
+  transcript: { type: DataTypes.TEXT, allowNull: true },
+  transcript_status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' },
+  transcript_at: date(),
   recalled_at: date()
 }, {
   tableName: 'messages',
