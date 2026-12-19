@@ -13,8 +13,8 @@ const MODEL_PATH = 'k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-
 const MODEL_URLS = process.env.ASR_MODEL_URL
   ? [process.env.ASR_MODEL_URL]
   : [
-    `https://ghfast.top/https://github.com/${MODEL_PATH}`,
     `https://gh-proxy.com/https://github.com/${MODEL_PATH}`,
+    `https://ghfast.top/https://github.com/${MODEL_PATH}`,
     `https://github.com/${MODEL_PATH}`
   ];
 const MODEL_DIR = process.env.ASR_MODEL_DIR
@@ -44,7 +44,7 @@ const status = () => ({
 
 function downloadStream(url, redirects = 0) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'HabitLearner-ASR' } }, (res) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'HabitLearner-ASR' } }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
         res.resume();
         if (redirects > 5) return reject(new Error('模型下载重定向过多'));
@@ -55,7 +55,9 @@ function downloadStream(url, redirects = 0) {
         return reject(new Error(`模型下载失败（HTTP ${res.statusCode}）`));
       }
       resolve(res);
-    }).on('error', reject);
+    });
+    req.setTimeout(30000, () => req.destroy(new Error('模型下载连接超时')));
+    req.on('error', reject);
   });
 }
 
