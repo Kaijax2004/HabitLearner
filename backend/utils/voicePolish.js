@@ -77,11 +77,21 @@ function rulePolish(input) {
   return text;
 }
 
-const AI_POLISH_PROMPT = `你是语音输入整理助手。把用户口述转写整理成精简成文，像智能输入法一样：
-1. 去掉语气词、口头禅、重复和自我修正的废话；
-2. 精简冗余表达，但保留全部事实、数字、时间和原意，不添加原文没有的信息；
-3. 纠正同音错字，补齐标点，长内容合理分段，条目化内容可用序号；
-4. 只输出整理后的文字，不要解释、不要引号包裹。`;
+// 短提示词：CPU 小模型 prefill 占润色延迟大头，提示词越短出字越快（v1.9.7 提速）
+const AI_POLISH_PROMPT = '把口述整理成精简成文：去语气词、口头禅、重复废话，纠同音错字，补标点，长文分段；保留全部事实数字时间，不加新信息；只输出整理后文字。';
+
+// 润色结果缓存：相同口述重复出现（私聊转文字、重试）直接命中，省一次小模型推理
+const polishCache = new Map();
+const POLISH_CACHE_MAX = 200;
+function cacheGet(key) {
+  const hit = polishCache.get(key);
+  if (hit) { polishCache.delete(key); polishCache.set(key, hit); }
+  return hit;
+}
+function cacheSet(key, value) {
+  polishCache.set(key, value);
+  if (polishCache.size > POLISH_CACHE_MAX) polishCache.delete(polishCache.keys().next().value);
+}
 
 // 自托管小模型润色（llama.cpp OpenAI 兼容接口，内网容器 hl-voice-llm）
 async function selfHostedPolish(text) {
@@ -99,11 +109,14 @@ async function selfHostedPolish(text) {
           { role: 'system', content: AI_POLISH_PROMPT },
           { role: 'user', content: text }
         ],
-        temperature: 0.2,
+        temperature: 0,
         // Qwen3.5 思考模式默认开：润色短任务开思考会耗尽 token 空返回（实测 63s），必须关
         enable_thinking: false,
         chat_template_kwargs: { enable_thinking: false },
-        max_tokens: Math.min(1200, Math.max(200, text.length * 2))
+        // 系统提示词走 llama.cpp prompt cache，重复请求免重算 prefill
+        cache_prompt: true,
+        // 输出只会比原文短：上限收紧，防模型啰嗦拖时长
+        max_tokens: Math.min(900, Math.max(120, Math.ceil(text.length * 1.3) + 40))
       }),
       signal: controller.signal
     });
@@ -142,8 +155,17 @@ async function polishTranscript(userId, rawText, mode = 'rule') {
   }
   const ruled = rulePolish(raw);
   if (mode === 'rule' && process.env.VOICE_POLISH_LLM_URL) {
+    // 短句且规则已整理干净（无语气词残留、改动极小）：跳过小模型，
+    // 省约 4-5 秒润色等待，效果与 AI 润色基本一致（v1.9.7 提速）
+    const fillerLeft = /(嗯|呃|那个|就是说|然后呢|你知道吧)/.test(ruled);
+    if (raw.length <= 36 && !fillerLeft && Math.abs(ruled.length - raw.length) <= 4) {
+      return { text: ruled, rawText: raw, polishedText: ruled, polishMode: 'rule-fast' };
+    }
+    const cached = cacheGet(raw);
+    if (cached) return { text: cached, rawText: raw, polishedText: cached, polishMode: 'self-llm-cache' };
     try {
       const polished = await selfHostedPolish(raw);
+      cacheSet(raw, polished);
       return { text: polished, rawText: raw, polishedText: polished, polishMode: 'self-llm' };
     } catch {
       return { text: ruled, rawText: raw, polishedText: ruled, polishMode: 'rule' };

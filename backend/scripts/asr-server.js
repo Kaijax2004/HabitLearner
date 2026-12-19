@@ -1,6 +1,6 @@
 // 自托管转写服务（独立 glibc 容器）：POST /transcribe  body=WAV 二进制
 // 返回 NDJSON：{stage:'transcribing',done,total} ... {stage:'result',text}
-// 模型目录 /models（model.int8.onnx + tokens.txt），2 线程、并发队列 1。
+// 模型目录 /models（model.int8.onnx + tokens.txt），4 线程、并发队列 1。
 const http = require('http');
 const fs = require('fs');
 const sherpa = require('sherpa-onnx-node');
@@ -11,7 +11,7 @@ const recognizer = new sherpa.OfflineRecognizer({
   modelConfig: {
     senseVoice: { model: `${MODEL_DIR}/model.int8.onnx`, language: 'zh', useInverseTextNormalization: 1 },
     tokens: `${MODEL_DIR}/tokens.txt`,
-    numThreads: 2,
+    numThreads: Number(process.env.ASR_THREADS || 4),
     provider: 'cpu',
     debug: 0
   }

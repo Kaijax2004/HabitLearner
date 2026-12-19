@@ -1,7 +1,7 @@
 #!/bin/bash
 # 自托管语音服务一键部署（宝塔终端 root 执行）
-# 1) hl-asr：SenseVoiceSmall int8 转写容器（node:20-slim glibc，2 线程，限 900MB）
-# 2) hl-voice-llm：Qwen3.5-2B Q4_K_M 润色容器（llama.cpp，4 线程，限 2.6GB）
+# 1) hl-asr：SenseVoiceSmall int8 转写容器（node:20-slim glibc，4 线程，限 900MB）
+# 2) hl-voice-llm：Qwen3.5-2B Q4_K_M 润色容器（llama.cpp，6 线程，限 2.6GB）
 # 两者只做语音转写+润色，不做对话/计划；接入后端 .env 后重建 backend。
 set -euo pipefail
 
@@ -59,7 +59,7 @@ if [ -n "${NETWORK:-}" ] && [ "$NETWORK" != "bridge" ]; then NET_ARGS=(--network
 echo "== 启动 hl-asr =="
 docker rm -f hl-asr >/dev/null 2>&1 || true
 docker run -d --name hl-asr --restart unless-stopped \
-  "${NET_ARGS[@]}" --cpus 2 --memory 900m --memory-swap 900m \
+  "${NET_ARGS[@]}" --cpus 4 --memory 900m --memory-swap 900m \
   -p 127.0.0.1:18081:8080 \
   -v "$ASR_MODEL_DIR:/models:ro" \
   -v "$DEPLOY_DIR/backend/scripts/asr-server.js:/app/asr-server.js:ro" \
@@ -69,12 +69,12 @@ docker run -d --name hl-asr --restart unless-stopped \
 echo "== 启动 hl-voice-llm =="
 docker rm -f hl-voice-llm >/dev/null 2>&1 || true
 docker run -d --name hl-voice-llm --restart unless-stopped \
-  "${NET_ARGS[@]}" --cpus 4 --memory 2600m --memory-swap 2600m \
+  "${NET_ARGS[@]}" --cpus 6 --memory 2600m --memory-swap 2600m \
   -p 127.0.0.1:18082:8080 \
   -v "$LLM_MODEL_DIR:/models:ro" \
   ghcr.io/ggml-org/llama.cpp:server \
   -m "/models/$LLM_FILE" --host 0.0.0.0 --port 8080 \
-  -c 4096 --parallel 1 --threads 4 --threads-batch 4 --alias qwen3.5-2b
+  -c 2048 --parallel 1 --threads 6 --threads-batch 6 -b 1024 -ub 1024 --alias qwen3.5-2b
 
 echo "== 等待健康 =="
 for i in $(seq 1 72); do
@@ -89,7 +89,7 @@ done
 echo "== 润色实测 =="
 time curl -s --max-time 120 http://127.0.0.1:18082/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"qwen3.5-2b","temperature":0.2,"max_tokens":300,"messages":[{"role":"system","content":"把用户口述整理成精简成文：去语气词口头禅重复，保留全部事实，只输出整理后文字。"},{"role":"user","content":"嗯那个就是说我明天早上啊要去公司开会然后呢记得带上电脑还有那个合同也要带"}]}'
+  -d '{"model":"qwen3.5-2b","temperature":0,"max_tokens":300,"enable_thinking":false,"chat_template_kwargs":{"enable_thinking":false},"messages":[{"role":"system","content":"把用户口述整理成精简成文：去语气词口头禅重复，保留全部事实，只输出整理后文字。"},{"role":"user","content":"嗯那个就是说我明天早上啊要去公司开会然后呢记得带上电脑还有那个合同也要带"}]}'
 echo
 docker stats --no-stream hl-asr hl-voice-llm
 
