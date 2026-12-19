@@ -15,7 +15,7 @@
         <div class="feedback-signal-card">
           <span>当前阶段</span>
           <strong>共创内测</strong>
-          <p>优先收集登录、加载速度、习惯打卡、专注计时、Mentor-X 使用体验相关问题。</p>
+          <p>优先收集登录、加载速度、习惯打卡、专注计时、小安 使用体验相关问题。</p>
         </div>
       </section>
 
@@ -126,7 +126,7 @@ const feedbackTopics = [
   { index: '01', title: '登录注册是否顺畅', description: '邮箱、用户名、第三方快捷登录、资料完成、退出再登录是否有卡点。' },
   { index: '02', title: '页面加载是否够快', description: '今日页、计划页、专注页、复盘页是否有明显等待或白屏。' },
   { index: '03', title: '主线是否容易理解', description: '你是否知道第一步该做什么，是否理解今日安排到习惯打卡再到执行复盘的流转。' },
-  { index: '04', title: 'Mentor-X 是否真有用', description: '它给的建议是否能帮你决定下一步，动作卡片是否足够可信。' },
+  { index: '04', title: '小安 是否真有用', description: '它给的建议是否能帮你决定下一步，动作卡片是否足够可信。' },
   { index: '05', title: '习惯与专注闭环缺什么', description: '习惯提醒、打卡记录、专注计时和复盘里哪些最影响你持续使用。' },
   { index: '06', title: '你愿意为什么付费', description: '哪些能力如果稳定做好，会让你认为它值得成为会员功能。' }
 ]

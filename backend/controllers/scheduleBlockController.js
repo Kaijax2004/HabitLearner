@@ -117,7 +117,7 @@ const findUserBlock = async (blockId, userId) => {
 // The plan editor edits WorkspaceBlocks and mirrors each one to a PlanBlock
 // via legacy_block_id. Manual scheduling used to send the WorkspaceBlock id
 // as plan_block_id, so the PlanBlock lookup failed with 计划块不存在
-// (Mentor-X sends true PlanBlock ids and worked). Resolve either id space.
+// (小安 sends true PlanBlock ids and worked). Resolve either id space.
 const resolveEditorBlock = async (workspaceBlockId, userId) => {
   if (!workspaceBlockId) return null;
   const editorBlock = await WorkspaceBlock.findOne({

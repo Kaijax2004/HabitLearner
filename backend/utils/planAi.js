@@ -174,7 +174,7 @@ const callProviderText = async ({
   timeoutMs
 }) => {
   if (!userId) {
-    const error = new Error('缺少用户上下文，无法读取当前 Mentor-X 模型引擎配置。');
+    const error = new Error('缺少用户上下文，无法读取当前 小安 模型引擎配置。');
     error.statusCode = 401;
     throw error;
   }

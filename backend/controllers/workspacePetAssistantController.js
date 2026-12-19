@@ -857,7 +857,7 @@ const handlers = {
 
 // 供聊天确认意图直执行复用（同一套落库逻辑，避免两处实现漂移）
 exports.executeAssistantAction = async (userId, action, payload = {}) => {
-  if (!VALID_ACTIONS.has(action)) throw err('Mentor-X 暂不支持这个动作。', 400);
+  if (!VALID_ACTIONS.has(action)) throw err('小安 暂不支持这个动作。', 400);
   const result = await handlers[action](userId, payload || {});
   invalidateUserCache(userId);
   return result;
@@ -867,7 +867,7 @@ exports.runAction = async (req, res, next) => {
   try {
     const action = trimText(req.body.action, 80);
     if (!VALID_ACTIONS.has(action)) {
-      return res.status(400).json({ success: false, error: 'Mentor-X 暂不支持这个动作。', code: 'PET_ACTION_UNSUPPORTED' });
+      return res.status(400).json({ success: false, error: '小安 暂不支持这个动作。', code: 'PET_ACTION_UNSUPPORTED' });
     }
 
     const payload = req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
@@ -906,14 +906,14 @@ exports.runAction = async (req, res, next) => {
       payload: {
         action: trimText(req.body.action, 80) || '',
         payload: req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {},
-        error: error.message || 'Mentor-X 动作执行失败。'
+        error: error.message || '小安 动作执行失败。'
       },
       metadata: { source: 'workspace_pet', actionState: 'failed' }
     });
     if (error.statusCode || error.status) {
       return res.status(error.statusCode || error.status).json({
         success: false,
-        error: error.message || 'Mentor-X 动作执行失败。',
+        error: error.message || '小安 动作执行失败。',
         data: error.data || null,
         code: error.code || error.statusCode || error.status
       });

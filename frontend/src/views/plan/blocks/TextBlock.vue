@@ -62,7 +62,7 @@
       <button
         type="button"
         class="toolbar-btn"
-        title="AI 助手"
+        title="小安"
         @mousedown.prevent="emit('open-ai')"
       >
         AI

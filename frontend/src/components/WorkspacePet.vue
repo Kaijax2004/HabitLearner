@@ -190,16 +190,16 @@ const SHANGHAI_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
 })
 
 const ui = {
-  name: 'Mentor-X',
-  kicker: 'HABITLEARNER AGENT',
+  name: '小安',
+  kicker: 'AI 助手',
   close: '\u5173\u95ed',
   capture: '\u5feb\u901f\u6536\u96c6',
   send: '\u8be2\u95ee',
   asking: '\u5224\u65ad\u4e2d',
   you: '\u4f60',
-  placeholder: '问 Mentor-X：今天先做什么？',
+  placeholder: '问 小安：今天先做什么？',
   welcome: '我在。你可以直接问今天先做什么，或让我基于真实工作台生成待确认动作。',
-  actionsTitle: '智能体建议',
+  actionsTitle: '小安建议',
   goHandle: '\u53bb\u5904\u7406',
   flowTitle: '\u6b63\u5728\u5e2e\u4f60\u529e',
   flowConfirm: '\u786e\u8ba4\u521b\u5efa',
@@ -211,8 +211,8 @@ const ui = {
   thinking: '\u5224\u65ad\u4e2d',
   answered: '\u53ef\u4ee5',
   error: '\u5148\u7a33\u4f4f',
-  configuredMode: '已配置 Mentor-X',
-  notConfiguredMode: '未配置 Mentor-X',
+  configuredMode: '已配置 小安',
+  notConfiguredMode: '未配置 小安',
   remoteMode: '云端模型',
   capture: '\u6536\u96c6',
   review: '\u590d\u76d8'
@@ -415,7 +415,7 @@ const providerStatusLabel = computed(() => {
     return providerModel.value ? `${ui.configuredMode} · ${providerModel.value}` : ui.configuredMode
   }
   if (providerStatus.value === 'not_configured' || lastSource.value === 'not_configured') return ui.notConfiguredMode
-  return 'Mentor-X 状态确认中'
+  return '小安 状态确认中'
 })
 const loadProviderStatus = async () => {
   try {
@@ -1455,9 +1455,9 @@ const submitQuestion = async () => {
       if (response?.code === 'AI_NOT_CONFIGURED') {
         lastSource.value = 'not_configured'
         providerStatus.value = 'not_configured'
-        messages.value.push({ id: createMessageId(), role: 'assistant', content: '尚未配置 Mentor-X 能力。请先到“我的”页面进入 Mentor-X 模型引擎配置。' })
+        messages.value.push({ id: createMessageId(), role: 'assistant', content: '尚未配置 小安 能力。请先到“我的”页面进入 小安 模型引擎配置。' })
         lastActions.value = [
-          { type: 'open_profile', label: '前往配置', title: 'Mentor-X 模型引擎配置', payload: { to: '/profile/ai-providers' } }
+          { type: 'open_profile', label: '前往配置', title: '小安 模型引擎配置', payload: { to: '/profile/ai-providers' } }
         ]
         sendState('failed', 1300, '需要配置')
         return
@@ -1466,7 +1466,7 @@ const submitQuestion = async () => {
     }
 
     const payload = getAssistantPayload(response)
-    const answer = payload.reply || payload.answer || payload.message || 'Mentor-X 没有返回可用内容。'
+    const answer = payload.reply || payload.answer || payload.message || '小安 没有返回可用内容。'
     lastSource.value = payload.source || 'configured'
     lastActions.value = normalizeAssistantActions(payload)
     lastAssistantText.value = answer
@@ -1482,7 +1482,7 @@ const submitQuestion = async () => {
   } catch (error) {
     console.warn('Workspace pet assistant failed', error)
     lastSource.value = 'configured'
-    messages.value.push({ id: createMessageId(), role: 'assistant', content: error.message || 'Mentor-X 暂时无法完成推理' })
+    messages.value.push({ id: createMessageId(), role: 'assistant', content: error.message || '小安 暂时无法完成推理' })
     sendState('failed', 1600, ui.error)
   } finally {
     isAsking.value = false

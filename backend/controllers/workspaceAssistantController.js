@@ -132,7 +132,7 @@ const safeRecordEvent = async (payload) => {
   try {
     await recordWorkspaceEvent(payload);
   } catch (_error) {
-    // Mentor-X telemetry should never block the assistant response.
+    // 小安 telemetry should never block the assistant response.
   }
 };
 
@@ -714,7 +714,7 @@ exports.chat = async (req, res, next) => {
             role: 'user',
             content: [
               `用户问题：${message}`,
-              `Mentor-X 内核摘要：${mentorXKernel.kernelText.slice(0, 9000)}`,
+              `小安 内核摘要：${mentorXKernel.kernelText.slice(0, 9000)}`,
               `真实工作台上下文：${JSON.stringify(context).slice(0, 12000)}`,
               planContext
                 ? `当前计划上下文：${JSON.stringify(planContext).slice(0, 9000)}`
@@ -884,7 +884,7 @@ exports.chat = async (req, res, next) => {
           source: 'provider',
           provider: remote.provider,
           mascot: {
-            name: 'Mentor-X',
+            name: '小安',
             mood: context.captures.pending >= 6 ? 'concerned' : context.focus.focusMinutes > 0 ? 'focused' : 'ready'
           },
           agent: {
@@ -904,14 +904,14 @@ exports.chat = async (req, res, next) => {
           model: remote.provider?.model || model,
           conversationId: conversation?.id || conversationId
         },
-        message: 'Mentor-X 已回复。',
+        message: '小安 已回复。',
         code: 200
       });
     } catch (error) {
       if (error?.code === 'AI_NOT_CONFIGURED') {
         return res.status(error.statusCode || 428).json({
           success: false,
-          error: '尚未配置 Mentor-X 能力',
+          error: '尚未配置 小安 能力',
           code: 'AI_NOT_CONFIGURED',
           data: {
             setupRequired: true,
@@ -922,7 +922,7 @@ exports.chat = async (req, res, next) => {
             decisionSignals: mentorXKernel.decisionSignals,
             workflowSignals: mentorXKernel.workflowSignals
           },
-          message: '请先前往我的页面配置 Mentor-X 模型引擎。'
+          message: '请先前往我的页面配置 小安 模型引擎。'
         });
       }
       return next(error);

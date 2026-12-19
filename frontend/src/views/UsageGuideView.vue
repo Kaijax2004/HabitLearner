@@ -21,7 +21,7 @@
           <div class="guide-actions">
             <router-link class="workbench-primary" to="/dashboard">从今日开始</router-link>
             <router-link class="workbench-secondary" to="/plan">打开计划</router-link>
-            <router-link class="workbench-secondary" to="/profile/ai-providers">配置 Mentor-X</router-link>
+            <router-link class="workbench-secondary" to="/profile/ai-providers">配置 小安</router-link>
           </div>
         </div>
         <div class="guide-hero-card">
@@ -135,7 +135,7 @@ const productStoryCards = [
   {
     icon: '选',
     title: '选择最小下一步',
-    description: '收集、计划和 Mentor-X 都服务于一个目标：减少犹豫。'
+    description: '收集、计划和 小安 都服务于一个目标：减少犹豫。'
   },
   {
     icon: '做',
@@ -152,18 +152,18 @@ const productStoryCards = [
 const faqItems = [
   {
     question: '习知和普通待办软件有什么区别？',
-    answer: '普通待办更像清单，习知更像个人工作台。它不仅记录任务，还把收集、计划、专注、复盘和 Mentor-X 决策串起来，帮助你每天知道先做什么。'
+    answer: '普通待办更像清单，习知更像个人工作台。它不仅记录任务，还把收集、计划、专注、复盘和 小安 决策串起来，帮助你每天知道先做什么。'
   },
   {
     question: '我第一次进来应该先用哪个功能？',
-    answer: '先从今日页开始。如果你已经有明确目标，就创建计划；如果你有很多想法还没整理，就先放进收集箱；如果你很乱，就直接问 Mentor-X 今天先做什么。'
+    answer: '先从今日页开始。如果你已经有明确目标，就创建计划；如果你有很多想法还没整理，就先放进收集箱；如果你很乱，就直接问 小安 今天先做什么。'
   },
   {
-    question: 'Mentor-X 是不是一个模型？',
-    answer: '不是。Mentor-X 是习知里的个人工作流智能体，外部模型只是推理引擎。真正的价值来自上下文、记忆、决策规则和确认执行工作流。'
+    question: '小安 是不是一个模型？',
+    answer: '不是。小安 是习知里的个人工作流智能体，外部模型只是推理引擎。真正的价值来自上下文、记忆、决策规则和确认执行工作流。'
   },
   {
-    question: '为什么 Mentor-X 不能直接替我完成所有操作？',
+    question: '为什么 小安 不能直接替我完成所有操作？',
     answer: '第一版坚持用户确认后再真实写入，避免 AI 编造完成、误删数据或越权操作。它可以建议和编排，但关键动作需要你确认。'
   },
   {
@@ -181,7 +181,7 @@ const loopSteps = [
   '整理判断',
   '计划编辑',
   '安排执行',
-  'Mentor-X 判断',
+  '小安 判断',
   '习惯 / 专注 / 学习',
   '复盘沉淀',
   '洞察趋势'
@@ -204,9 +204,9 @@ const quickStart = [
   },
   {
     index: '03',
-    title: '配置 Mentor-X',
-    description: 'Mentor-X 不是模型本身。配置模型引擎后，它会把上下文、记忆、决策规则和确认执行网关编排起来。',
-    action: '配置 Mentor-X',
+    title: '配置 小安',
+    description: '小安 不是模型本身。配置模型引擎后，它会把上下文、记忆、决策规则和确认执行网关编排起来。',
+    action: '配置 小安',
     to: '/profile/ai-providers'
   },
   {
@@ -285,35 +285,35 @@ const guideSections = [
         points: ['把计划块安排到今日', '从今日时间线完成或跳过', '手机端会优先保留正文可读性']
       },
       {
-        title: 'Mentor-X 工作区',
-        description: '计划页只保留一个 Mentor-X 工作区，问答、生图、生视频都在右侧或手机底部工作区处理。',
+        title: '小安 工作区',
+        description: '计划页只保留一个 小安 工作区，问答、生图、生视频都在右侧或手机底部工作区处理。',
         points: ['文本结果先预览再写入', '生成图片可插入图片块', '生成视频可插入视频块', '未配置模型引擎时不会请求远程']
       }
     ]
   },
   {
     id: 'ai',
-    title: 'Mentor-X 智能体',
+    title: '小安',
     kicker: 'Agent',
-    description: 'Mentor-X 是习知里的个人工作流智能体，不替代模型，而是把模型、上下文、记忆、决策规则和真实执行动作编排成每天可用的行动系统。',
+    description: '小安 是习知里的个人工作流智能体，不替代模型，而是把模型、上下文、记忆、决策规则和真实执行动作编排成每天可用的行动系统。',
     links: [
-      { label: 'Mentor-X 模型引擎', to: '/profile/ai-providers' }
+      { label: '小安 模型引擎', to: '/profile/ai-providers' }
     ],
     features: [
       {
         title: '五层架构',
-        description: '模型引擎只负责推理，Mentor-X 的灵魂来自产品自己的工作流内核。',
+        description: '模型引擎只负责推理，小安 的灵魂来自产品自己的工作流内核。',
         points: ['模型引擎层：接入外部模型', 'Prompt 核心层：定义角色、边界和输出协议', '用户记忆层：读取偏好、模式和风险', '决策策略层：遵守你的长期原则', '工作流执行层：生成待确认动作并由后端真实写入']
       },
       {
         title: '确认执行',
-        description: 'Mentor-X 可以提出动作，但不会越过你直接写入。每张动作卡会显示建议理由、上下文信号和执行状态。',
+        description: '小安 可以提出动作，但不会越过你直接写入。每张动作卡会显示建议理由、上下文信号和执行状态。',
         points: ['安排到今天', '开始专注', '完成今日块', '收集转计划', '保存复盘']
       },
       {
         title: '模型引擎配置',
-        description: '在我的页面配置 Base URL、协议、模型和 Key。默认模型引擎会被计划、今日、学习和 Mentor-X 工作区共用。',
-        points: ['支持 Responses API', '支持 Chat Completions', '模型列表在配置中心刷新', '未配置时提示需要配置 Mentor-X 模型引擎']
+        description: '在我的页面配置 Base URL、协议、模型和 Key。默认模型引擎会被计划、今日、学习和 小安 工作区共用。',
+        points: ['支持 Responses API', '支持 Chat Completions', '模型列表在配置中心刷新', '未配置时提示需要配置 小安 模型引擎']
       }
     ]
   },
@@ -412,8 +412,8 @@ const guideSections = [
       },
       {
         title: '移动端编辑',
-        description: '计划页手机端优先保证文档可读，Mentor-X 工作区以底部面板出现。',
-        points: ['正文优先显示', 'Mentor-X 不覆盖底部按钮', '收集箱在手机端同样可快速整理']
+        description: '计划页手机端优先保证文档可读，小安 工作区以底部面板出现。',
+        points: ['正文优先显示', '小安 不覆盖底部按钮', '收集箱在手机端同样可快速整理']
       }
     ]
   }

@@ -1,12 +1,12 @@
 <template>
-  <AppLayout title="Mentor-X 模型引擎配置" show-back-button>
+  <AppLayout title="小安 模型引擎配置" show-back-button>
     <div class="ai-provider-page">
       <section class="provider-hero">
         <div class="hero-copy">
-          <p class="eyebrow">Mentor-X Engine Console</p>
-          <h1>配置 Mentor-X 的外部模型引擎</h1>
+          <p class="eyebrow">XIAOAN ENGINE</p>
+          <h1>配置 小安 的外部模型引擎</h1>
           <p>
-            Mentor-X 不等于某个模型。你可以接入官方 API 或 OpenAI 兼容中转，推理交给模型，
+            小安 不等于某个模型。你可以接入官方 API 或 OpenAI 兼容中转，推理交给模型，
             Prompt、上下文、决策规则和确认执行闭环由 HabitLearner 自己掌控。
           </p>
         </div>
@@ -16,7 +16,7 @@
           </span>
           <strong>{{ aiDefaultProvider?.name || '没有默认模型引擎' }}</strong>
           <small>
-            {{ aiDefaultProvider ? `${getProtocolLabel(aiDefaultProvider.protocol)} · ${aiDefaultProvider.model}` : '配置默认模型引擎后，Mentor-X 才会发起推理请求。' }}
+            {{ aiDefaultProvider ? `${getProtocolLabel(aiDefaultProvider.protocol)} · ${aiDefaultProvider.model}` : '配置默认模型引擎后，小安 才会发起推理请求。' }}
           </small>
         </div>
       </section>
@@ -143,8 +143,8 @@
             <label class="check-card">
               <input v-model="aiProviderForm.is_default" type="checkbox" />
               <span>
-                <strong>设为默认 Mentor-X 模型引擎</strong>
-                <small>默认模型引擎会被今日页、计划页和 Mentor-X 工作流编排优先使用。</small>
+                <strong>设为默认 小安 模型引擎</strong>
+                <small>默认模型引擎会被今日页、计划页和 小安 工作流编排优先使用。</small>
               </span>
             </label>
           </div>
@@ -202,8 +202,8 @@
           </div>
 
           <div v-else class="empty-state">
-            <strong>尚未配置 Mentor-X 能力</strong>
-            <p>先新增一个模型引擎，设为默认后再回到 Mentor-X 能力入口测试。</p>
+            <strong>尚未配置 小安 能力</strong>
+            <p>先新增一个模型引擎，设为默认后再回到 小安 能力入口测试。</p>
           </div>
 
           <div v-if="lastDebugInfo" class="debug-card">

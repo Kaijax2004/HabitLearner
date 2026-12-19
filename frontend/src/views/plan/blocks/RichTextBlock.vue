@@ -10,7 +10,7 @@
       <button type="button" class="rich-text-toolbar-btn strike" :class="{ active: editor?.isActive('strike') }" title="删除线" @mousedown.prevent="toggle('strike')">S</button>
       <button type="button" class="rich-text-toolbar-btn" :class="{ active: editor?.isActive('highlight') }" title="高亮" @mousedown.prevent="toggle('highlight')">H</button>
       <button type="button" class="rich-text-toolbar-btn" :class="{ active: editor?.isActive('link') }" title="链接" @mousedown.prevent="setLink">Link</button>
-      <button type="button" class="rich-text-toolbar-btn" title="AI 助手" @mousedown.prevent="emit('open-ai')">AI</button>
+      <button type="button" class="rich-text-toolbar-btn" title="小安" @mousedown.prevent="emit('open-ai')">AI</button>
     </div>
 
     <div

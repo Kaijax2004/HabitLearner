@@ -51,7 +51,7 @@ const mapMediaError = (error) => {
   if (message === 'image_requires_reference_image') return createMediaError('image_requires_reference_image', '请先上传参考图，再执行图生图或多图合成。', 400);
   if (/unsupported|not support|不支持/i.test(message)) return createMediaError('AI_CAPABILITY_UNSUPPORTED', '当前模型引擎不支持此媒体能力，请在模型引擎配置中设置对应端点或更换供应商。', 422, { upstreamMessage: message });
   if (/rate limit|too many requests|请求频繁/i.test(message)) return createMediaError('AI_RATE_LIMITED', '模型引擎请求过于频繁，请稍后重试。', statusCode || 429, { upstreamMessage: message });
-  if (/quota|balance|billing|insufficient/i.test(message)) return createMediaError('AI_QUOTA_EXCEEDED', '当前 Mentor-X 模型引擎额度或模型权限不足。', statusCode || 402, { upstreamMessage: message });
+  if (/quota|balance|billing|insufficient/i.test(message)) return createMediaError('AI_QUOTA_EXCEEDED', '当前 小安 模型引擎额度或模型权限不足。', statusCode || 402, { upstreamMessage: message });
   if (/timeout|timed out|aborted/i.test(message)) return createMediaError('AI_PROVIDER_TIMEOUT', 'AI 媒体请求超时，请稍后重试。', statusCode || 504, { upstreamMessage: message });
   if (/network|fetch failed|socket|ECONN|ENOTFOUND/i.test(message)) return createMediaError('AI_PROVIDER_NETWORK_ERROR', 'AI 媒体供应商暂时不可达，请检查网络和 Base URL。', statusCode || 502, { upstreamMessage: message });
   return createMediaError(error?.code || 'AI_MEDIA_REQUEST_FAILED', message || 'AI 媒体服务暂时不可用。', statusCode || 502, { upstreamMessage: message });

@@ -236,7 +236,7 @@
         :style="{ top: `${inlineAiToolbar.top}px`, left: `${inlineAiToolbar.left}px` }"
       >
         <button
-          v-for="action in [{ label: 'AI' }]"
+          v-for="action in [{ label: '小安' }]"
           :key="`toolbar-workspace-${action.label}`"
           type="button"
           class="inline-ai-toolbar-btn"
@@ -311,7 +311,7 @@
         <button
           type="button"
           class="inline-ai-toolbar-primary"
-          title="AI"
+          title="小安"
           @mousedown.prevent="applyInlineFormat('ai')"
         >
           AI
@@ -817,13 +817,13 @@ const applyAiModelOptions = (items = []) => {
 
 const loadAiModelsFallback = async () => {
   const providersResponse = await listAiProviders()
-  if (!providersResponse?.success) throw new Error(providersResponse?.error || 'Mentor-X 模型引擎配置读取失败')
+  if (!providersResponse?.success) throw new Error(providersResponse?.error || '小安 模型引擎配置读取失败')
   const providers = Array.isArray(providersResponse.data?.providers) ? providersResponse.data.providers : []
   const providerId = workspaceAiStore.hasExplicitSelection ? String(workspaceAiStore.normalizedSelectedProviderId) : ''
   const provider = providerId
     ? providers.find((item) => String(item.id) === providerId && item.status === 'active')
     : providers.find((item) => item.is_default && item.status === 'active') || providers.find((item) => item.status === 'active')
-  if (!provider?.id) throw new Error('尚未配置 Mentor-X 的模型引擎')
+  if (!provider?.id) throw new Error('尚未配置 小安 的模型引擎')
   const response = await listAiProviderModels({ id: provider.id })
   if (!response?.success) throw new Error(response?.error || '模型列表获取失败')
   workspaceAiStore.setModelOptions?.(response.data?.models || [], provider.id)
@@ -1548,7 +1548,7 @@ const scheduledPlanBlockIds = computed(() => new Set(
     .map((item) => String(item.plan_block_id || item.planBlockId))
 ))
 // Editor blocks are WorkspaceBlocks; ScheduleBlock.plan_block_id references the
-// mirrored PlanBlock, whose id is block.legacy_block_id (Mentor-X already uses
+// mirrored PlanBlock, whose id is block.legacy_block_id (小安 already uses
 // true PlanBlock ids, which is why only the manual entry failed).
 const getPlanBlockId = (block) => block?.legacy_block_id || (editorPageId.value ? null : block?.id || null)
 const NON_SCHEDULABLE_TYPES = new Set(['divider', 'toc', 'breadcrumb', 'button', 'embed', 'image', 'video', 'audio', 'file', 'bookmark', 'equation', 'formula', 'synced_block', 'link_page', 'template_button'])
@@ -2256,7 +2256,7 @@ const runAiWorkspaceChat = async () => {
         id: `assistant-error-${Date.now()}`,
         role: 'assistant',
         content: response?.code === 'AI_NOT_CONFIGURED'
-          ? '尚未配置 Mentor-X 能力，请先到“我的 / Mentor-X 模型引擎配置”中完成配置。'
+          ? '尚未配置 小安 能力，请先到“我的 / 小安 模型引擎配置”中完成配置。'
           : getAiFailureDescription(response)
       })
       return
@@ -2288,7 +2288,7 @@ const runAiWorkspaceChat = async () => {
       aiChatMessages.value.push({
         id: `assistant-error-${Date.now()}`,
         role: 'assistant',
-        content: error.message || 'Mentor-X 工作区暂时无法连接。',
+        content: error.message || '小安 工作区暂时无法连接。',
         createdAt: new Date().toISOString(),
         source: 'error'
       })
@@ -2568,8 +2568,8 @@ const getAiFailureDescription = (res) => {
   ].filter(Boolean)
   const debugText = debugParts.length ? `（${debugParts.join(' · ')}）` : ''
 
-  if (res?.code === 'AI_NOT_CONFIGURED') return '尚未配置 Mentor-X 能力，请先到“我的 / Mentor-X 模型引擎配置”中添加并设为默认。'
-  if (res?.code === 'AI_PROVIDER_NOT_FOUND') return '当前选择的 Mentor-X 模型引擎不存在或已停用，请回到 Mentor-X 模型引擎配置重新设置默认模型引擎。'
+  if (res?.code === 'AI_NOT_CONFIGURED') return '尚未配置 小安 能力，请先到“我的 / 小安 模型引擎配置”中添加并设为默认。'
+  if (res?.code === 'AI_PROVIDER_NOT_FOUND') return '当前选择的 小安 模型引擎不存在或已停用，请回到 小安 模型引擎配置重新设置默认模型引擎。'
   if (res?.code === 404) return `模型引擎接口不存在，请检查 Base URL 是否只填到 /v1，协议是否选对。${debugText}`
   if (res?.code === 401 || res?.code === 403) return `API Key 无效、权限不足或模型无权访问，请检查 Key 与模型名。${debugText}`
   if (res?.code === 402) return `当前API Key 额度不足或账户不可用，请检查模型引擎余额与计费状态。${debugText}`

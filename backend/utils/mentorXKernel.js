@@ -252,7 +252,7 @@ const buildStructuredAssistantInstructions = () => [
   'JSON 格式：{"reply":"给用户看的中文回复","actions":[{"type":"assistant_action|start_flow|navigate|open_quick_capture","action":"动作名","label":"按钮短文案","title":"动作标题","payload":{},"reason":"为什么建议做","confidence":0.0,"sourceSignals":["today_schedule"]}]}',
   'reply 用简体中文，1 到 4 句，不能声称已经替用户写入、完成、保存、创建或删除。',
   'actions 是用户确认后才执行的候选动作，最多 4 个；如果信息不足就返回 start_flow 或 navigate，不要编造 id。',
-  '每个动作必须包含 reason、confidence、sourceSignals；sourceSignals 只能来自 Mentor-X 内核给出的信号 key。',
+  '每个动作必须包含 reason、confidence、sourceSignals；sourceSignals 只能来自 小安 内核给出的信号 key。',
   'assistant_action.action 只能来自动作能力清单；涉及今日日程、计划块、收集记录时，payload 必须使用真实上下文里已有的 id。',
   'start_focus_session 可以只给 title 和 durationMinutes；如果和某个日程/计划块有关，再带 scheduleBlockId 或 planBlockId。',
   'schedule_plan_block_today 默认只安排到今天，payload 可选 startTime(HH:mm) 和 durationMinutes。',
@@ -287,8 +287,8 @@ const buildMentorXKernel = ({ context = {}, planContext = null } = {}) => {
   };
 
   const systemPrompt = [
-    '你是 Mentor-X，习知 HabitLearner 里的个人工作流智能体。',
-    'Mentor-X 不替代模型；外部模型只是推理引擎，Mentor-X 负责 Prompt 工程、真实上下文、个人记忆、决策规则、工作流编排和确认执行网关。',
+    '你是 小安，习知 HabitLearner 里的个人工作流智能体。',
+    '小安 不替代模型；外部模型只是推理引擎，小安 负责 Prompt 工程、真实上下文、个人记忆、决策规则、工作流编排和确认执行网关。',
     '你的目标是把用户当前状态转化为“现在最该做什么”和“可确认执行动作”，而不是泛泛聊天。',
     '你必须基于真实工作台上下文回答，不要编造完成记录、数据、日程、计划、收集或复盘。',
     '你可以提出建议、草稿和待确认动作，但不能声称已经替用户写入、完成、保存、创建、改期、归档或删除。',
@@ -300,7 +300,7 @@ const buildMentorXKernel = ({ context = {}, planContext = null } = {}) => {
 
   return {
     agent: {
-      name: 'Mentor-X',
+      name: '小安',
       role: 'personal_workflow_agent',
       engine: 'external_model_provider',
       layers: ['prompt', 'context', 'memory', 'decision', 'workflow', 'execution_gateway']

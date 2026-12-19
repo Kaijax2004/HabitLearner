@@ -9,7 +9,7 @@ const DEFAULT_TIMEOUT_MS = Math.max(Number(process.env.AI_PROVIDER_TIMEOUT_MS ||
 const AI_NOT_CONFIGURED_CODE = 'AI_NOT_CONFIGURED';
 
 const PROVIDER_TYPES = [
-  { value: 'openai_compatible', label: '官方 API', description: '使用官方 API Key，作为 Mentor-X 的模型引擎。' },
+  { value: 'openai_compatible', label: '官方 API', description: '使用官方 API Key，作为 小安 的模型引擎。' },
   { value: 'custom', label: '纯 API / 中转 API', description: '自定义 Base URL、模型和上游协议。' },
   { value: 'agnes', label: 'Agnes 媒体供应商', description: '用户自行配置 Agnes Key 后，可用于生图和生视频。' }
 ];
@@ -82,14 +82,14 @@ const CONFIG_PROFILES = [
 ];
 
 const createAiNotConfiguredError = () => {
-  const error = new Error('尚未配置 Mentor-X 模型引擎。');
+  const error = new Error('尚未配置 小安 模型引擎。');
   error.statusCode = 428;
   error.code = AI_NOT_CONFIGURED_CODE;
   return error;
 };
 
 const createProviderNotFoundError = () => {
-  const error = new Error('Mentor-X 模型引擎配置不存在或已停用。');
+  const error = new Error('小安 模型引擎配置不存在或已停用。');
   error.statusCode = 404;
   error.code = 'AI_PROVIDER_NOT_FOUND';
   return error;
@@ -423,14 +423,14 @@ const mapProviderError = (error, provider) => {
 
   const message = String(error?.message || error || '').trim();
   const statusCode = Number(error?.statusCode || error?.status || 0);
-  const mapped = new Error(message || 'Mentor-X 模型引擎暂时不可用，请稍后重试。');
+  const mapped = new Error(message || '小安 模型引擎暂时不可用，请稍后重试。');
   mapped.statusCode = statusCode || 502;
   mapped.code = error?.code || mapped.statusCode;
   mapped.provider = sanitizeProvider(provider);
   mapped.upstreamMessage = message;
 
   if (/rate limit|too many requests|请求频繁|频繁/i.test(message)) {
-    mapped.message = 'Mentor-X 模型引擎请求过于频繁，请稍后再试，或切换到自己的 API Key。';
+    mapped.message = '小安 模型引擎请求过于频繁，请稍后再试，或切换到自己的 API Key。';
     mapped.statusCode = statusCode || 429;
   } else if (/quota|balance|billing|insufficient/i.test(message)) {
     mapped.message = '当前 API Key 额度不足或账户不可用，请检查供应商余额与模型权限。';
@@ -439,10 +439,10 @@ const mapProviderError = (error, provider) => {
     mapped.message = 'API Key 无效或无权访问该模型，请检查 Key、模型名和供应商权限。';
     mapped.statusCode = statusCode || 401;
   } else if (/timeout|aborted|timed out/i.test(message)) {
-    mapped.message = 'Mentor-X 模型引擎请求超时，请稍后重试，或切换更稳定的供应商。';
+    mapped.message = '小安 模型引擎请求超时，请稍后重试，或切换更稳定的供应商。';
     mapped.statusCode = statusCode || 504;
   } else if (/fetch failed|network|ECONN|ENOTFOUND|socket/i.test(message)) {
-    mapped.message = 'Mentor-X 模型引擎暂时不可达，请检查后端网络、Base URL 或供应商状态。';
+    mapped.message = '小安 模型引擎暂时不可达，请检查后端网络、Base URL 或供应商状态。';
     mapped.statusCode = statusCode || 502;
   }
 
@@ -604,7 +604,7 @@ const requestChatCompletion = async ({
 }) => {
   const provider = await resolveActiveProvider(userId, providerId);
   if (!provider.apiKey) {
-    const error = new Error('当前 Mentor-X 模型引擎未配置 API Key。');
+    const error = new Error('当前 小安 模型引擎未配置 API Key。');
     error.statusCode = 503;
     error.code = 'AI_PROVIDER_KEY_MISSING';
     error.provider = sanitizeProvider(provider);
@@ -613,7 +613,7 @@ const requestChatCompletion = async ({
 
   const selectedModel = String(model || provider.model || '').trim();
   if (!selectedModel) {
-    const error = new Error('当前 Mentor-X 模型引擎尚未选择模型。');
+    const error = new Error('当前 小安 模型引擎尚未选择模型。');
     error.statusCode = 422;
     error.code = 'AI_MODEL_NOT_CONFIGURED';
     error.provider = sanitizeProvider(provider);
@@ -666,14 +666,14 @@ const requestProviderJson = async ({
 }) => {
   const provider = await resolveActiveProvider(userId, providerId);
   if (!provider.apiKey) {
-    const error = new Error('当前 Mentor-X 模型引擎未配置 API Key。');
+    const error = new Error('当前 小安 模型引擎未配置 API Key。');
     error.statusCode = 503;
     error.code = 'AI_PROVIDER_KEY_MISSING';
     error.provider = sanitizeProvider(provider);
     throw error;
   }
   if (!provider.base_url) {
-    const error = new Error('Mentor-X 模型引擎 Base URL 不能为空。');
+    const error = new Error('小安 模型引擎 Base URL 不能为空。');
     error.statusCode = 400;
     error.code = 'AI_PROVIDER_BASE_URL_MISSING';
     error.provider = sanitizeProvider(provider);
@@ -745,7 +745,7 @@ const requestProviderJson = async ({
 };
 const requestProviderModels = async (provider) => {
   if (!provider?.apiKey) {
-    const error = new Error('当前 Mentor-X 模型引擎未配置 API Key。');
+    const error = new Error('当前 小安 模型引擎未配置 API Key。');
     error.statusCode = 503;
     error.code = 'AI_PROVIDER_KEY_MISSING';
     error.provider = sanitizeProvider(provider);
@@ -822,7 +822,7 @@ const upsertProvider = async (userId, body = {}) => {
   if (body.id) {
     const record = await WorkspaceAiProvider.findOne({ where: { id: body.id, user_id: userId } });
     if (!record) {
-      const error = new Error('Mentor-X 模型引擎配置不存在。');
+      const error = new Error('小安 模型引擎配置不存在。');
       error.statusCode = 404;
       throw error;
     }

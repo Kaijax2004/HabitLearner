@@ -2,7 +2,7 @@
   <aside v-if="aiPanel.show" class="ai-panel ai-workspace-inline" @click.stop @mousedown.stop>
     <div class="ai-panel-header">
             <div>
-              <div class="text-lg font-semibold text-zinc-950 dark:text-white">Mentor-X 工作区</div>
+              <div class="text-lg font-semibold text-zinc-950 dark:text-white">小安 工作区</div>
               <p class="mt-1 text-sm text-muted-foreground">问答、图片和视频统一在这里处理，结果可以插入当前计划。</p>
             </div>
             <div class="flex items-center gap-2">
@@ -86,9 +86,9 @@
             </div>
             <div class="ai-chat-messages">
               <div v-if="!aiChatMessages.length" class="ai-chat-welcome">
-                <div class="ai-chat-avatar">AI</div>
+                <div class="ai-chat-avatar">安</div>
                 <h3>这份计划接下来怎么推进？</h3>
-                <p>可以询问当前计划、拆解下一步、检查风险，或让 AI 帮你整理执行顺序。</p>
+                <p>可以询问当前计划、拆解下一步、检查风险，或让小安帮你整理执行顺序。</p>
                 <div class="ai-chat-suggestions">
                   <button type="button" @click="setChatPrompt('帮我找出当前计划最重要的下一步')">找出下一步</button>
                   <button type="button" @click="setChatPrompt('帮我检查当前计划的风险和遗漏')">检查风险</button>
@@ -100,7 +100,7 @@
                 class="ai-chat-message"
                 :class="message.role === 'user' ? 'ai-chat-message-user' : 'ai-chat-message-assistant'"
               >
-                <div class="ai-chat-message-role">{{ message.role === 'user' ? '你' : 'AI' }}</div>
+                <div class="ai-chat-message-role">{{ message.role === 'user' ? '你' : '小安' }}</div>
                 <div class="ai-chat-message-content">{{ message.content }}</div>
                 <div v-if="message.actions?.length" class="ai-chat-actions">
                   <button
@@ -126,7 +126,7 @@
                 </div>
               </div>
               <div v-if="aiChatLoading" class="ai-chat-message ai-chat-message-assistant">
-                <div class="ai-chat-message-role">AI</div>
+                <div class="ai-chat-message-role">小安</div>
                 <div class="ai-chat-typing">正在思考...</div>
               </div>
             </div>

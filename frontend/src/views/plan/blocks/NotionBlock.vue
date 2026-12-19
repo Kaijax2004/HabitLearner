@@ -28,7 +28,7 @@
       </template>
       <template v-else>
         <button type="button" title="链接 Ctrl+K" @click="format('link')">Link</button>
-        <button type="button" title="AI 助手" @click="emit('open-ai')">AI</button>
+        <button type="button" title="小安" @click="emit('open-ai')">AI</button>
       </template>
     </div>
 

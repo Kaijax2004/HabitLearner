@@ -2,7 +2,7 @@
   <div class="ai-composer" @keydown.escape.stop="$emit('close')" @keydown.ctrl.enter.prevent="acceptDefault" @keydown.meta.enter.prevent="acceptDefault">
     <div class="ai-composer-head">
       <div>
-        <div class="ai-composer-title">AI 助手</div>
+        <div class="ai-composer-title">小安</div>
         <div class="ai-composer-context">
           {{ context?.hasSelection ? '当前选中文本' : '当前块内容' }} · {{ contextPreview }}
         </div>

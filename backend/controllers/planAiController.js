@@ -580,7 +580,7 @@ exports.image = async (req, res) => {
     const provider = await resolveActiveProvider(req.userId, requestPayload.providerId);
     requestPayload.model = requestPayload.model || provider.model;
     if (!requestPayload.model) {
-      const error = new Error('当前 Mentor-X 模型引擎尚未选择模型。');
+      const error = new Error('当前 小安 模型引擎尚未选择模型。');
       error.statusCode = 422;
       error.code = 'AI_MODEL_NOT_CONFIGURED';
       error.provider = provider;

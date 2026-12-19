@@ -465,7 +465,7 @@ const primaryDashboardAction = computed(() => {
 
 const todayAiStatusText = computed(() => {
   if (todayAiLoading.value) return '正在读取当前工作台数据'
-  if (todayAiErrorCode.value === 'AI_NOT_CONFIGURED') return '尚未配置 Mentor-X 能力'
+  if (todayAiErrorCode.value === 'AI_NOT_CONFIGURED') return '尚未配置 小安 能力'
   if (todayAiErrorMessage.value) return todayAiErrorMessage.value
   if (todayAiRemoteAdvice.value?.source) return '已生成供应商建议'
   return '点击后按当前模型引擎配置生成'
@@ -473,10 +473,10 @@ const todayAiStatusText = computed(() => {
 
 const normalizeMentorXError = (value) => {
   const message = String(value || '').trim()
-  if (!message) return 'Mentor-X 建议生成失败'
+  if (!message) return '小安 建议生成失败'
   const unreadableCount = (message.match(/\uFFFD/g) || []).length
   if (unreadableCount >= 3 || unreadableCount / Math.max(message.length, 1) > 0.02) {
-    return '模型返回了不可读内容，请检查 Mentor-X 模型引擎的协议和响应格式配置。'
+    return '模型返回了不可读内容，请检查 小安 模型引擎的协议和响应格式配置。'
   }
   return message
 }

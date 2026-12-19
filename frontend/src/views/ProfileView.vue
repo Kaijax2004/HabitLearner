@@ -195,8 +195,8 @@
           <BaseCard>
             <div class="profile-section-head">
               <div>
-                <p class="profile-kicker">Mentor-X Core</p>
-                <h3>Mentor-X 智能体配置</h3>
+                <p class="profile-kicker">XIAOAN</p>
+                <h3>小安配置</h3>
               </div>
               <span :class="['summary-badge', aiProviderStatus === 'configured' ? 'summary-badge-success' : 'summary-badge-warn']">
                 {{ aiProviderStatusLabel }}
@@ -641,13 +641,13 @@
 
     <div v-if="showAiProviderModal" class="modal-overlay" @click.self="closeAiProviderModal">
       <div class="modal-card ai-provider-modal">
-        <ModalHeader title="Mentor-X 智能体配置" @close="closeAiProviderModal" />
+        <ModalHeader title="小安配置" @close="closeAiProviderModal" />
         <div class="ai-provider-shell">
           <section class="ai-provider-hero">
             <div>
               <p class="ai-provider-kicker">Provider Console</p>
               <h3>管理外部模型引擎、协议、Key 与模型</h3>
-              <p>Mentor-X 默认不启用。你可以接入官方 API 或纯 API / 中转 API，外部模型负责推理，HabitLearner 负责 Prompt、上下文、决策规则和确认执行闭环。</p>
+              <p>小安 默认不启用。你可以接入官方 API 或纯 API / 中转 API，外部模型负责推理，HabitLearner 负责 Prompt、上下文、决策规则和确认执行闭环。</p>
             </div>
             <span :class="['summary-badge', aiProviderStatus === 'configured' ? 'summary-badge-success' : 'summary-badge-warn']">
               {{ aiProviderStatusLabel }}
@@ -748,7 +748,7 @@
                 <div class="ai-provider-final-row">
                   <label class="option-row">
                     <input v-model="aiProviderForm.is_default" type="checkbox" />
-                    <span>设为默认 Mentor-X 模型引擎</span>
+                    <span>设为默认 小安 模型引擎</span>
                   </label>
                   <div class="ai-provider-risk-note">
                     Key 会加密存储在服务器。请不要填写你不愿托管到当前部署环境的高权限 Key。
@@ -804,8 +804,8 @@
               </div>
 
               <div v-else class="ai-provider-empty">
-                <div class="text-base font-medium text-zinc-950 dark:text-white">尚未配置 Mentor-X 能力</div>
-                <p class="mt-2 text-sm leading-6 text-muted-foreground">保存并启用默认模型引擎后，Mentor-X 才会开始请求远程模型。</p>
+                <div class="text-base font-medium text-zinc-950 dark:text-white">尚未配置 小安 能力</div>
+                <p class="mt-2 text-sm leading-6 text-muted-foreground">保存并启用默认模型引擎后，小安 才会开始请求远程模型。</p>
               </div>
             </section>
           </div>
@@ -1594,10 +1594,10 @@ const aiProviderStatusLabel = computed(() => (
 
 const aiProviderSummary = computed(() => {
   if (!aiDefaultProvider.value) {
-    return 'Mentor-X 默认不启用。配置模型引擎并设为默认后，Mentor-X 会在今日、计划、内容和媒体生成场景中调用远程模型。'
+    return '小安 默认不启用。配置模型引擎并设为默认后，小安 会在今日、计划、内容和媒体生成场景中调用远程模型。'
   }
 
-  return `${aiDefaultProvider.value.name} 正作为默认 Mentor-X 模型引擎，协议为 ${getProtocolLabel(aiDefaultProvider.value.protocol)}，模型为 ${aiDefaultProvider.value.model || '未填写'}。`
+  return `${aiDefaultProvider.value.name} 正作为默认 小安 模型引擎，协议为 ${getProtocolLabel(aiDefaultProvider.value.protocol)}，模型为 ${aiDefaultProvider.value.model || '未填写'}。`
 })
 
 const aiModelPlaceholder = computed(() => (

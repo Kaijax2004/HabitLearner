@@ -53,7 +53,7 @@ const listProviders = async (req, res, next) => {
         status: defaultProvider ? 'configured' : 'not_configured',
         catalog: providerCatalog()
       },
-      message: 'Mentor-X 模型引擎配置获取成功',
+      message: '小安 模型引擎配置获取成功',
       code: 200
     });
   } catch (error) {
@@ -100,7 +100,7 @@ const deleteProvider = async (req, res, next) => {
   try {
     const provider = await WorkspaceAiProvider.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!provider) {
-      return res.status(404).json({ success: false, error: 'Mentor-X 模型引擎配置不存在。', code: 404 });
+      return res.status(404).json({ success: false, error: '小安 模型引擎配置不存在。', code: 404 });
     }
 
     const before = sanitizeProvider(provider);
@@ -131,7 +131,7 @@ const deleteProvider = async (req, res, next) => {
 const testProvider = async (req, res) => {
   const providerId = Number(req.params.id);
   if (!Number.isInteger(providerId) || providerId <= 0) {
-    return res.status(404).json({ success: false, error: 'Mentor-X 模型引擎配置不存在。', code: 404 });
+    return res.status(404).json({ success: false, error: '小安 模型引擎配置不存在。', code: 404 });
   }
 
   try {
