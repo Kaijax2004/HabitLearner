@@ -221,7 +221,7 @@ const loadList = async () => {
 }
 const loadChat = async (incremental = false) => {
   if (!activeId.value) return
-  const since = incremental && messages.value.length ? messages.value[messages.value.length - 1].id : null
+  const since = incremental ? ([...messages.value].reverse().find((m) => typeof m.id === 'number')?.id ?? null) : null
   const r = await getMessages(activeId.value, since ? { since_id: since } : { limit: 50 }).catch(() => null)
   if (!r?.success) return
   active.value = { ...active.value, ...r.data.conversation }
@@ -233,14 +233,14 @@ const loadChat = async (incremental = false) => {
     scrollBottom()
   }
   const last = messages.value[messages.value.length - 1]
-  if (last) await readConversation(activeId.value, last.id).catch(() => null)
+  if (last && typeof last.id === 'number') readConversation(activeId.value, last.id).catch(() => null)
 }
 const openChat = async (conv) => {
   activeId.value = conv.id
   active.value = conv
   messages.value = []
   await loadChat()
-  await loadList()
+  loadList()
 }
 const startChat = async (friend) => {
   const r = await openConversation(friend.userId)
@@ -249,11 +249,24 @@ const startChat = async (friend) => {
   await openChat(r.data)
 }
 const send = async (payload) => {
+  // 乐观上屏：文本/戳先本地显示，服务端返回后替换，失败撤下
+  const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const optimistic = payload.kind === 'text'
+    ? { id: tempId, kind: 'text', body: payload.body, isMine: true, createdAt: new Date().toISOString() }
+    : payload.kind === 'poke'
+      ? { id: tempId, kind: 'poke', presetText: '加油', isMine: true, createdAt: new Date().toISOString() }
+      : null
+  if (optimistic) { messages.value = [...messages.value, optimistic]; scrollBottom() }
   sending.value = true
   try {
-    const r = await sendMessage(activeId.value, { ...payload, clientMsgId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` })
-    if (!r?.success) { toast.error(r?.error || '发送失败'); return false }
-    messages.value = [...messages.value, r.data]
+    const r = await sendMessage(activeId.value, { ...payload, clientMsgId: tempId })
+    if (!r?.success) {
+      if (optimistic) messages.value = messages.value.filter((m) => m.id !== tempId)
+      toast.error(r?.error || '发送失败'); return false
+    }
+    messages.value = optimistic
+      ? messages.value.map((m) => (m.id === tempId ? r.data : m))
+      : [...messages.value, r.data]
     scrollBottom()
     loadList()
     return true
@@ -418,8 +431,8 @@ onMounted(async () => {
     myShares.value = (shareR.value.data || []).filter((s) => s.isMine).slice(0, 10)
   }
   // 轮询一期：列表 15s、打开的私聊 4s，页面不可见暂停
-  listTimer = setInterval(() => { if (!document.hidden) loadList() }, 15000)
-  chatTimer = setInterval(() => { if (!document.hidden && activeId.value) loadChat(true) }, 4000)
+  listTimer = setInterval(() => { if (!document.hidden) loadList() }, 5000)
+  chatTimer = setInterval(() => { if (!document.hidden && activeId.value) loadChat(true) }, 1500)
 })
 onBeforeUnmount(() => {
   clearInterval(listTimer); clearInterval(chatTimer)

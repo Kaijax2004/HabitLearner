@@ -403,20 +403,22 @@ exports.getOverview = h(async (req, res) => {
     iFollow: followingSet.has(uid),
     followsMe: followerSet.has(uid)
   });
-  const friends = [];
-  for (const fid of fids) friends.push({ ...(await friendSummary(me, fid, userMap)), isMutual: true, iFollow: true, followsMe: true });
-
-  const rooms = [];
-  if (myRooms.length) {
-    const roomRows = await Room.findAll({
-      where: { id: { [Op.in]: myRooms.map((m) => m.room_id) }, status: 'active' }
-    });
-    for (const room of roomRows) {
-      const memberCount = await RoomMember.count({ where: { room_id: room.id, status: 'active' } });
-      const mine = myRooms.find((m) => m.room_id === room.id);
-      rooms.push({ id: room.id, name: room.name, memberCount, role: mine ? mine.role : 'member' });
-    }
-  }
+  // 性能：好友摘要/房间人数/未读并行，避免串行 N+1 拖慢总览（关注回关后都要拉它）
+  const [friends, rooms, msgUnread] = await Promise.all([
+    Promise.all(fids.map(async (fid) => ({ ...(await friendSummary(me, fid, userMap)), isMutual: true, iFollow: true, followsMe: true }))),
+    (async () => {
+      if (!myRooms.length) return [];
+      const roomRows = await Room.findAll({
+        where: { id: { [Op.in]: myRooms.map((m) => m.room_id) }, status: 'active' }
+      });
+      return Promise.all(roomRows.map(async (room) => {
+        const memberCount = await RoomMember.count({ where: { room_id: room.id, status: 'active' } });
+        const mine = myRooms.find((m) => m.room_id === room.id);
+        return { id: room.id, name: room.name, memberCount, role: mine ? mine.role : 'member' };
+      }));
+    })(),
+    messagesUnreadTotal(me)
+  ]);
   const followRequestPayload = (r, otherKey) => ({
     id: r.id, user: publicUser(userMap.get(r[otherKey])), source: r.source,
     createdAt: r.createdAt, expireAt: r.expire_at
@@ -436,7 +438,7 @@ exports.getOverview = h(async (req, res) => {
     outgoingRequests: outgoing.map((r) => followRequestPayload(r, 'to_id')),
     rooms,
     notificationsUnread: unread,
-    messagesUnread: await messagesUnreadTotal(me),
+    messagesUnread: msgUnread,
     contact: CONTACT
   });
 });

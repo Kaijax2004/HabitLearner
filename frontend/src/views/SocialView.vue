@@ -1223,7 +1223,10 @@ const searchByUsername = async () => {
   searchResult.value = data
 }
 const followSearchResult = async () => {
+  const prevRelation = searchResult.value.relation
+  searchResult.value.relation = prevRelation === 'follower' ? 'mutual' : 'following'
   const data = await run('follow-search', () => followUser({ username: searchResult.value.user.username }))
+  if (data === null && searchResult.value) searchResult.value.relation = prevRelation
   if (data === null) return
   toast.success(data.kind === 'follow_request' ? '已发送关注请求，等对方批准' : (data.relation === 'mutual' ? '已互关，成为好友' : '已关注'))
   searchResult.value = null
@@ -1231,9 +1234,13 @@ const followSearchResult = async () => {
   loadAll()
 }
 const followBack = async (person) => {
+  // 乐观更新：点了立刻变互关，后台刷新校准，失败回滚
+  person.iFollow = true
+  person.isMutual = true
   const data = await run(`follow-${person.userId}`, () => followUser({ userId: person.userId }),
     '已回关，互关成为好友。对方仍只能看到你授权公开的内容')
-  if (data !== null) loadAll()
+  if (data === null) { person.iFollow = false; person.isMutual = false }
+  else loadAll()
 }
 const requestByCode = async () => {
   const data = await run('request-code', () => requestFriend({ code: codeInput.value }))
