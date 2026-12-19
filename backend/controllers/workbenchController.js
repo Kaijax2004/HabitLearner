@@ -5,6 +5,7 @@ const { streaksForCheckIns, checkInTotal, focusMinutesOf } = require('../utils/s
 const { invalidateUserCache } = require('../utils/cache');
 const { generateJson } = require('../utils/aiSupply');
 const { nextAction, parseBool } = require('../utils/loopHelpers');
+const fsrs = require('../utils/fsrs');
 
 const { dayKey, addDays, tzHour } = require('../utils/time'); // 统一 Asia/Shanghai
 const ok = (res, data, message = '成功') => res.json({ success: true, data, message, code: 200 });
@@ -331,16 +332,27 @@ exports.answerReviewCard = async (req, res, next) => {
   try {
     const card = await ReviewCard.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!card) return res.status(404).json({ success: false, error: '复习卡不存在', message: '这张复习卡找不到了，可能已被删除，刷新看看', code: 404 });
-    const correct = parseBool(req.body.correct, false);
+    const grade = fsrs.normalizeGrade(req.body || {});
+    const correct = grade !== 'again';
     // 没到期的卡不能提前刷：重复答会把间隔越拉越长、正确率失真
     if (String(card.next_review_date).slice(0, 10) > dayKey()) {
       return res.status(400).json({ success: false, error: '复习卡未到期', message: `这张卡 ${String(card.next_review_date).slice(0, 10)} 才到期，到期再复习效果最好`, code: 400 });
     }
+    // FSRS-lite：按等级 + 实际间隔 + 历史难度/稳定度调间隔（旧 correct 布尔兼容映射）
+    const today = dayKey();
+    const lastDate = card.last_review_date ? String(card.last_review_date).slice(0, 10) : null;
+    const elapsedDays = lastDate ? Math.max(0, Math.round((new Date(today) - new Date(lastDate)) / 86400000)) : 0;
+    const scheduled = fsrs.schedule(card, grade, elapsedDays);
     card.review_count += 1; if (correct) card.correct_count += 1;
-    // SM-2 简化：答对间隔 ×ease，答错重置 1 天
-    card.interval_days = correct ? Math.max(1, Math.round(card.interval_days * card.ease)) : 1;
-    card.ease = Math.max(1.3, Math.min(2.8, card.ease + (correct ? 0.1 : -0.2)));
-    card.next_review_date = addDays(dayKey(), card.interval_days);
+    card.interval_days = scheduled.interval_days;
+    card.ease = scheduled.ease;
+    card.stability = scheduled.stability;
+    card.difficulty = scheduled.difficulty;
+    card.lapses = scheduled.lapses;
+    card.last_review_date = today;
+    card.review_history = [...(Array.isArray(card.review_history) ? card.review_history : []),
+      { date: today, grade, elapsedDays, interval_days: scheduled.interval_days, stability: scheduled.stability, difficulty: scheduled.difficulty }].slice(-50);
+    card.next_review_date = addDays(today, card.interval_days);
     await card.save();
     // 错题回流：答错自动在明日排一块 15 分钟补强（同卡同日只排一块，重复答不堆块）
     let reinforcement = null;
@@ -357,6 +369,7 @@ exports.answerReviewCard = async (req, res, next) => {
     const remainingDue = await ReviewCard.count({ where: { user_id: req.userId, next_review_date: { [Op.lte]: dayKey() } } }).catch(() => 0);
     ok(res, {
       ...card.toJSON(), remainingDue,
+      scheduling: { grade, stability: card.stability, difficulty: card.difficulty, lapses: card.lapses, interval_days: card.interval_days },
       reinforcement: reinforcement ? { id: reinforcement.id, title: reinforcement.title, scheduled_date: String(reinforcement.scheduled_date).slice(0, 10), duration_minutes: reinforcement.duration_minutes } : null,
       accuracy: card.review_count ? Math.round(card.correct_count / card.review_count * 100) : 0,
       nextAction: remainingDue

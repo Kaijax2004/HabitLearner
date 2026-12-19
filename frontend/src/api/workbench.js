@@ -5,7 +5,7 @@ export const organizeCapture = (id) => api.post(`/workbench/captures/${id}/organ
 export const batchOrganizeCaptures = (ids) => api.post('/workbench/captures/batch-organize', { ids })
 export const batchArchiveCaptures = (items) => api.post('/workspace/captures/batch-archive', { items })
 export const getDueReviewCards = () => api.get('/workbench/review-cards/due')
-export const answerReviewCard = (id, correct) => api.post(`/workbench/review-cards/${id}/answer`, { correct })
+export const answerReviewCard = (id, gradeOrCorrect) => api.post(`/workbench/review-cards/${id}/answer`, typeof gradeOrCorrect === 'string' ? { grade: gradeOrCorrect } : { correct: gradeOrCorrect })
 export const listReviewCards = () => api.get('/workbench/review-cards')
 export const createManualReviewCard = (payload) => api.post('/workbench/review-cards', payload)
 export const updateReviewCard = (id, payload) => api.put(`/workbench/review-cards/${id}`, payload)

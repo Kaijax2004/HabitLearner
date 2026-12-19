@@ -49,8 +49,11 @@ const pagePreview = (blocks = []) => {
 
 const serializeRecord = (page, blocks) => {
   const json = serialize(page);
+  const { _history, ...safeProperties } = json.properties || {};
   return {
     ...json,
+    properties: safeProperties,
+    history_count: Array.isArray(_history) ? _history.length : 0,
     page_type: isPageType(json.page_type) ? json.page_type : 'plan',
     pinned: Boolean(json.pinned),
     updated_at: json.updatedAt || null,
@@ -166,6 +169,29 @@ const loadBlocks = (pageId, transaction) => WorkspaceBlock.findAll({
   order: [['position', 'ASC'], ['id', 'ASC']],
   ...(transaction ? { transaction } : {})
 });
+
+/* 版本历史（P2）：快照存 properties._history，封顶 20 版，每版标题+块（文本/类型/内容）。
+   正文或标题变更前自动留版；回滚前先把当前版也留一份，可再滚回来。 */
+const HISTORY_CAP = 20;
+const snapshotOf = (page, blocks, source) => ({
+  id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  at: new Date().toISOString(),
+  source: source || 'edit',
+  title: page.title,
+  blocks: (blocks || []).slice(0, 500).map((block) => ({
+    type: block.type || 'text',
+    text: blockText(block).slice(0, 4000),
+    content: block.content && typeof block.content === 'object' ? block.content : undefined
+  }))
+});
+const pushHistory = (page, snapshot) => {
+  const history = Array.isArray(page.properties?._history) ? page.properties._history : [];
+  // 与上一版完全相同不重复留版
+  const prev = history[history.length - 1];
+  if (prev && prev.title === snapshot.title
+    && JSON.stringify(prev.blocks) === JSON.stringify(snapshot.blocks)) return;
+  page.properties = { ...(page.properties || {}), _history: [...history, snapshot].slice(-HISTORY_CAP) };
+};
 
 const countsFor = async (userId) => {
   const rows = await WorkspacePage.findAll({
@@ -295,11 +321,15 @@ exports.updateRecord = async (req, res, next) => {
     if (!page || page.status === 'archived') return fail(res, 404, '记录不存在');
 
     await sequelize.transaction(async (transaction) => {
+      if (req.body.title !== undefined || typeof req.body.content === 'string' || Array.isArray(req.body.blocks)) {
+        pushHistory(page, snapshotOf(page, await loadBlocks(page.id, transaction), 'edit'));
+      }
       if (req.body.title !== undefined) page.title = trimText(req.body.title, 255) || '无标题';
       if (req.body.pinned !== undefined) page.pinned = Boolean(req.body.pinned);
       if (req.body.icon !== undefined) page.icon = trimText(req.body.icon, 32) || null;
       if (req.body.properties && typeof req.body.properties === 'object') {
-        page.properties = { ...(page.properties || {}), ...req.body.properties };
+        const { _history: _ignored, ...safeProps } = req.body.properties;
+        page.properties = { ...(page.properties || {}), ...safeProps };
       }
       if (req.body.parent_id !== undefined) {
         const parentId = posId(req.body.parent_id);
@@ -840,6 +870,61 @@ exports.splitRecordTasks = async (req, res, next) => {
       },
       message: `已拆出 ${result.tasks.length} 条待办并落库`,
       code: 200
+    });
+  } catch (error) {
+    if (error.statusCode) return fail(res, error.statusCode, error.message);
+    next(error);
+  }
+};
+
+
+// GET /api/workspace/records/:id/history → 版本列表（新→旧，含预览）
+exports.listRecordHistory = async (req, res, next) => {
+  try {
+    const page = await getOwnedPage(req.params.id, req.userId);
+    if (!page) return fail(res, 404, '记录不存在');
+    const history = Array.isArray(page.properties?._history) ? page.properties._history : [];
+    const versions = [...history].reverse().map((v) => ({
+      id: v.id, at: v.at, source: v.source, title: v.title,
+      blockCount: (v.blocks || []).length,
+      preview: (v.blocks || []).map((b) => b.text).filter(Boolean).join(' ').slice(0, 160)
+    }));
+    res.json({ success: true, data: { versions, current: { title: page.title, updatedAt: page.updatedAt } }, message: '获取成功', code: 200 });
+  } catch (error) { next(error); }
+};
+
+// POST /api/workspace/records/:id/history/:versionId/rollback
+exports.rollbackRecord = async (req, res, next) => {
+  try {
+    const page = await getOwnedPage(req.params.id, req.userId);
+    if (!page || page.status === 'archived') return fail(res, 404, '记录不存在');
+    const history = Array.isArray(page.properties?._history) ? page.properties._history : [];
+    const version = history.find((v) => v.id === req.params.versionId);
+    if (!version) return fail(res, 404, '该版本不存在');
+    await sequelize.transaction(async (transaction) => {
+      pushHistory(page, snapshotOf(page, await loadBlocks(page.id, transaction), 'before-rollback'));
+      page.title = trimText(version.title, 255) || '无标题';
+      await page.save({ transaction });
+      if (page.source_plan_id) {
+        await Plan.update({ title: page.title }, { where: { id: page.source_plan_id, user_id: req.userId }, transaction });
+      }
+      const oldBlocks = await loadBlocks(page.id, transaction);
+      const legacyIds = oldBlocks.map((block) => block.legacy_block_id).filter(Boolean);
+      await WorkspaceBlock.destroy({ where: { page_id: page.id }, transaction });
+      if (legacyIds.length) await PlanBlock.destroy({ where: { id: { [Op.in]: legacyIds } }, transaction });
+      const items = (version.blocks || []).slice(0, 500).map((block) => ({
+        type: trimText(block?.type, 50) || 'text',
+        text: block?.text || '',
+        content: block?.content && typeof block.content === 'object' ? block.content : undefined
+      }));
+      await appendBlocks(page, items.length ? items : [{ type: 'text', text: '' }], transaction);
+    });
+    const blocks = await loadBlocks(page.id);
+    invalidateUserCache(req.userId);
+    res.json({
+      success: true,
+      data: { ...serializeRecord(page, blocks), blocks: blocks.map(serialize) },
+      message: '已回滚到该版本（回滚前的版本也已留档）', code: 200
     });
   } catch (error) {
     if (error.statusCode) return fail(res, error.statusCode, error.message);

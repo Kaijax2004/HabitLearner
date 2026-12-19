@@ -65,6 +65,7 @@
           </button>
           <div class="memo-card-actions">
             <button type="button" @click="togglePin(record)">{{ record.pinned ? '取消置顶' : '置顶' }}</button>
+            <button type="button" @click="openHistory(record)">历史{{ record.history_count ? ` ${record.history_count}` : '' }}</button>
             <button type="button" @click="convertRecordTo(record, 'note')">转笔记</button>
             <button type="button" @click="convertRecordTo(record, 'plan')">转计划</button>
             <button type="button" class="is-danger" @click="removeRecord(record)">删除</button>
@@ -84,6 +85,7 @@
           </button>
           <div class="record-row-actions">
             <button type="button" @click="togglePin(record)">{{ record.pinned ? '取消置顶' : '置顶' }}</button>
+            <button type="button" @click="openHistory(record)">历史{{ record.history_count ? ` ${record.history_count}` : '' }}</button>
             <button v-if="activeType === 'note'" type="button" @click="convertRecordTo(record, 'plan')">转计划</button>
             <button v-if="activeType === 'note'" type="button" @click="convertRecordTo(record, 'memo')">转备忘</button>
             <button v-if="activeType === 'plan'" type="button" @click="convertRecordTo(record, 'note')">沉淀为笔记</button>
@@ -91,6 +93,25 @@
           </div>
         </article>
       </div>
+    </div>
+
+    <div v-if="historyRecord" class="history-mask" @click.self="historyRecord = null">
+      <section class="history-panel" role="dialog" aria-label="版本历史">
+        <header>
+          <h3>版本历史 · {{ historyRecord.title || '无标题' }}</h3>
+          <button type="button" @click="historyRecord = null">关闭</button>
+        </header>
+        <p v-if="historyLoading" class="history-hint">加载中…</p>
+        <p v-else-if="!historyVersions.length" class="history-hint">还没有历史版本。编辑标题或正文后，旧版会自动留档（最多 20 版）。</p>
+        <div v-for="version in historyVersions" :key="version.id" class="history-row">
+          <div class="history-grow">
+            <strong>{{ version.title || '无标题' }}</strong>
+            <span v-if="version.preview">{{ version.preview }}</span>
+            <small>{{ formatTime(version.at) }} · {{ version.blockCount }} 块{{ version.source === 'before-rollback' ? ' · 回滚前留档' : '' }}</small>
+          </div>
+          <button type="button" :disabled="rollingBack" @click="rollback(version)">回滚到此版</button>
+        </div>
+      </section>
     </div>
   </AppLayout>
 </template>
@@ -104,7 +125,9 @@ import {
   convertRecord,
   createRecord,
   deleteRecord,
+  listRecordHistory,
   listRecords,
+  rollbackRecord,
   updateRecord
 } from '@/api/workspace.js'
 
@@ -213,6 +236,39 @@ const removeRecord = async (record) => {
   }
   success('已删除')
   await load()
+}
+
+const historyRecord = ref(null)
+const historyVersions = ref([])
+const historyLoading = ref(false)
+const rollingBack = ref(false)
+const openHistory = async (record) => {
+  historyRecord.value = record
+  historyVersions.value = []
+  historyLoading.value = true
+  try {
+    const response = await listRecordHistory(record.id)
+    historyVersions.value = response.data?.versions || []
+  } catch {
+    error('版本历史加载失败')
+  } finally {
+    historyLoading.value = false
+  }
+}
+const rollback = async (version) => {
+  if (!historyRecord.value || rollingBack.value) return
+  rollingBack.value = true
+  try {
+    const response = await rollbackRecord(historyRecord.value.id, version.id)
+    if (!response.success) throw new Error(response.error || '回滚失败')
+    success('已回滚到该版本', { description: '回滚前的版本也已留档，可再滚回来' })
+    historyRecord.value = null
+    await load()
+  } catch (e) {
+    error('回滚失败', { description: e.message })
+  } finally {
+    rollingBack.value = false
+  }
 }
 
 const formatTime = (value) => {
@@ -412,4 +468,5 @@ onMounted(load)
   max-width: 38rem;
 }
 .record-row-actions { flex-shrink: 0; margin-top: 0; }
+.history-mask{position:fixed;inset:0;z-index:1200;background:rgba(20,18,14,.45);display:flex;justify-content:center;align-items:flex-start;padding:8vh 16px 16px}.history-panel{width:min(600px,100%);max-height:80vh;overflow:auto;background:var(--surface,#fff);border-radius:18px;padding:18px}.history-panel header{display:flex;justify-content:space-between;align-items:center}.history-panel h3{margin:0;font-size:16px}.history-panel button{padding:6px 14px;border-radius:999px;border:1px solid rgba(120,113,100,.4);background:transparent;color:inherit;cursor:pointer}.history-hint{opacity:.65;font-size:14px}.history-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid rgba(120,113,100,.18)}.history-grow{flex:1;min-width:0}.history-grow strong,.history-grow span,.history-grow small{display:block}.history-grow span{font-size:13px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-grow small{font-size:12px;opacity:.5;margin-top:2px}
 </style>

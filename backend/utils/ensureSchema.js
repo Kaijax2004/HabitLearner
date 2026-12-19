@@ -551,6 +551,11 @@ const ensureWorkspaceTables = async (sequelize) => {
       defaultValue: 'rule'
     }, reviewCardColumns);
     await ensureIndexIfMissing(queryInterface, 'review_cards', ['source_page_id']);
+    await addColumnIfMissing(queryInterface, 'review_cards', 'stability', { type: DataTypes.FLOAT, allowNull: true }, reviewCardColumns);
+    await addColumnIfMissing(queryInterface, 'review_cards', 'difficulty', { type: DataTypes.FLOAT, allowNull: true }, reviewCardColumns);
+    await addColumnIfMissing(queryInterface, 'review_cards', 'lapses', { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, reviewCardColumns);
+    await addColumnIfMissing(queryInterface, 'review_cards', 'last_review_date', { type: DataTypes.DATEONLY, allowNull: true }, reviewCardColumns);
+    await addColumnIfMissing(queryInterface, 'review_cards', 'review_history', { type: DataTypes.JSON, allowNull: false, defaultValue: [] }, reviewCardColumns);
   }
 
   // AI 常驻混合制：干预事件队列 / 托管额度 / 生成缓存

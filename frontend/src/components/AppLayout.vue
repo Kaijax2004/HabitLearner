@@ -126,6 +126,7 @@
             </div>
 
             <div class="flex items-center gap-3">
+              <button type="button" class="global-search-trigger" title="全域搜索（Ctrl/⌘+K）" @click="globalSearchRef?.show()">搜索</button>
               <span class="sync-status" :class="{ offline: !syncOnline || syncPending }" :title="syncPending ? '离线操作待同步，联网自动补上' : '数据已同步'">
                 <i></i>{{ !syncOnline ? '离线' : syncPending ? `待同步 ${syncPending}` : (lastSyncedAt ? `已同步 ${lastSyncedAt}` : '已同步') }}
               </span>
@@ -223,6 +224,7 @@
     </Transition>
 
     <WorkspacePet />
+    <GlobalSearch ref="globalSearchRef" />
   </div>
 </template>
 
@@ -235,6 +237,7 @@ import { useSidebarState } from '@/composables/useSidebarState'
 import Logo from './Logo.vue'
 import { listRecords } from '@/api/workspace.js'
 import WorkspacePet from './WorkspacePet.vue'
+import GlobalSearch from './GlobalSearch.vue'
 import { useOfflineQueue } from '@/composables/useOfflineQueue.js'
 
 const props = defineProps({
@@ -313,6 +316,7 @@ const navigationGroups = [
 const navigationItems = navigationGroups.flatMap((group) => group.items)
 const mobilePrimaryNavigationItems = navigationItems.filter((item) => ['dashboard', 'records', 'profile'].includes(item.name))
 const showMobileWorkspace = ref(false)
+const globalSearchRef = ref(null)
 
 const mobileWorkspaceGroups = computed(() => [
   {
@@ -1115,6 +1119,7 @@ export default {
   }
 }
 
+.global-search-trigger{padding:6px 12px;border-radius:999px;border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;font-size:13px;cursor:pointer}
 .sync-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.75}
 .sync-status i{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
 .sync-status.offline i{background:#f59e0b}

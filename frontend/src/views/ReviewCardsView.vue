@@ -43,14 +43,13 @@
                 <li v-for="(point, index) in currentCard.points" :key="index">{{ point }}</li>
               </ul>
             </div>
-            <div class="review-actions">
-              <button type="button" class="is-forgot" :disabled="answering" @click="answer(false)">
-                没记住 · 明天再来
-              </button>
-              <button type="button" class="is-remembered" :disabled="answering" @click="answer(true)">
-                记住了 · 拉长间隔
-              </button>
+            <div class="review-actions review-grades">
+              <button type="button" class="is-forgot" :disabled="answering" @click="answer('again')">忘了</button>
+              <button type="button" :disabled="answering" @click="answer('hard')">吃力</button>
+              <button type="button" class="is-remembered" :disabled="answering" @click="answer('good')">记住了</button>
+              <button type="button" :disabled="answering" @click="answer('easy')">很轻松</button>
             </div>
+            <p class="review-grade-hint">按真实感受选，间隔会按你的答题历史自动调整</p>
           </template>
           <footer class="review-card-meta">
             <span>当前间隔 {{ currentCard.interval_days }} 天 · 已复习 {{ currentCard.review_count }} 次 · {{ generationLabel(currentCard) }}</span>
@@ -216,14 +215,15 @@ const load = async () => {
   revealed.value = false
 }
 
-const answer = async (correct) => {
+const answer = async (grade) => {
+  const correct = grade !== 'again'
   if (!currentCard.value || answering.value) return
   answering.value = true
   const response = await answerReviewCard(currentCard.value.id, correct)
   answering.value = false
   if (!response.success) {
     if (!response.code) { // 断网评分先记下，联网补同步（错题补强块随同步生成）
-      queueOffline({ method: 'POST', path: `/workbench/review-cards/${currentCard.value.id}/answer`, body: { correct } })
+      queueOffline({ method: 'POST', path: `/workbench/review-cards/${currentCard.value.id}/answer`, body: { grade } })
       success('离线已记下评分', { description: '联网后自动同步' })
     } else {
       error('答题回写失败', { description: response.error || '请稍后重试' })
@@ -433,4 +433,5 @@ onMounted(() => { load(); loadAll() })
 .review-empty-title { font-size: 1.15rem; font-weight: 700; color: var(--workbench-text); }
 .review-empty-actions { display: flex; gap: 1.25rem; flex-wrap: wrap; justify-content: center; }
 .review-empty-actions a { color: var(--workbench-text); font-size: 0.88rem; font-weight: 600; }
+.review-grades{flex-wrap:wrap}.review-grade-hint{font-size:12px;opacity:.55;margin-top:8px;text-align:center}
 </style>

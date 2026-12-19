@@ -23,3 +23,10 @@ if (import.meta.env.DEV) {
 }
 
 app.mount('#app')
+
+// PWA：注册 Service Worker（离线壳 + 通知），失败不影响主流程
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+}

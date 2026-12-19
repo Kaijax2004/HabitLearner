@@ -95,6 +95,18 @@ const createProviderNotFoundError = () => {
   return error;
 };
 
+const SECRET_KEY_RE = /api[_-]?key|authorization|secret|token|password|credential/i;
+// config 可能被前端塞入 apiKey 等敏感字段：回显与落库前一律剥离（明文只存 api_key 列）
+const stripConfigSecrets = (value) => {
+  if (Array.isArray(value)) return value.map(stripConfigSecrets);
+  if (value && typeof value === 'object') {
+    const out = {};
+    Object.entries(value).forEach(([k, v]) => { if (!SECRET_KEY_RE.test(k)) out[k] = stripConfigSecrets(v); });
+    return out;
+  }
+  return value;
+};
+
 const sanitizeProvider = (provider) => {
   const json = typeof provider?.toJSON === 'function' ? provider.toJSON() : provider;
   if (!json) return null;
@@ -106,7 +118,7 @@ const sanitizeProvider = (provider) => {
     accessMode: json.config?.accessMode || json.config?.access_mode || (json.provider === 'openai_compatible' ? 'official_api' : 'pure_api'),
     base_url: json.base_url,
     model: json.model,
-    config: json.config || {},
+    config: stripConfigSecrets(json.config || {}),
     is_default: Boolean(json.is_default),
     status: json.status || 'active',
     has_api_key: Boolean(json.encrypted_api_key || json.apiKey),
@@ -150,7 +162,7 @@ const normalizeConfig = (body = {}, provider = 'custom', protocol = 'openai_chat
     : 'choices.0.message.content';
 
   return {
-    ...source,
+    ...stripConfigSecrets(source),
     accessMode,
     profile: String(body.configProfile || body.config_profile || source.profile || defaultProfile).trim(),
     endpointPath: endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`,
@@ -159,7 +171,7 @@ const normalizeConfig = (body = {}, provider = 'custom', protocol = 'openai_chat
     responsePath: String(source.responsePath || source.response_path || responsePath),
     timeoutMs,
     modelsPath: String(body.modelsPath || body.models_path || source.modelsPath || source.models_path || MODEL_LIST_PATH).trim() || MODEL_LIST_PATH,
-    extraHeaders: source.extraHeaders && typeof source.extraHeaders === 'object' ? source.extraHeaders : {},
+    extraHeaders: source.extraHeaders && typeof source.extraHeaders === 'object' ? stripConfigSecrets(source.extraHeaders) : {},
     extraBody: source.extraBody && typeof source.extraBody === 'object' ? source.extraBody : {},
     userAgent: String(body.userAgent || body.user_agent || source.userAgent || '').trim()
   };

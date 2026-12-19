@@ -47,6 +47,9 @@
               placeholder="例如：把今天的学习收获转成一个 20 分钟行动"
             ></textarea>
 
+            <button class="capture-voice-button w-full" type="button" @click="toggleVoice">
+              {{ voiceState === 'listening' ? '正在听…点一下结束' : voiceState === 'unsupported' ? '此浏览器不支持语音速记' : '语音速记（说完自动填入）' }}
+            </button>
             <button class="capture-primary-button w-full" type="button" :disabled="isCreating" @click="submitCapture">
               {{ isCreating ? '收集中...' : '加入收集箱' }}
             </button>
@@ -329,6 +332,28 @@ const draft = reactive({
   type: 'idea',
   content: ''
 })
+// 语音速记：浏览器 Web Speech API（Chrome/Edge 可用；不支持时如实提示，不造假）
+const voiceState = ref('idle')
+let recognition = null
+const toggleVoice = () => {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+  if (!SpeechRecognition) { voiceState.value = 'unsupported'; error('此浏览器不支持语音识别', { description: '可用 Chrome/Edge，或手机端输入法语音' }); return }
+  if (voiceState.value === 'listening') { recognition?.stop(); return }
+  recognition = new SpeechRecognition()
+  recognition.lang = 'zh-CN'
+  recognition.interimResults = true
+  recognition.continuous = false
+  const base = draft.content ? `${draft.content.trim()} ` : ''
+  recognition.onresult = (event) => {
+    const text = Array.from(event.results).map((r) => r[0].transcript).join('')
+    draft.content = (base + text).slice(0, 1200)
+  }
+  recognition.onend = () => { voiceState.value = 'idle'; if (draft.content.trim()) success('已转成文字，确认后加入收集箱') }
+  recognition.onerror = (event) => { voiceState.value = 'idle'; error('语音识别失败', { description: event.error === 'not-allowed' ? '请允许麦克风权限' : '请重试或手动输入' }) }
+  voiceState.value = 'listening'
+  recognition.start()
+}
+
 
 const statusFilters = [
   { label: '待处理', value: 'pending' },
@@ -1114,4 +1139,5 @@ onMounted(async () => {
     flex-direction: column;
   }
 }
+.capture-voice-button{padding:10px;border-radius:12px;border:1px dashed rgba(120,113,100,.5);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px}
 </style>

@@ -12,7 +12,9 @@ const {
   ReviewEntry,
   PomodoroSession,
   ScheduleBlock,
-  ReviewCard
+  ReviewCard,
+  WorkspacePage,
+  WorkspaceBlock
 } = require('../models');
 const { success } = require('../utils/response');
 const { getEmailDeliveryStatus, sendAdminBroadcastEmail: dispatchAdminBroadcastEmail } = require('../utils/emailService');
@@ -286,7 +288,8 @@ exports.exportData = async (req, res, next) => {
       includeReviews = true,
       includePomodoro = true,
       includeScheduleBlocks = true,
-      includeReviewCards = true
+      includeReviewCards = true,
+      includeRecords = true
     } = req.body;
 
     const startDate = getDateRangeStart(dateRange);
@@ -294,7 +297,7 @@ exports.exportData = async (req, res, next) => {
       format,
       dateRange,
       exportedAt: new Date().toISOString(),
-      version: '1.1.1'
+      version: '1.4.0'
     };
 
     const payload = {
@@ -390,6 +393,25 @@ exports.exportData = async (req, res, next) => {
       }));
     }
 
+    if (includeRecords) {
+      // 记录（计划/笔记/备忘）含正文块；版本历史不导出（避免体积膨胀）
+      const pages = await WorkspacePage.findAll({
+        where: { user_id: req.userId, status: 'active', ...sinceWhere('createdAt') },
+        order: [['updatedAt', 'DESC']]
+      });
+      const blocks = pages.length ? await WorkspaceBlock.findAll({
+        where: { page_id: { [Op.in]: pages.map((page) => page.id) } },
+        order: [['position', 'ASC'], ['id', 'ASC']]
+      }) : [];
+      const byPage = new Map();
+      blocks.forEach((b) => { if (!byPage.has(b.page_id)) byPage.set(b.page_id, []); byPage.get(b.page_id).push(b.toJSON()); });
+      payload.records = pages.map((page) => {
+        const json = page.toJSON();
+        const { _history, ...safeProps } = json.properties || {};
+        return { ...json, properties: safeProps, blocks: byPage.get(page.id) || [] };
+      });
+    }
+
     if (includeStatistics) {
       const habits = payload.habits || [];
       const plans = payload.plans || [];
@@ -429,7 +451,8 @@ exports.exportData = async (req, res, next) => {
         reviews: payload.reviews?.length || 0,
         pomodoroSessions: payload.pomodoroSessions?.length || 0,
         scheduleBlocks: payload.scheduleBlocks?.length || 0,
-        reviewCards: payload.reviewCards?.length || 0
+        reviewCards: payload.reviewCards?.length || 0,
+        records: payload.records?.length || 0
       }
     }, '导出数据已生成');
   } catch (error) {

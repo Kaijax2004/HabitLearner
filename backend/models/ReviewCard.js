@@ -14,6 +14,12 @@ const ReviewCard = sequelize.define('ReviewCard', {
   ease: { type: DataTypes.FLOAT, allowNull: false, defaultValue: 2.5 },
   review_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   correct_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-  next_review_date: { type: DataTypes.DATEONLY, allowNull: false }
+  next_review_date: { type: DataTypes.DATEONLY, allowNull: false },
+  // FSRS-lite 状态（P2）：存量卡为空，首次答题由 interval/ease 播种
+  stability: { type: DataTypes.FLOAT, allowNull: true },
+  difficulty: { type: DataTypes.FLOAT, allowNull: true },
+  lapses: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  last_review_date: { type: DataTypes.DATEONLY, allowNull: true },
+  review_history: { type: DataTypes.JSON, allowNull: false, defaultValue: [] }
 }, { tableName: 'review_cards', indexes: [{ fields: ['user_id', 'next_review_date'] }] });
 module.exports = ReviewCard;
