@@ -52,14 +52,15 @@ try {
         # 测试连接
         Write-Host "`n正在测试MySQL连接..."
         try {
-            # 使用环境变量中的root密码或默认密码
-            $rootPassword = if ($env:DB_ROOT_PASSWORD) { $env:DB_ROOT_PASSWORD } else { "root_password" }
+            # root 密码只从环境变量 DB_ROOT_PASSWORD 读取，不设默认兜底
+            $rootPassword = $env:DB_ROOT_PASSWORD
             
             # 创建临时SQL文件测试连接
             $testSql = "$env:TEMP\mysql-test.sql"
             "SELECT 1;" | Out-File -FilePath $testSql -Encoding utf8
             
             # 尝试连接（使用-ErrorAction SilentlyContinue避免错误信息显示）
+            if (-not $rootPassword) { Write-Host "⚠️ 未设置 DB_ROOT_PASSWORD，跳过连接测试；可手动 mysql -u root -p 验证"; throw "skip" }
             $result = Start-Process -FilePath "mysql" -ArgumentList "-u root -p$rootPassword -e \"SELECT 1;\"" -Wait -NoNewWindow -PassThru -ErrorAction SilentlyContinue
             
             if ($result.ExitCode -eq 0) {

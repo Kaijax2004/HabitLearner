@@ -14,7 +14,8 @@ USE habitlearner_cn;
 -- 如果用户已存在，可以跳过此步骤或修改密码
 
 -- 创建用户并授权（适用于MySQL 5.7+）
-CREATE USER IF NOT EXISTS 'habitlearner_cn'@'localhost' IDENTIFIED BY 'habitlearner_cn.';
+-- 运行前把 <CHANGE_ME_DB_PASSWORD> 换成你自己的强密码（与 backend/.env 的 DB_PASSWORD 一致），不要把真实密码提交回仓库。
+CREATE USER IF NOT EXISTS 'habitlearner_cn'@'localhost' IDENTIFIED BY '<CHANGE_ME_DB_PASSWORD>';
 
 -- 授予权限
 GRANT ALL PRIVILEGES ON habitlearner_cn.* TO 'habitlearner_cn'@'localhost';

@@ -6,6 +6,9 @@ const PLACEHOLDER_PATTERNS = [
   /your-secret-key/i,
   /change-in-production/i,
   /habitlearner-(development-secret|secret-key|verify-code)/i,
+  /sandbox[-_ ]?fake/i,
+  /fake[-_ ]?(secret|key|token|password)/i,
+  /mock[-_ ]?(secret|key|token)/i,
   /^(secret|password|123456|test|example|placeholder)$/i
 ];
 

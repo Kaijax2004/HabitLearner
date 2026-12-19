@@ -6,8 +6,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const MOCK_ACCESS_KEY = 'mock-access-key-id';
-const MOCK_SECRET = 'mock-secret-for-local-test-only';
+const MOCK_ACCESS_KEY = 'mock-' + crypto.randomBytes(8).toString('hex');
+const MOCK_SECRET = crypto.randomBytes(24).toString('hex'); // 每跑随机生成，不硬编码假凭据
 const REGION = 'auto';
 
 // ---------- mock S3：按 SigV4 规范独立验签 ----------
