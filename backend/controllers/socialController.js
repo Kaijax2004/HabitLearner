@@ -3341,7 +3341,7 @@ exports.transcribeMessage = h(async (req, res) => {
   try {
     result = await transcribeAudio(req.userId, {
       buffer: audio.buffer, mimeType: audio.mimeType, filename: `voice-${msg.id}`
-    });
+    }, null, 'chat');
   } catch (e) {
     msg.transcript_status = 'failed';
     msg.transcript_at = new Date();

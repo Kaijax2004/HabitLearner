@@ -16,6 +16,7 @@ const fail = (res, status, code, message, hint) => res.status(status).json({
 const transcribe = async (req, res) => {
   try {
     const { audioBase64, mimeType, filename } = req.body || {};
+    const scene = ['memo', 'note', 'chat'].includes(req.body?.scene) ? req.body.scene : 'memo';
     const raw = String(audioBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
     if (!raw) return fail(res, 400, 'VOICE_AUDIO_MISSING', '没有收到录音，请重新录一段（60 秒内）。');
     // 解码前先按 base64 长度估大小，避免超大请求占内存
@@ -40,7 +41,7 @@ const transcribe = async (req, res) => {
       send({ stage: 'recorded' });
       try {
         const result = await transcribeAudio(req.userId, { buffer, mimeType: mime, filename },
-          (stage, extra) => send({ stage, ...extra }));
+          (stage, extra) => send({ stage, ...extra }), scene);
         send({ stage: 'result', success: true, data: result });
       } catch (error) {
         const status = Number(error.statusCode) || 500;
@@ -49,7 +50,7 @@ const transcribe = async (req, res) => {
       }
       return res.end();
     }
-    const result = await transcribeAudio(req.userId, { buffer, mimeType: mime, filename });
+    const result = await transcribeAudio(req.userId, { buffer, mimeType: mime, filename }, null, scene);
     return res.json({ success: true, data: result, message: '转写成功', code: 200 });
   } catch (error) {
     const status = Number(error.statusCode) || 500;

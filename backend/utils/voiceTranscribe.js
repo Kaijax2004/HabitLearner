@@ -126,7 +126,7 @@ const voicePreferences = (provider) => {
   };
 };
 
-async function transcribeAudio(userId, audio, onStage) {
+async function transcribeAudio(userId, audio, onStage, scene = 'memo') {
   const stage = (name, extra) => { try { onStage && onStage(name, extra); } catch { /* 阶段提示失败不影响转写 */ } };
   let byok = null;
   try {
@@ -147,7 +147,8 @@ async function transcribeAudio(userId, audio, onStage) {
     result = { ...(await transcribeSelfHosted(audio, (done, total) => stage('transcribing', { done, total }))), source: 'self-hosted' };
   }
   stage('polishing', { mode: prefs.polish });
-  const polished = await polishTranscript(userId, result.text, prefs.polish);
+  const polished = await polishTranscript(userId, result.text, prefs.polish, scene,
+    (partial) => stage('polishing', { mode: prefs.polish, delta: partial }));
   stage('done', {});
   return { ...result, ...polished };
 }
