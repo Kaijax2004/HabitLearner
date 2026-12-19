@@ -5,7 +5,7 @@
       <button type="button" class="bb-focus" @click="$emit('open-focus')">开始专注</button>
     </header>
     <div class="bb-grid">
-      <button type="button" @click="$emit('open-review')"><strong>{{ board.reviewDueCount || 0 }}</strong><span>复习到期</span></button>
+      <button type="button" @click="$emit('open-review-cards')"><strong>{{ board.reviewDueCount || 0 }}</strong><span>复习到期</span></button>
       <button type="button" @click="$emit('open-captures')"><strong>{{ board.pendingCaptureCount || 0 }}</strong><span>收集待整理</span></button>
       <div><strong>{{ board.habitCompleted || 0 }}/{{ board.habitTotal || 0 }}</strong><span>习惯打卡</span></div>
       <div><strong>{{ board.focusMinutes || 0 }} 分</strong><span>今日专注</span></div>
@@ -30,7 +30,7 @@
 <script setup>
 import { computed } from 'vue'
 const props = defineProps({ board: { type: Object, default: () => ({}) }, updatingId: { type: [Number, String], default: null } })
-defineEmits(['open-focus', 'open-review', 'open-captures', 'complete-block', 'postpone-block', 'focus-block'])
+defineEmits(['open-focus', 'open-review-cards', 'open-captures', 'complete-block', 'postpone-block', 'focus-block'])
 const pendingBlocks = computed(() => (props.board.scheduleBlocks || []).filter(b => !['completed', 'skipped'].includes(b.status)).slice(0, 5))
 const headline = computed(() => props.board.priorities?.length ? `先打这 ${Math.min(3, props.board.priorities.length)} 件` : '先定今日 3 件要事')
 </script>

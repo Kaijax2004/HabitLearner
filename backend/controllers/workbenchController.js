@@ -1,6 +1,6 @@
 // 超级个人工作台增量：晨间三件事提议 / 收集 AI 整理 / 复习卡 / 教练主动提示 / 成长轨迹+宠物联动
 const { Op } = require('sequelize');
-const { Habit, HabitCheckIn, QuickCapture, ReviewEntry, ScheduleBlock, PomodoroSession, WorkspaceState, ReviewCard, InterventionEvent } = require('../models');
+const { Habit, HabitCheckIn, QuickCapture, ReviewEntry, ScheduleBlock, PomodoroSession, WorkspaceState, WorkspacePage, ReviewCard, InterventionEvent } = require('../models');
 const { streaksForCheckIns, checkInTotal, focusMinutesOf } = require('../utils/statsCore');
 const { invalidateUserCache } = require('../utils/cache');
 const { generateJson } = require('../utils/aiSupply');
@@ -197,7 +197,7 @@ exports.createReviewCard = async (req, res, next) => {
     const cap = await QuickCapture.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!cap) return res.status(404).json({ success: false, error: '收集条目不存在', message: '这条收集找不到了，可能已被删除，刷新看看', code: 404 });
     const existing = await ReviewCard.findOne({ where: { user_id: req.userId, capture_id: cap.id } });
-    if (existing) return ok(res, { ...existing.toJSON(), nextAction: nextAction('review_cards', '去看待复习的卡', '/dashboard', `这张卡下次复习是 ${String(existing.next_review_date).slice(0, 10)}。`) }, '复习卡已存在');
+    if (existing) return ok(res, { ...existing.toJSON(), nextAction: nextAction('review_cards', '去看待复习的卡', '/review-cards', `这张卡下次复习是 ${String(existing.next_review_date).slice(0, 10)}。`) }, '复习卡已存在');
     let card = await tryAiJson(req.userId, `把学习内容做成复习卡，只输出JSON {"title":"标题","points":["要点1","要点2"],"question":"自测题","answer":"参考答案"}。内容：${cap.content}`);
     const source = card?.question ? 'ai' : 'rule';
     if (!card?.question) {
@@ -205,7 +205,7 @@ exports.createReviewCard = async (req, res, next) => {
       card = { title: sentences[0]?.slice(0, 40) || '学习复习卡', points: sentences.slice(0, 4), question: `复述要点：${sentences[0]?.slice(0, 60) || cap.content.slice(0, 60)}`, answer: cap.content.slice(0, 500) };
     }
     const created = await ReviewCard.create({ user_id: req.userId, capture_id: cap.id, title: String(card.title).slice(0, 255), points: card.points || [], question: card.question, answer: card.answer, next_review_date: addDays(dayKey(), 1) });
-    ok(res, { ...created.toJSON(), source, nextAction: nextAction('review_cards', '明天来复习这张卡', '/dashboard', '答对会自动拉长间隔，答错明天再来一次。') }, '复习卡已生成，明天首次复习');
+    ok(res, { ...created.toJSON(), source, nextAction: nextAction('review_cards', '明天来复习这张卡', '/review-cards', '答对会自动拉长间隔，答错明天再来一次。') }, '复习卡已生成，明天首次复习');
   } catch (e) { next(e); }
 };
 
@@ -217,14 +217,29 @@ exports.dueReviewCards = async (req, res, next) => {
       ReviewCard.count({ where: { user_id: req.userId } }),
       ReviewCard.findOne({ where: { user_id: req.userId, next_review_date: { [Op.gt]: dayKey() } }, order: [['next_review_date', 'ASC']] }).catch(() => null)
     ]);
+    const sourcePageIds = [...new Set(cards.map((card) => card.source_page_id).filter(Boolean))];
+    const sourcePages = sourcePageIds.length
+      ? await WorkspacePage.findAll({ where: { id: { [Op.in]: sourcePageIds }, user_id: req.userId }, attributes: ['id', 'title', 'page_type'] })
+      : [];
+    const sourceById = new Map(sourcePages.map((page) => [page.id, page]));
+    const cardsWithSource = cards.map((card) => {
+      const page = card.source_page_id ? sourceById.get(card.source_page_id) : null;
+      return {
+        ...card.toJSON(),
+        source: page
+          ? { type: page.page_type || 'plan', page_id: page.id, title: page.title }
+          : (card.capture_id ? { type: 'capture', capture_id: card.capture_id, title: '收集箱' } : null)
+      };
+    });
     ok(res, {
-      cards, dueCount, totalCount: total,
+      cards: cardsWithSource, dueCount, totalCount: total,
+      nextDueDate: nextCard ? String(nextCard.next_review_date).slice(0, 10) : null,
       emptyState: dueCount ? null : {
         title: total ? '今天没有到期的复习卡' : '还没有复习卡',
         description: total ? (nextCard ? `下一张 ${String(nextCard.next_review_date).slice(0, 10)} 到期，今天可以安心做别的。` : '卡片都复习完了。') : '把一条学习内容放进收集箱，就能生成第一张复习卡。'
       },
       nextAction: dueCount
-        ? nextAction('review_cards', `复习到期的 ${dueCount} 张卡`, '/dashboard', '先自己回想再看答案，答对间隔自动拉长。')
+        ? nextAction('review_cards', `复习到期的 ${dueCount} 张卡`, '/review-cards', '先自己回想再看答案，答对间隔自动拉长。')
         : nextAction('capture', '去收集一条学习内容', '/captures', '记下来生成复习卡，明天开始复习。')
     }, dueCount ? `有 ${dueCount} 张复习卡到期` : '今天没有到期的复习卡');
   } catch (e) { next(e); }
@@ -250,7 +265,7 @@ exports.answerReviewCard = async (req, res, next) => {
       ...card.toJSON(), remainingDue,
       accuracy: card.review_count ? Math.round(card.correct_count / card.review_count * 100) : 0,
       nextAction: remainingDue
-        ? nextAction('review_cards', `继续复习剩下的 ${remainingDue} 张`, '/dashboard', '一口气清完，今天就不用惦记了。')
+        ? nextAction('review_cards', `继续复习剩下的 ${remainingDue} 张`, '/review-cards', '一口气清完，今天就不用惦记了。')
         : nextAction('focus', '复习清零，去专注一块', '/focus', '或者写一句复盘收口今天。')
     }, correct ? `记住了，下次 ${card.next_review_date} 再复习` : '没记住也没关系，明天再来一次');
   } catch (e) { next(e); }

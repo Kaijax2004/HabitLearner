@@ -298,6 +298,7 @@ const navigationGroups = [
     items: [
       { name: 'focus', label: '\u4e13\u6ce8', to: '/focus', icon: 'FocusIcon' },
       { name: 'captures', label: '\u6536\u96c6', to: '/captures', icon: 'InboxIcon' },
+      { name: 'review-cards', label: '\u590d\u4e60', to: '/review-cards', icon: 'ReviewIcon' },
       { name: 'review', label: '\u590d\u76d8', to: '/review', icon: 'ReviewIcon' },
       { name: 'insights', label: '\u6d1e\u5bdf', to: '/insights', icon: 'InsightsIcon' },
     ]

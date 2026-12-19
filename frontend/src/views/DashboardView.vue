@@ -18,7 +18,7 @@
         :board="workspaceToday?.battleBoard || {}"
         :updating-id="updatingScheduleId"
         @open-focus="goToFocus()"
-        @open-review="goToReview"
+        @open-review-cards="goToReviewCards"
         @open-captures="goToCaptures"
         @complete-block="(b) => changeScheduleStatus(b, 'completed')"
         @postpone-block="postponeScheduleBlock"
@@ -531,6 +531,10 @@ const goToCaptures = () => {
 
 const goToReview = () => {
   router.push('/review')
+}
+
+const goToReviewCards = () => {
+  router.push('/review-cards')
 }
 
 const goToHabitCreate = () => {
