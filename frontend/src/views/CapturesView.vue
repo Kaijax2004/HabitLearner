@@ -48,8 +48,9 @@
             ></textarea>
 
             <button class="capture-voice-button w-full" type="button" @click="toggleVoice">
-              {{ voiceState === 'listening' ? '正在听…点一下结束' : voiceState === 'requesting' ? '申请麦克风权限中…请在弹窗点「允许」' : voiceState === 'unsupported' ? '此浏览器不支持语音速记' : '语音速记（说完自动填入）' }}
+              {{ voiceState === 'listening' ? '正在听…点一下结束' : voiceState === 'recording' ? '录音中…点一下结束并转写（60 秒内）' : voiceState === 'transcribing' ? '云端转写中…' : voiceState === 'requesting' ? '申请麦克风权限中…请在弹窗点「允许」' : voiceState === 'unsupported' ? '此浏览器不支持语音速记' : cloudVoice ? '语音速记（云端转写，点一下开始录音）' : '语音速记（说完自动填入）' }}
             </button>
+            <p v-if="cloudVoice" class="text-xs leading-5 text-muted-foreground">系统语音识别不可用，已切换云端转写：用你在「AI 设置」里的默认供应商转写，录音不保存。没配供应商时也可以用输入法语音键。</p>
             <button class="capture-primary-button w-full" type="button" :disabled="isCreating" @click="submitCapture">
               {{ isCreating ? '收集中...' : '加入收集箱' }}
             </button>
@@ -286,7 +287,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
@@ -306,7 +307,7 @@ import { getHabits } from '@/api/habits.js'
 import { organizeCapture, batchOrganizeCaptures, batchArchiveCaptures } from '@/api/workbench.js'
 import { listPlans } from '@/api/plans.js'
 import { useToast } from '@/composables/useToast'
-import { ensureMicrophonePermission, getSpeechRecognition } from '@/utils/voice.js'
+import { ensureMicrophonePermission, getSpeechRecognition, isCloudRecordingSupported, startCloudRecording, transcribeCloudAudio } from '@/utils/voice.js'
 
 const router = useRouter()
 const { success, successWithUndo, error } = useToast()
@@ -333,32 +334,91 @@ const draft = reactive({
   type: 'idea',
   content: ''
 })
-// 语音速记：浏览器 Web Speech API（Chrome/Edge 可用；不支持时如实提示，不造假）
-const voiceState = ref('idle')
+// 语音速记三级降级：系统识别 → 云端 BYOK 转写 → 输入法语音键（指引）
+// 无 Web Speech、或系统识别报 network/service-not-allowed 时自动切云端录音转写
+const voiceState = ref('idle') // idle|requesting|listening|recording|transcribing|unsupported
+const cloudVoice = ref(false)
 let recognition = null
+let cloudRecorder = null
+let voiceBase = ''
+
+const appendVoiceText = (text) => {
+  draft.content = (voiceBase + text).slice(0, 1200)
+}
+
+const finishCloudRecording = async (recordedPromise) => {
+  voiceState.value = 'transcribing'
+  try {
+    const recorded = await recordedPromise
+    const text = await transcribeCloudAudio(recorded)
+    appendVoiceText(text)
+    voiceState.value = 'idle'
+    success('已转成文字，确认后加入收集箱')
+  } catch (e) {
+    voiceState.value = 'idle'
+    error(e.message || '云端转写失败', { description: e.hint || '请重试，或用输入法语音键输入' })
+  } finally {
+    cloudRecorder = null
+  }
+}
+
+const startCloudVoice = async () => {
+  if (!isCloudRecordingSupported()) {
+    voiceState.value = 'unsupported'
+    error('此浏览器不支持录音', { description: '可用 Chrome/Edge 打开本站，或用手机端 App / 输入法语音键' })
+    return
+  }
+  cloudVoice.value = true
+  voiceBase = draft.content ? `${draft.content.trim()} ` : ''
+  try {
+    cloudRecorder = await startCloudRecording({ maxMs: 60000, onAutoStop: (p) => finishCloudRecording(p) })
+    voiceState.value = 'recording'
+  } catch (e) {
+    voiceState.value = 'idle'
+    error('录音启动失败', { description: e.message || '请确认麦克风权限后重试，或用输入法语音键' })
+  }
+}
+
 const toggleVoice = async () => {
   if (voiceState.value === 'listening') { recognition?.stop(); return }
-  if (voiceState.value === 'requesting') return
-  const SpeechRecognition = getSpeechRecognition()
-  if (!SpeechRecognition) { voiceState.value = 'unsupported'; error('此浏览器不支持语音识别', { description: '可用 Chrome/Edge，或手机端输入法语音' }); return }
-  // 先主动申请麦克风权限（弹浏览器权限框），允许后再启动识别
+  if (voiceState.value === 'recording') { const r = cloudRecorder; if (r) finishCloudRecording(r.stop()); return }
+  if (voiceState.value === 'requesting' || voiceState.value === 'transcribing') return
+  // 先主动申请麦克风权限（弹浏览器权限框），允许后再启动识别/录音
   voiceState.value = 'requesting'
   const perm = await ensureMicrophonePermission()
   if (!perm.ok) { voiceState.value = 'idle'; error(perm.title, { description: perm.description }); return }
+  const SpeechRecognition = cloudVoice.value ? null : getSpeechRecognition()
+  if (!SpeechRecognition) { voiceState.value = 'idle'; await startCloudVoice(); return }
   recognition = new SpeechRecognition()
   recognition.lang = 'zh-CN'
   recognition.interimResults = true
   recognition.continuous = false
-  const base = draft.content ? `${draft.content.trim()} ` : ''
+  voiceBase = draft.content ? `${draft.content.trim()} ` : ''
+  let fellBack = false
   recognition.onresult = (event) => {
     const text = Array.from(event.results).map((r) => r[0].transcript).join('')
-    draft.content = (base + text).slice(0, 1200)
+    appendVoiceText(text)
   }
-  recognition.onend = () => { voiceState.value = 'idle'; if (draft.content.trim()) success('已转成文字，确认后加入收集箱') }
-  recognition.onerror = (event) => { voiceState.value = 'idle'; error(event.error === 'not-allowed' || event.error === 'service-not-allowed' ? '未允许麦克风权限' : '语音识别失败', { description: event.error === 'not-allowed' || event.error === 'service-not-allowed' ? '点地址栏左侧锁/设置图标 → 网站设置 → 麦克风改为「允许」，刷新后再试' : '请重试或手动输入' }) }
+  recognition.onend = () => { if (!fellBack && voiceState.value === 'listening') { voiceState.value = 'idle'; if (draft.content.trim()) success('已转成文字，确认后加入收集箱') } }
+  recognition.onerror = (event) => {
+    // 系统识别服务不可用（无系统语音引擎/网络拦截）→ 自动降级云端录音
+    if (['network', 'service-not-allowed', 'language-not-supported'].includes(event.error)) {
+      fellBack = true
+      error('系统语音识别不可用，已切换云端转写', { description: '正在录音，说完点一下结束（60 秒内）；用 AI 设置里的默认供应商转写' })
+      startCloudVoice()
+      return
+    }
+    voiceState.value = 'idle'
+    error(event.error === 'not-allowed' ? '未允许麦克风权限' : '语音识别失败', { description: event.error === 'not-allowed' ? '点地址栏左侧锁/设置图标 → 网站设置 → 麦克风改为「允许」，刷新后再试' : '请重试，或用输入法语音键输入' })
+  }
   voiceState.value = 'listening'
-  try { recognition.start() } catch { voiceState.value = 'idle'; error('语音识别启动失败', { description: '请重试或手动输入' }) }
+  try { recognition.start() } catch { voiceState.value = 'idle'; await startCloudVoice() }
 }
+
+onUnmounted(() => {
+  try { recognition?.stop() } catch { /* ignore */ }
+  cloudRecorder?.cancel()
+})
 
 
 const statusFilters = [

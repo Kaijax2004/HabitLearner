@@ -173,7 +173,12 @@ const normalizeConfig = (body = {}, provider = 'custom', protocol = 'openai_chat
     modelsPath: String(body.modelsPath || body.models_path || source.modelsPath || source.models_path || MODEL_LIST_PATH).trim() || MODEL_LIST_PATH,
     extraHeaders: source.extraHeaders && typeof source.extraHeaders === 'object' ? stripConfigSecrets(source.extraHeaders) : {},
     extraBody: source.extraBody && typeof source.extraBody === 'object' ? source.extraBody : {},
-    userAgent: String(body.userAgent || body.user_agent || source.userAgent || '').trim()
+    userAgent: String(body.userAgent || body.user_agent || source.userAgent || '').trim(),
+    // 语音转写模型（可选，留空按供应商自动选）；仅当请求带了该字段才写，
+    // 避免不带此字段的旧客户端保存时把它清掉。空字符串 = 明确清空（恢复自动）。
+    ...(hasOwn(source, 'transcribeModel') || hasOwn(body, 'transcribeModel')
+      ? { transcribeModel: String(source.transcribeModel ?? body.transcribeModel ?? '').trim().slice(0, 120) }
+      : {})
   };
 };
 

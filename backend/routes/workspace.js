@@ -9,6 +9,7 @@ const workspacePetAssistantController = require('../controllers/workspacePetAssi
 const workspaceAiController = require('../controllers/workspaceAiController');
 const workspaceAiConversationController = require('../controllers/workspaceAiConversationController');
 const recordsController = require('../controllers/recordsController');
+const voiceTranscribeController = require('../controllers/voiceTranscribeController');
 const p2Controller = require('../controllers/p2Controller');
 const authMiddleware = require('../middleware/auth');
 const { petPackUpload } = require('../utils/upload');
@@ -74,6 +75,7 @@ router.post('/assistant/conversations', workspaceAiConversationController.create
 router.put('/assistant/conversations/:id', workspaceAiConversationController.update);
 router.delete('/assistant/conversations/:id', workspaceAiConversationController.remove);
 router.post('/ai/run', workspaceAiController.run);
+router.post('/voice/transcribe', voiceTranscribeController.transcribe);
 router.get('/ai-providers', workspaceAiProviderController.listProviders);
 router.post('/ai-providers/models', workspaceAiProviderController.listProviderModels);
 router.post('/ai-providers', workspaceAiProviderController.saveProvider);

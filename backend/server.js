@@ -87,7 +87,8 @@ app.use(compression());
 // 请求大小限制
 app.use(requestSizeLimit);
 
-// 解析请求体
+// 解析请求体（语音转写的 base64 音频单独放宽，其余接口不变）
+app.use(`${API_BASE_PATH}/workspace/voice/transcribe`, express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 

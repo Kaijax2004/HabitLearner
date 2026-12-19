@@ -62,6 +62,7 @@ export const updateAiProvider = (id, payload) => api.put(`/workspace/ai-provider
 export const deleteAiProvider = (id) => api.delete(`/workspace/ai-providers/${id}`)
 export const testAiProvider = (id) => api.post(`/workspace/ai-providers/${id}/test`)
 export const runWorkspaceAi = (payload) => api.post('/workspace/ai/run', payload)
+export const transcribeVoice = (payload) => api.post('/workspace/voice/transcribe', payload)
 export const listWorkspacePets = () => api.get('/workspace/pets')
 export const importWorkspacePetPack = (formData) => api.post('/workspace/pets/import', formData)
 export const updateWorkspacePetSetting = (payload) => api.put('/workspace/pets/settings', payload)

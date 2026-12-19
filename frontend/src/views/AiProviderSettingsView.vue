@@ -151,6 +151,16 @@
               <small>{{ aiProviderModelHint }}</small>
             </label>
 
+            <label class="field full">
+              <span>语音转写模型（可选）</span>
+              <input
+                v-model.trim="aiProviderForm.transcribeModel"
+                class="input-apple"
+                placeholder="留空自动：硅基流动 SenseVoice / Groq whisper-large-v3-turbo / OpenAI whisper-1"
+              />
+              <small>语音速记云端转写用。留空按供应商自动选择；供应商不支持自动模型时在此填它支持的转写模型名，例如 FunAudioLLM/SenseVoiceSmall 或 whisper-1。</small>
+            </label>
+
             <div class="model-meta">
               <div>
                 <span>上游模型</span>
@@ -283,6 +293,7 @@ const aiProviderForm = ref({
   protocol: 'openai_responses',
   base_url: 'https://api.openai.com/v1',
   model: '',
+  transcribeModel: '',
   timeoutMs: 15000,
   apiKey: '',
   is_default: true
@@ -363,6 +374,7 @@ const resetAiProviderForm = () => {
     protocol: 'openai_responses',
     base_url: aiProviderCatalog.value.defaults?.officialBaseUrl || 'https://api.openai.com/v1',
     model: '',
+    transcribeModel: '',
     timeoutMs: 15000,
     apiKey: '',
     is_default: aiProviders.value.length === 0
@@ -397,7 +409,8 @@ const buildAiProviderDraftPayload = () => ({
   model: aiProviderForm.value.model || undefined,
   apiKey: aiProviderForm.value.apiKey || undefined,
   config: {
-    timeoutMs: Number(aiProviderForm.value.timeoutMs || 15000)
+    timeoutMs: Number(aiProviderForm.value.timeoutMs || 15000),
+    transcribeModel: aiProviderForm.value.transcribeModel || ''
   }
 })
 
@@ -486,6 +499,7 @@ const editAiProvider = (provider) => {
     protocol: provider.protocol || 'openai_chat',
     base_url: provider.base_url || '',
     model: provider.model || '',
+    transcribeModel: provider.config?.transcribeModel || '',
     timeoutMs: Number(provider.config?.timeoutMs || provider.config?.timeout_ms || 15000),
     apiKey: '',
     is_default: Boolean(provider.is_default)

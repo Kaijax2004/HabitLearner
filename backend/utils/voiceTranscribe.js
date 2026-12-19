@@ -1,0 +1,128 @@
+// 语音速记·云端转写（BYOK）
+// 手机/浏览器没有系统语音识别时降级走这里：用用户默认 AI 供应商的
+// OpenAI 兼容 /audio/transcriptions 接口转写。音频只在内存里转发，
+// 绝不落盘、不写日志；Key 只进 Authorization 头，不回显。
+const { resolveActiveProvider } = require('./workspaceAiProviders');
+const { safeFetch } = require('./ssrf');
+// safeFetch 透传 options 给 global fetch，body 为 FormData 可直接用；
+// 同时保留 DNS 校验 + 重定向逐跳校验，防 SSRF（与聊天接口同一通道）。
+
+const MAX_AUDIO_BYTES = 8 * 1024 * 1024; // 解码后上限，约 60 秒内录音
+const NOT_CONFIGURED_HINT = '请到「AI 设置」配置默认供应商并填 API Key 后再用云端转写。推荐硅基流动（SenseVoice 有免费额度）、Groq 或 OpenAI 等支持语音转写的供应商；也可以先用输入法语音键输入。';
+const UNSUPPORTED_HINT = '当前供应商不支持语音转写，或转写模型名不对。请到「AI 设置」给默认供应商填写「语音转写模型」（如硅基流动填 FunAudioLLM/SenseVoiceSmall、Groq 填 whisper-large-v3-turbo、OpenAI 填 whisper-1），或把默认供应商换成支持转写的（硅基流动 / Groq / OpenAI）。';
+
+const voiceError = (message, statusCode, code, hint) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  error.code = code;
+  if (hint) error.hint = hint;
+  return error;
+};
+
+// 转写模型选择：config.transcribeModel 优先；否则按 host 自动匹配
+const pickTranscribeModel = (provider = {}) => {
+  const configured = String(provider.config?.transcribeModel || provider.config?.transcribe_model || '').trim();
+  if (configured) return configured.slice(0, 120);
+  let host = '';
+  try { host = new URL(String(provider.base_url || '')).hostname.toLowerCase(); } catch { /* 无 base_url 时走默认 */ }
+  if (host.includes('siliconflow')) return 'FunAudioLLM/SenseVoiceSmall';
+  if (host.includes('groq')) return 'whisper-large-v3-turbo';
+  if (host.includes('openai.com')) return 'whisper-1';
+  return 'whisper-1';
+};
+
+const buildTranscribeUrl = (baseUrl = '') => {
+  const base = String(baseUrl || '').trim().replace(/\/+$/, '')
+    .replace(/\/(chat\/completions|responses|audio\/transcriptions)$/i, '');
+  return `${base}/audio/transcriptions`;
+};
+
+const EXT_BY_MIME = {
+  'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a',
+  'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav',
+  'audio/flac': 'flac', 'audio/aac': 'aac', 'audio/amr': 'amr', 'audio/opus': 'opus'
+};
+const filenameFor = (mimeType, filename) => {
+  const clean = String(filename || '').replace(/[^\w.\-]/g, '').slice(-64);
+  if (clean && /\.[a-z0-9]{2,5}$/i.test(clean)) return clean;
+  return `voice.${EXT_BY_MIME[String(mimeType || '').toLowerCase()] || 'webm'}`;
+};
+
+// SenseVoice 等模型偶尔带 <|zh|><|NEUTRAL|> 之类标记，清掉再给用户
+const cleanTranscript = (text) => String(text || '').replace(/<\|[^|]*\|>/g, '').trim();
+
+async function transcribeWithProvider(provider, { buffer, mimeType = 'audio/webm', filename } = {}) {
+  if (!provider?.base_url) {
+    throw voiceError('默认 AI 供应商未填写 Base URL，无法云端转写。', 428, 'VOICE_AI_NOT_CONFIGURED', NOT_CONFIGURED_HINT);
+  }
+  if (!provider.apiKey) {
+    throw voiceError('默认 AI 供应商未填写 API Key，无法云端转写。', 428, 'VOICE_AI_NOT_CONFIGURED', NOT_CONFIGURED_HINT);
+  }
+  const model = pickTranscribeModel(provider);
+  const form = new FormData();
+  form.append('file', new Blob([buffer], { type: mimeType || 'audio/webm' }), filenameFor(mimeType, filename));
+  form.append('model', model);
+  form.append('language', 'zh');
+  form.append('response_format', 'json');
+
+  const config = provider.config || {};
+  const headers = { ...(config.extraHeaders || {}) };
+  headers[config.authHeader || 'Authorization'] = `${config.authPrefix ?? 'Bearer '}${provider.apiKey}`;
+
+  const timeoutMs = Math.min(Math.max(Number(config.timeoutMs) || 0, 45000), 120000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await safeFetch(buildTranscribeUrl(provider.base_url), {
+      method: 'POST', headers, body: form, signal: controller.signal
+    });
+  } catch (e) {
+    if (e?.name === 'AbortError') throw voiceError('云端转写超时，请缩短录音（60 秒内）后重试。', 504, 'VOICE_TRANSCRIBE_TIMEOUT');
+    if (e?.code === 'AI_BASE_URL_BLOCKED' || e?.code === 'AI_BASE_URL_DNS_FAILED') throw e;
+    throw voiceError('连接转写供应商失败，请检查 AI 设置里的 Base URL 后重试。', 502, 'VOICE_UPSTREAM_UNREACHABLE');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const raw = await response.text().catch(() => '');
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw }; }
+
+  if (!response.ok) {
+    const upstream = String(data?.error?.message || data?.message || data?.raw || '').slice(0, 200);
+    if (response.status === 401 || response.status === 403) {
+      throw voiceError('转写供应商拒绝了请求（Key 无效或无转写权限）。', 502, 'VOICE_UPSTREAM_AUTH', '请到「AI 设置」检查默认供应商的 API Key 是否正确、是否有语音转写权限。');
+    }
+    if (response.status === 413) {
+      throw voiceError('录音文件过大，请控制在 60 秒内再试。', 413, 'VOICE_AUDIO_TOO_LARGE');
+    }
+    if (response.status === 404 || response.status === 400 || response.status === 422) {
+      throw voiceError(`供应商不支持当前转写请求（模型 ${model}）。${upstream ? `上游提示：${upstream}` : ''}`, 502, 'VOICE_TRANSCRIBE_UNSUPPORTED', UNSUPPORTED_HINT);
+    }
+    throw voiceError(`云端转写失败（上游 ${response.status}）。${upstream ? `上游提示：${upstream}` : ''}`, 502, 'VOICE_UPSTREAM_ERROR', UNSUPPORTED_HINT);
+  }
+
+  const text = cleanTranscript(data?.text);
+  if (!text) throw voiceError('没听清这段录音，请靠近麦克风再说一次。', 422, 'VOICE_EMPTY_RESULT');
+  return { text, model, provider: provider.name || provider.provider || '' };
+}
+
+async function transcribeAudio(userId, audio) {
+  let provider;
+  try {
+    provider = await resolveActiveProvider(userId);
+  } catch (e) {
+    if (e?.code === 'AI_NOT_CONFIGURED') {
+      throw voiceError('尚未配置可用的 AI 供应商，云端转写不可用。', 428, 'VOICE_AI_NOT_CONFIGURED', NOT_CONFIGURED_HINT);
+    }
+    throw e;
+  }
+  return transcribeWithProvider(provider, audio);
+}
+
+module.exports = {
+  transcribeAudio,
+  MAX_AUDIO_BYTES,
+  _internals: { pickTranscribeModel, buildTranscribeUrl, cleanTranscript, transcribeWithProvider, filenameFor }
+};
