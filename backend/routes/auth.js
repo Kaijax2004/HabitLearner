@@ -25,6 +25,10 @@ router.post('/social/:type/link', authMiddleware, authController.startSocialLink
 router.post('/social/:type/unlink', authMiddleware, authController.startSocialUnlinkLogin);
 router.get('/social/juhe/callback', authController.handleJuheCallback);
 router.get('/social/juhe/callback/:state', authController.handleJuheCallback);
+router.get('/social/native/config', authController.getNativeSocialConfig);
+router.post('/social/native/:type', loginRateLimit, authMiddleware.optional, authController.nativeSocialLogin);
+router.post('/social/native/:type/bind', loginRateLimit, authMiddleware, authController.nativeSocialBind);
+router.post('/social/exchange', loginRateLimit, authController.exchangeSocialTicket);
 router.post('/social/complete', authMiddleware.optional, authController.completeSocialProfile);
 router.post('/email/bind/send-code', authMiddleware, sendCodeRateLimit, authController.sendEmailBindCode);
 router.put('/email', authMiddleware, authController.bindEmail);

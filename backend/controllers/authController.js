@@ -34,6 +34,7 @@ const sendCodeError = (res, err) => {
 const SOCIAL_LOGIN_TYPES = new Set(['qq', 'wx', 'google', 'github']); // 快捷登录只保留 QQ/微信/GitHub/谷歌
 const SOCIAL_ACTIONS = new Set(['login', 'bind', 'unlink', 'delete']);
 const SOCIAL_PROFILE_TICKET_TYPE = 'social_profile';
+const SOCIAL_EXCHANGE_TICKET_TYPE = 'social_exchange'; // 手机端回跳一次性兑换票据（3 分钟）
 const ACCOUNT_DELETION_GRACE_DAYS = Number(process.env.ACCOUNT_DELETION_GRACE_DAYS || 15);
 const JUHE_LOGIN_BASE_URL = (process.env.JUHE_LOGIN_BASE_URL || 'https://open.juhedenglu.cn').replace(/\/+$/, '');
 const JUHE_LOGIN_APPID = process.env.JUHE_LOGIN_APPID || '';
@@ -160,12 +161,36 @@ const redirectToFrontendAuth = (res, params = {}) => {
   return res.redirect(`${url.toString()}#${hash}`);
 };
 
+// 手机端无原生 SDK：授权在系统浏览器/Custom Tab 完成，回调经自定义 scheme 回 App。
+// 长效 token 不进 scheme URL，只带 3 分钟兑换票据，App 再走 HTTPS 兑换。
+const redirectToMobileAuth = (res, params = {}) => {
+  const hash = new URLSearchParams(params).toString();
+  return res.redirect(`habitlearner://auth/callback#${hash}`);
+};
+const redirectAuthResult = (res, platform, params = {}) => {
+  if (platform !== 'mobile') return redirectToFrontendAuth(res, params);
+  if (params.error) return redirectToMobileAuth(res, { error: params.error });
+  const ticket = jwt.sign(
+    {
+      type: SOCIAL_EXCHANGE_TICKET_TYPE,
+      userId: params.userId ? Number(params.userId) : null,
+      provider: params.provider || '',
+      action: params.action || 'login',
+      message: params.message || '',
+      deletionScheduledAt: params.deletionScheduledAt || ''
+    },
+    getJwtSecret(),
+    { expiresIn: '3m' }
+  );
+  return redirectToMobileAuth(res, { exchangeTicket: ticket, provider: params.provider || '', action: params.action || 'login' });
+};
+
 const normalizeProvider = (value) => {
   const normalized = String(value || '').trim().toLowerCase();
   return SOCIAL_LOGIN_TYPES.has(normalized) ? normalized : null;
 };
 
-const createSocialState = ({ provider, redirect, action = 'login', userId = null }) => {
+const createSocialState = ({ provider, redirect, action = 'login', userId = null, platform = '' }) => {
   const secret = getJwtSecret();
   const normalizedAction = SOCIAL_ACTIONS.has(action) ? action : 'login';
   return jwt.sign(
@@ -174,6 +199,7 @@ const createSocialState = ({ provider, redirect, action = 'login', userId = null
       redirect: normalizeRedirectPath(redirect),
       action: normalizedAction,
       userId: userId ? Number(userId) : null,
+      platform: platform === 'mobile' ? 'mobile' : '',
       nonce: crypto.randomBytes(16).toString('hex')
     },
     secret,
@@ -193,7 +219,8 @@ const verifySocialState = (state) => {
       provider,
       redirect: normalizeRedirectPath(decoded.redirect),
       action: SOCIAL_ACTIONS.has(decoded.action) ? decoded.action : 'login',
-      userId: decoded.userId ? Number(decoded.userId) : null
+      userId: decoded.userId ? Number(decoded.userId) : null,
+      platform: decoded.platform === 'mobile' ? 'mobile' : ''
     };
   } catch (_error) {
     return null;
@@ -1211,7 +1238,8 @@ exports.startSocialLogin = async (req, res, next) => {
 
     const state = createSocialState({
       provider,
-      redirect: req.query.redirect
+      redirect: req.query.redirect,
+      platform: req.query.platform
     });
 
     res.cookie('habitlearner_social_state', state, {
@@ -1254,7 +1282,8 @@ exports.startSocialLinkLogin = async (req, res, next) => {
       provider,
       redirect: req.body?.redirect || req.query.redirect || '/profile',
       action: 'bind',
-      userId: req.userId
+      userId: req.userId,
+      platform: req.body?.platform || req.query.platform
     });
 
     res.cookie('habitlearner_social_state', state, {
@@ -1303,7 +1332,8 @@ exports.startSocialUnlinkLogin = async (req, res, next) => {
       provider,
       redirect: req.body?.redirect || req.query.redirect || '/profile',
       action: 'unlink',
-      userId: req.userId
+      userId: req.userId,
+      platform: req.body?.platform || req.query.platform
     });
 
     res.cookie('habitlearner_social_state', state, {
@@ -1343,12 +1373,12 @@ exports.handleJuheCallback = async (req, res, next) => {
     const callbackProvider = normalizeProvider(req.query.type);
     if (!code || !callbackProvider) {
       await recordLogin(req, decodedState.userId, decodedState.provider, false, 'bad_callback');
-      return redirectToFrontendAuth(res, { error: '快捷登录回调参数不完整' });
+      return redirectAuthResult(res, decodedState.platform, { error: '快捷登录回调参数不完整' });
     }
 
     if (callbackProvider !== decodedState.provider) {
       await recordLogin(req, decodedState.userId, callbackProvider, false, 'provider_mismatch');
-      return redirectToFrontendAuth(res, { error: '快捷登录类型不匹配，请重新登录' });
+      return redirectAuthResult(res, decodedState.platform, { error: '快捷登录类型不匹配，请重新登录' });
     }
 
     const profile = await fetchJuheUserProfile({
@@ -1365,7 +1395,7 @@ exports.handleJuheCallback = async (req, res, next) => {
       });
       if (!identity) {
         await recordLogin(req, decodedState.userId, callbackProvider, false, 'unlink_mismatch');
-        return redirectToFrontendAuth(res, { error: '第三方身份验证不匹配，解绑已取消' });
+        return redirectAuthResult(res, decodedState.platform, { error: '第三方身份验证不匹配，解绑已取消' });
       }
 
       const user = await User.findByPk(decodedState.userId);
@@ -1373,8 +1403,9 @@ exports.handleJuheCallback = async (req, res, next) => {
       await identity.destroy();
       const token = generateToken(user.id, user.tokenVersion);
       res.clearCookie('habitlearner_social_state');
-      return redirectToFrontendAuth(res, {
+      return redirectAuthResult(res, decodedState.platform, {
         token,
+        userId: String(user.id),
         redirect: decodedState.redirect,
         provider: callbackProvider,
         complete: '1',
@@ -1392,15 +1423,16 @@ exports.handleJuheCallback = async (req, res, next) => {
       });
       if (!identity) {
         await recordLogin(req, decodedState.userId, callbackProvider, false, 'delete_mismatch');
-        return redirectToFrontendAuth(res, { error: '第三方身份验证不匹配，注销已取消' });
+        return redirectAuthResult(res, decodedState.platform, { error: '第三方身份验证不匹配，注销已取消' });
       }
 
       const user = await User.findByPk(decodedState.userId);
       const scheduledAt = await markAccountDeletionPending(user, req);
       const token = generateToken(user.id, user.tokenVersion);
       res.clearCookie('habitlearner_social_state');
-      return redirectToFrontendAuth(res, {
+      return redirectAuthResult(res, decodedState.platform, {
         token,
+        userId: String(user.id),
         redirect: decodedState.redirect,
         provider: callbackProvider,
         complete: '1',
@@ -1420,7 +1452,7 @@ exports.handleJuheCallback = async (req, res, next) => {
     const profileTicket = profileComplete ? '' : createSocialProfileTicket(user.id);
 
     res.clearCookie('habitlearner_social_state');
-    return redirectToFrontendAuth(res, {
+    return redirectAuthResult(res, decodedState.platform, {
       token,
       profileTicket,
       redirect: user.status === 'deletion_pending' ? '/profile' : decodedState.redirect,
@@ -1435,6 +1467,40 @@ exports.handleJuheCallback = async (req, res, next) => {
     await recordLogin(req, null, normalizeProvider(req.query.type) || 'social', false, String(err.message || 'social_failed').slice(0, 80));
     Logger.error('Juhe social callback error', { error: err.message, query: req.query });
     return redirectToFrontendAuth(res, { error: err.message || '快捷登录失败' });
+  }
+};
+
+// 手机端回跳兑换：scheme 里只带 3 分钟票据，HTTPS 兑换成 token / 补全资料票据
+exports.exchangeSocialTicket = async (req, res, next) => {
+  try {
+    const ticket = String(req.body.ticket || '').trim();
+    const decoded = verifyActionTicket(ticket, [SOCIAL_EXCHANGE_TICKET_TYPE]);
+    if (!decoded?.userId) {
+      return unauthorized(res, '快捷登录凭证无效或已过期，请重新登录');
+    }
+    const user = await User.findByPk(decoded.userId);
+    if (!user || isDeletedUser(user)) {
+      return unauthorized(res, '该账户不存在或已注销');
+    }
+    const profileComplete = Boolean(user.profileCompletedAt && user.privacyPolicyAcceptedAt && user.username);
+    if (!profileComplete) {
+      return success(res, {
+        profileTicket: createSocialProfileTicket(user.id),
+        provider: decoded.provider || '',
+        action: decoded.action || 'login',
+        complete: false
+      }, '请补全资料后完成注册');
+    }
+    return success(res, {
+      token: generateToken(user.id, user.tokenVersion),
+      user: await buildProfilePayload(user, req),
+      provider: decoded.provider || '',
+      action: decoded.action || 'login',
+      message: decoded.message || '',
+      complete: true
+    }, decoded.message || '快捷登录成功');
+  } catch (err) {
+    return next(err);
   }
 };
 
