@@ -1,13 +1,13 @@
 {
-  "version": "0.10.30",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.30.apk",
+  "version": "0.10.32",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.32.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.30.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.30.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.30.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.32.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.32.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.32.apk"
   ],
-  "notes": "修复检查更新下载源校验兜底、通知引导合并分步流",
+  "notes": "通知强引导+单渠道",
   "force": false,
-  "sha256": "2c72a539bbf5e0f3788b6d52cde08d79aa06d47c3dc5ac15e515d408e7851907",
+  "sha256": "8bd8f660b3027bb6e225e24050c1b76f53253b598ab50b62254dedfe9ee92ba1",
   "size": 6585102
 }
