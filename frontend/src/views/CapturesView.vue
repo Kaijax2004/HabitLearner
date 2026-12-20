@@ -374,7 +374,9 @@ const finishCloudRecording = async (recordedPromise) => {
     const result = await transcribeCloudAudioFull(recorded, null, (stageName, extra) => {
       if (stageName === 'recorded') voiceStageText.value = '语音已录入'
       else if (stageName === 'transcribing') voiceStageText.value = extra?.total > 1 ? `正在转成文字 ${extra.done}/${extra.total}` : '正在转成文字…'
-      else if (stageName === 'polishing') voiceStageText.value = extra?.delta ? `AI 润色中：${extra.delta}` : (extra?.mode === 'ai' ? 'AI 润色中…' : '智能整理中…')
+      // 真流式：转写原文先上屏，润色 delta 逐字替换进输入框
+      else if (stageName === 'transcribed') { voiceStageText.value = '智能整理中…'; if (extra?.rawText) appendVoiceText(extra.rawText) }
+      else if (stageName === 'polishing') { voiceStageText.value = extra?.mode === 'ai' ? 'AI 润色中…' : '智能整理中…'; if (extra?.delta) appendVoiceText(extra.delta) }
       else if (stageName === 'done') voiceStageText.value = '完成'
     })
     lastVoice.value = { rawText: result.rawText || result.text, polishedText: result.polishedText || result.text, base: voiceBase }

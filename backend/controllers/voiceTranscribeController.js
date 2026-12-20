@@ -50,6 +50,7 @@ const transcribe = async (req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('X-Accel-Buffering', 'no');
       const send = (obj) => res.write(`${JSON.stringify(obj)}\n`);
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
       send({ stage: 'recorded' });
       try {
         const result = await transcribeAudio(req.userId, { buffer, mimeType: mime, filename },

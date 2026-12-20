@@ -146,6 +146,8 @@ async function transcribeAudio(userId, audio, onStage, scene = 'memo') {
   } else {
     result = { ...(await transcribeSelfHosted(audio, (done, total) => stage('transcribing', { done, total }))), source: 'self-hosted' };
   }
+  // 转写一完成先把原文推给前端上屏，润色再逐字替换，用户不用干等整段
+  stage('transcribed', { rawText: result.text });
   stage('polishing', { mode: prefs.polish });
   const polished = await polishTranscript(userId, result.text, prefs.polish, scene,
     (partial) => stage('polishing', { mode: prefs.polish, delta: partial }));

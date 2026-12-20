@@ -123,8 +123,12 @@ function looksLikeAnswer(raw, polished, scene = 'memo') {
   if (ANSWER_START_RE.test(p) && !ANSWER_START_RE.test(r) && overlap < 0.7) return true;
   return false;
 }
-// 问题/指令类口述最易被回答：这类不流式，先整段校验再出字
-const isRiskyDictation = (raw) => QUESTION_RE.test(raw) || COMMAND_RE.test(raw);
+// 问题/指令类口述最易被回答：这类不流式，先整段校验再出字。
+// 判定收窄（v1.9.14）：旧版 什么/怎么/几/谁 等词在普通口述里太常见，
+// 大量正常速记被误判不流式、等整段整理完才上屏。只拦明确疑问收尾
+// （吗/么/？结尾、请问/能不能等）和明确指令。
+const RISKY_QUESTION_RE = /(吗|么)\s*[。！？?]?\s*$|[？?]\s*$|怎么样\s*[。！？?]?\s*$|请问|能不能|可不可以|是不是|有没有|要不要/;
+const isRiskyDictation = (raw) => RISKY_QUESTION_RE.test(raw) || COMMAND_RE.test(raw);
 // AI 润色后确定性兜底纠错：小模型偶尔漏纠的热词/同音，规则再过一遍
 const POST_FIXES = [
   [/(习之|席知|西知)(?=软件|App|APP|app|里|的|上|中)/g, '习知'],
