@@ -27,7 +27,8 @@
       <span>{{ scheduleBlocks.length }} 项</span>
     </div>
 
-    <div v-if="scheduleBlocks.length" class="dashboard-timeline">
+    <ListSkeleton v-if="isLoading && !scheduleBlocks.length" :rows="4" label="正在加载今日时间线" />
+    <div v-else-if="scheduleBlocks.length" class="dashboard-timeline">
       <article v-for="item in scheduleBlocks" :key="`dashboard-schedule-${item.id}`" class="dashboard-timeline-item">
         <div class="dashboard-timeline-time">{{ item.start_time || '待定' }}</div>
         <div class="dashboard-timeline-line"><span></span></div>
@@ -84,6 +85,7 @@
 
 <script setup>
 import BaseCard from '@/components/BaseCard.vue'
+import ListSkeleton from '@/components/ListSkeleton.vue'
 
 defineProps({
   currentTruth: { type: Object, default: () => ({}) },

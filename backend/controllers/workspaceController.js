@@ -1393,6 +1393,11 @@ exports.saveEveningReview = async (req, res, next) => {
   try {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(req.body.date || '') ? req.body.date : toDayKey();
     const tomorrow = addDays(date, 1);
+    // noteOnly：专注心得/离开记录等「只往复盘里记一笔」的写入。只更新
+    // completed/blocked 内容，不打 eveningDoneAt（不冒充今晚已复盘）、
+    // 不拖未完成块、不覆盖明日3件/next_step——那些副作用只属于用户在
+    // 晚间复盘里显式保存。已复盘过的 eveningDoneAt 原样保留，不清除。
+    const noteOnly = req.body.noteOnly === true || req.body.markDone === false;
     const moveIds = (Array.isArray(req.body.moveUnfinishedIds) ? req.body.moveUnfinishedIds : [])
       .map(Number).filter(Boolean).slice(0, 50);
     const priorities = (Array.isArray(req.body.tomorrowPriorities) ? req.body.tomorrowPriorities : [])
@@ -1402,14 +1407,14 @@ exports.saveEveningReview = async (req, res, next) => {
     // 不再出现「复盘已保存、明日没排上」的部分成功；三步本身幂等，失败原样重试即可。
     const { entry, moved } = await ScheduleBlock.sequelize.transaction(async (transaction) => {
       let movedCount = 0;
-      if (moveIds.length) {
+      if (!noteOnly && moveIds.length) {
         const [count] = await ScheduleBlock.update(
           { scheduled_date: tomorrow, status: 'scheduled' },
           { where: { id: moveIds, user_id: req.userId, scheduled_date: date, status: ['scheduled', 'in_progress'] }, transaction }
         );
         movedCount = count;
       }
-      if (priorities.length) {
+      if (!noteOnly && priorities.length) {
         const [state] = await WorkspaceState.findOrCreate({
           where: { user_id: req.userId },
           defaults: { user_id: req.userId, summary: {} },
@@ -1427,27 +1432,29 @@ exports.saveEveningReview = async (req, res, next) => {
       });
       if (req.body.completed !== undefined) row.completed = String(req.body.completed || '');
       if (req.body.blocked !== undefined) row.blocked = String(req.body.blocked || '');
-      if (priorities.length) row.next_step = priorities[0].title;
-      row.summary_snapshot = {
-        ...(row.summary_snapshot || {}),
-        eveningDoneAt: new Date().toISOString(),
-        eveningMovedIds: moveIds,
-        tomorrowPriorities: priorities.map((item) => item.title)
-      };
+      if (!noteOnly) {
+        if (priorities.length) row.next_step = priorities[0].title;
+        row.summary_snapshot = {
+          ...(row.summary_snapshot || {}),
+          eveningDoneAt: new Date().toISOString(),
+          eveningMovedIds: moveIds,
+          tomorrowPriorities: priorities.map((item) => item.title)
+        };
+      }
       await row.save({ transaction });
       return { entry: row, moved: movedCount };
     });
     await safeRecordEvent({
       userId: req.userId, clientMutationId: req.body.clientMutationId,
       eventType: 'workspace.evening_review.save', entityType: 'review_entry', entityId: entry.id,
-      action: 'update', after: serialize(entry), payload: { date, moved, priorityCount: priorities.length },
+      action: 'update', after: serialize(entry), payload: { date, moved, noteOnly, priorityCount: noteOnly ? 0 : priorities.length },
       metadata: { source: req.body.source || 'evening_review' }
     });
     invalidateUserCache(req.userId);
     res.json({
       success: true,
       data: { ...(await buildEveningReview(req.userId, date)), moved },
-      message: '晚间复盘已保存，明日作战台已备好', code: 200
+      message: noteOnly ? '已记入晚间复盘' : '晚间复盘已保存，明日作战台已备好', code: 200
     });
   } catch (error) { next(error); }
 };

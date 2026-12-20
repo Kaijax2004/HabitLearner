@@ -237,14 +237,22 @@ const activateNextPhase = (session, phase, startAt = new Date()) => {
   }));
 };
 
-const settleCurrentPhase = (session, settledAt = new Date()) => {
+// skipped=true 为用户提前跳过本阶段：轮次推进与自然结束一致（专注段计一轮、
+// 最后一轮跳过即整场完成），但时长只按调用方已结算的实际已跑秒数计，
+// timeline/last_action 明确记 skipped，与自然完成可区分。
+const settleCurrentPhase = (session, settledAt = new Date(), skipped = false) => {
   const finishedPhase = session.current_phase;
 
-  pushTimeline(session, createTimelineEvent('phase_completed', `${getPhaseLabel(finishedPhase)}结束`, {
-    phase: finishedPhase,
-    cycle: session.current_cycle,
-    pomodoro: session.current_pomodoro
-  }));
+  pushTimeline(session, createTimelineEvent(
+    skipped ? 'phase_skipped' : 'phase_completed',
+    skipped ? `${getPhaseLabel(finishedPhase)}已跳过` : `${getPhaseLabel(finishedPhase)}结束`,
+    {
+      phase: finishedPhase,
+      cycle: session.current_cycle,
+      pomodoro: session.current_pomodoro,
+      skipped
+    }
+  ));
 
   if (finishedPhase === 'focus') {
     session.completed_pomodoros = Number(session.completed_pomodoros || 0) + 1;
@@ -258,8 +266,11 @@ const settleCurrentPhase = (session, settledAt = new Date()) => {
       session.phase_ends_at = null;
       session.paused_at = settledAt;
       session.ended_at = settledAt;
-      session.last_action = 'completed';
-      pushTimeline(session, createTimelineEvent('session_completed', '循环次数已完成'));
+      session.last_action = skipped ? 'skipped_phase' : 'completed';
+      pushTimeline(session, createTimelineEvent(
+        'session_completed',
+        skipped ? '跳过最后一轮专注，本轮结束' : '循环次数已完成'
+      ));
       return;
     }
 
@@ -268,7 +279,7 @@ const settleCurrentPhase = (session, settledAt = new Date()) => {
       Number(session.completed_pomodoros || 0) + 1,
       Number(session.total_cycles || 1)
     );
-    session.last_action = 'start_short_break';
+    session.last_action = skipped ? 'skipped_phase' : 'start_short_break';
     activateNextPhase(session, 'short_break', settledAt);
     return;
   }
@@ -278,7 +289,7 @@ const settleCurrentPhase = (session, settledAt = new Date()) => {
     Number(session.completed_pomodoros || 0) + 1,
     Number(session.total_cycles || 1)
   );
-  session.last_action = 'start_focus';
+  session.last_action = skipped ? 'skipped_phase' : 'start_focus';
   activateNextPhase(session, 'focus', settledAt);
 };
 
@@ -735,6 +746,38 @@ exports.sessionAction = async (req, res, next) => {
         return badRequest(res, '当前阶段无需推进');
       }
       return success(res, serializeSession(session), '阶段已切换');
+    }
+
+    if (action === 'skip' || action === 'skip_phase') {
+      // 未到点提前跳过当前阶段（专注/休息均可，运行/暂停均可）。
+      // 入口 normalize 已把到期阶段自然结算时直接成功，不再连跳新阶段。
+      if (normalized) {
+        return success(res, serializeSession(session), session.status === 'completed' ? '本轮专注已完成' : '阶段已切换');
+      }
+      if (session.status === 'completed') {
+        return success(res, serializeSession(session), '已完成');
+      }
+      if (!['running', 'paused'].includes(session.status)) {
+        return badRequest(res, '当前状态无法跳过阶段');
+      }
+
+      // 只结算本段实际已跑时长（暂停态已在 pause 时结算，不重复计）；
+      // 未跑完的剩余时长不计入 total_focus/break_seconds。
+      if (session.status === 'running' && session.phase_started_at) {
+        applyElapsedSeconds(session, session.current_phase, getRunningPhaseElapsed(session, now));
+      }
+      session.remaining_seconds = 0;
+      session.phase_started_at = null;
+      session.phase_ends_at = null;
+      settleCurrentPhase(session, now, true);
+      await session.save();
+      if (session.status === 'completed') await syncLinkedScheduleBlock(session);
+      invalidateUserCache(req.userId);
+      return success(
+        res,
+        serializeSession(session),
+        session.status === 'completed' ? '已跳过最后一轮专注，本轮完成' : '已跳过当前阶段'
+      );
     }
 
     if (action === 'cancel' || action === 'complete') {

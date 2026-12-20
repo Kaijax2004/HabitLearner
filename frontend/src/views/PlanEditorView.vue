@@ -82,6 +82,7 @@
           @dirty="markDirty"
           @clear-selection="clearSelectedBlocks"
           @open-unscheduled="showUnscheduledPanel = true"
+          @auto-format="autoFormatPage"
           @import="triggerImport"
           @export="toggleExportMenu"
           @delete="deleteCurrentPlan"
@@ -328,6 +329,7 @@
         <button type="button" class="row-menu-item" @click="handleRowMenuAction('add-above')">在上方插入</button>
         <button type="button" class="row-menu-item" @click="handleRowMenuAction('add-below')">在下方插入</button>
         <button type="button" class="row-menu-item" @click="handleRowMenuAction('schedule')">安排到日程</button>
+        <button type="button" class="row-menu-item" @click="handleRowMenuAction('auto-format')">小安自动排版这一块</button>
         <button type="button" class="row-menu-item" @click="handleRowMenuAction('duplicate')">复制当前块</button>
         <button type="button" class="row-menu-item" @click="handleRowMenuAction('change-type')">切换类型</button>
         <button type="button" class="row-menu-item" @click="handleRowMenuAction('move-up')">上移</button>
@@ -346,6 +348,19 @@
         @select="handleBlockTypeSelect"
       />
     </Teleport>
+
+    <AutoFormatPreview
+      :show="formatPreview.show"
+      :loading="formatPreview.loading"
+      :applying="formatPreview.applying"
+      :title="formatPreview.title"
+      :source-label="formatPreview.sourceLabel"
+      page-label="计划"
+      :before-count="formatPreview.beforeCount"
+      :blocks="formatPreview.blocks"
+      @accept="acceptAutoFormat"
+      @reject="formatPreview.show = false"
+    />
 
     <PlanEditorSchedulePanel
       :show-unscheduled-panel="showUnscheduledPanel"
@@ -385,6 +400,16 @@ import PlanEditorPageTree from '@/views/plan/PlanEditorPageTree.vue'
 import PlanEditorSchedulePanel from '@/views/plan/PlanEditorSchedulePanel.vue'
 import PlanEditorAiComposer from '@/views/plan/PlanEditorAiComposer.vue'
 import PlanEditorAiPanel from '@/views/plan/PlanEditorAiPanel.vue'
+import AutoFormatPreview from '@/components/AutoFormatPreview.vue'
+import {
+  NON_FORMATABLE_TYPES,
+  autoBlockText,
+  autoFormatBlocks,
+  blockToMarkdown,
+  cleanAutoBlocks,
+  isAutoFormatTarget,
+  runAutoFormat
+} from '@/utils/autoFormat.js'
 import NotionBlock from '@/views/plan/blocks/NotionBlock.vue'
 import {
   generatePlanImageAI,
@@ -4156,6 +4181,105 @@ const submitScheduleDialog = async () => {
   closeScheduleDialog()
 }
 
+
+// ---- 小安自动排版（与手机端同口径，计划页型）：单块真 AI/规则兜底，整页规则拆大块，确认卡接受才替换，可撤销 ----
+const formatPreview = ref({ show: false, loading: false, applying: false, title: '', sourceLabel: '', beforeCount: 1, blocks: [] })
+let formatApply = null
+
+const showFormatPreview = ({ title, sourceLabel, beforeCount, blocks: previewBlocks, apply }) => {
+  formatApply = apply
+  formatPreview.value = { show: true, loading: false, applying: false, title, sourceLabel, beforeCount, blocks: previewBlocks }
+}
+
+const acceptAutoFormat = async () => {
+  if (!formatApply || formatPreview.value.applying) return
+  formatPreview.value.applying = true
+  try {
+    await formatApply()
+    formatPreview.value.show = false
+  } finally {
+    formatPreview.value.applying = false
+    formatApply = null
+  }
+}
+
+// plans: [{index, blocks}]，原块改成第一块、其余插入其后；历史记前后两帧，toast/Ctrl+Z 都能撤销
+const applyFormatPlans = async (plans) => {
+  editorHistory.record(getEditorHistorySnapshot())
+  for (const plan of [...plans].sort((a, b) => b.index - a.index)) {
+    const original = blocks.value[plan.index]
+    if (!original) continue
+    const [first, ...rest] = plan.blocks
+    changeBlockType(original, first.type, first.content)
+    let insertAt = plan.index + 1
+    for (const item of rest) {
+      await addBlock(item.type, insertAt, item.content, { focus: false, reorder: false })
+      insertAt += 1
+    }
+  }
+  const saved = await persistCurrentOrder()
+  saveStatus.value = saved ? 'saved' : 'error'
+  editorHistory.record(getEditorHistorySnapshot())
+  showSuccess('已自动排版', {
+    duration: 8000,
+    actionLabel: '撤销',
+    action: () => undoEditor()
+  })
+}
+
+const autoFormatBlock = async (index) => {
+  const block = blocks.value[index]
+  if (!block) return
+  if (NON_FORMATABLE_TYPES.includes(block.type)) {
+    showInfo('这一块是链接/图片/代码，不用排版', { description: '点正文块再排' })
+    return
+  }
+  const raw = blockToMarkdown(block).trim()
+  if (!raw) {
+    showInfo('这一块还是空的', { description: '先写点内容再排版' })
+    return
+  }
+  formatPreview.value = { show: true, loading: true, applying: false, title: '', sourceLabel: '计划', beforeCount: 1, blocks: [] }
+  const { blocks: clean, sourceLabel } = await runAutoFormat(raw, 'plan')
+  if (!clean.length) {
+    formatPreview.value.show = false
+    showInfo('没拆出结构，原文没动')
+    return
+  }
+  if (clean.length === 1 && clean[0].type === block.type && autoBlockText(clean[0]) === autoBlockText(block)) {
+    formatPreview.value.show = false
+    showInfo('这一块已经很整齐了，不用排')
+    return
+  }
+  showFormatPreview({
+    title: '排成这样可以吗？', sourceLabel, beforeCount: 1, blocks: clean,
+    apply: () => applyFormatPlans([{ index, blocks: clean }])
+  })
+}
+
+const autoFormatPage = () => {
+  const targets = blocks.value.map((b, i) => ({ b, i })).filter(({ b }) => isAutoFormatTarget(b))
+  if (!targets.length) {
+    const only = blocks.value.map((b, i) => ({ b, i })).filter(({ b }) => !NON_FORMATABLE_TYPES.includes(b.type) && autoBlockText(b))
+    if (only.length === 1) return autoFormatBlock(only[0].i)
+    showInfo('整页没有需要拆的大块', { description: '某一块想排，点它的菜单用小安自动排版' })
+    return
+  }
+  if (targets.length === 1) return autoFormatBlock(targets[0].i)
+  const plans = targets
+    .map(({ b, i }) => ({ index: i, blocks: cleanAutoBlocks(autoFormatBlocks(blockToMarkdown(b), 'plan')) }))
+    .filter((x) => x.blocks.length > 1)
+  if (!plans.length) {
+    showInfo('整页已经很整齐了，不用排')
+    return
+  }
+  showFormatPreview({
+    title: `整页 ${plans.length} 个大块拆开`, sourceLabel: '规则排版',
+    beforeCount: plans.length, blocks: plans.flatMap((x) => x.blocks),
+    apply: () => applyFormatPlans(plans)
+  })
+}
+
 const handleRowMenuAction = async (action) => {
   const index = rowMenu.value.blockIndex
   const block = blocks.value[index]
@@ -4179,6 +4303,10 @@ const handleRowMenuAction = async (action) => {
     case 'schedule':
       openScheduleDialog(block)
       closeRowMenu()
+      return
+    case 'auto-format':
+      closeRowMenu()
+      await autoFormatBlock(index)
       return
     case 'duplicate':
       await duplicateBlock(index)

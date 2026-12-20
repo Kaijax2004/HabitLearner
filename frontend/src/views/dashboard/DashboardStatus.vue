@@ -9,7 +9,7 @@
     </div>
 
     <div class="dashboard-habit-list">
-      <div v-if="habitLoading" class="dashboard-empty">正在同步习惯...</div>
+      <ListSkeleton v-if="habitLoading" :rows="3" label="正在同步习惯" />
       <template v-else-if="habits.length">
         <div v-for="habit in habits" :key="habit.id" class="dashboard-habit-row">
           <button type="button" class="dashboard-habit-main" @click="$emit('open-habit', habit.id)">
@@ -73,6 +73,7 @@
 
 <script setup>
 import BaseCard from '@/components/BaseCard.vue'
+import ListSkeleton from '@/components/ListSkeleton.vue'
 
 defineProps({
   habits: { type: Array, default: () => [] },

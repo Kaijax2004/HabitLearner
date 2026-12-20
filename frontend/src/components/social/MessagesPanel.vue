@@ -20,7 +20,7 @@
         </div>
       </div>
       <input v-if="conversations.length > 6" v-model.trim="convQuery" class="msg-search" placeholder="搜索会话" />
-      <p v-if="loading && !conversations.length" class="social-muted">正在加载会话…</p>
+      <ListSkeleton v-if="loading && !conversations.length" :rows="4" avatar label="正在加载会话" />
       <div v-else-if="!conversations.length" class="msg-empty">
         <p class="social-muted">还没有私聊。私聊仅限互关好友——搜朋友的用户名关注，等对方回关就能聊。</p>
         <button type="button" class="workbench-primary social-btn-sm" @click="$emit('go-friends')">去加好友</button>
@@ -166,6 +166,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import ListSkeleton from '@/components/ListSkeleton.vue'
 import {
   getConversations, openConversation, getMessages, sendMessage, readConversation,
   pinConversation, muteConversation, deleteConversation, recallMessage,

@@ -46,7 +46,7 @@
         />
       </div>
 
-      <div v-if="loading" class="records-empty">正在加载记录…</div>
+      <div v-if="loading" class="records-skeleton"><ListSkeleton :rows="6" label="正在加载记录" /></div>
       <div v-else-if="errorMessage" class="records-empty records-error">{{ errorMessage }}</div>
       <div v-else-if="!records.length" class="records-empty">
         <p>{{ emptyText }}</p>
@@ -101,7 +101,7 @@
           <h3>版本历史 · {{ historyRecord.title || '无标题' }}</h3>
           <button type="button" @click="historyRecord = null">关闭</button>
         </header>
-        <p v-if="historyLoading" class="history-hint">加载中…</p>
+        <ListSkeleton v-if="historyLoading" :rows="3" label="正在加载版本历史" />
         <p v-else-if="!historyVersions.length" class="history-hint">还没有历史版本。编辑标题或正文后，旧版会自动留档（最多 20 版）。</p>
         <div v-for="version in historyVersions" :key="version.id" class="history-row">
           <div class="history-grow">
@@ -120,6 +120,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
+import ListSkeleton from '@/components/ListSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import {
   convertRecord,
@@ -289,6 +290,7 @@ onMounted(load)
 </script>
 
 <style scoped>
+.records-skeleton { padding: 1.25rem 0; }
 .records-shell {
   width: min(100%, 72rem);
   margin: 0 auto;

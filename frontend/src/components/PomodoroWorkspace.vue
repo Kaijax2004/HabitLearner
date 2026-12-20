@@ -666,7 +666,7 @@
               <div v-if="showFocusControls" class="focus-controls">
                 <div class="focus-controls-row">
                   <button type="button" :disabled="!activeSession || isMutating" @click="completeSession">结束专注</button>
-                  <button type="button" :disabled="!activeSession || isMutating || focusRemainingSeconds > 0" title="阶段到点会自动推进；未到点后端不允许提前跳过" @click="advanceSession()">跳过阶段</button>
+                  <button type="button" :disabled="!activeSession || isMutating" title="提前结束当前阶段，进入下一阶段" @click="skipSession">跳过阶段</button>
                   <button type="button" :disabled="!activeSession || isMutating" @click="cancelSession">取消</button>
                   <button type="button" :aria-expanded="showSoundPanel" @click="showSoundPanel = !showSoundPanel">声场</button>
                 </div>
@@ -1343,7 +1343,7 @@ const playRecentSound = async (sound) => {
 }
 
 /* 晚间复盘合并追加：先读后写、只追加不覆盖；读失败绝不盲写（防覆盖已有复盘）。
-   moveUnfinishedIds / tomorrowPriorities 不传，后端空值即不动明日安排。 */
+   noteOnly=true：只记心得/离开记录，不标记今晚已复盘、不动明日安排。 */
 const todayKeyShanghai = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const appendEveningReviewNote = async (field, line) => {
@@ -1354,7 +1354,7 @@ const appendEveningReviewNote = async (field, line) => {
     const review = res.data?.review || {}
     const existing = String(review[field] || '').trim()
     if (existing.includes(line)) return true
-    const payload = { date, source: 'focus_fullscreen', [field]: existing ? `${existing}\n${line}` : line }
+    const payload = { date, source: 'focus_fullscreen', noteOnly: true, [field]: existing ? `${existing}\n${line}` : line }
     const other = field === 'completed' ? 'blocked' : 'completed'
     if (review[other] !== undefined) payload[other] = review[other] || ''
     const saveRes = await saveEveningReview(payload)
@@ -1654,6 +1654,21 @@ const advanceSession = (silentSuccess = false) => runAction('advance', {}, {
   errorTitle: '阶段切换失败',
   silentSuccess
 })
+
+// 控制条「跳过阶段」：未到点也可提前跳（后端 action=skip，按实际已跑时长结算）。
+// 跳过最后一轮专注 = 整场完成，走与提前完成相同的结算弹窗/完成仪式。
+const skipSession = async () => {
+  const wasFocus = activeSession.value?.currentPhase === 'focus'
+  const title = activeSession.value?.title || sessionTitleDraft.value
+  const ok = await runAction('skip', {}, {
+    successMessage: '已跳过当前阶段',
+    errorTitle: '跳过阶段失败'
+  })
+  if (ok && wasFocus && !activeSession.value) {
+    completionTitle.value = title
+    showCompletionDialog.value = true
+  }
+}
 
 const renameSession = async () => {
   if (!canRenameSession.value) return false

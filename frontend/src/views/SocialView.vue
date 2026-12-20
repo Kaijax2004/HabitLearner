@@ -23,7 +23,7 @@
             全部标为已读
           </button>
         </div>
-        <p v-if="notificationsLoading" class="social-muted">正在加载通知…</p>
+        <ListSkeleton v-if="notificationsLoading" :rows="3" label="正在加载通知" />
         <p v-else-if="!notifications.length" class="social-muted">暂无通知。关注、回关、戳鼓励和评论请教会出现在这里。</p>
         <ul v-else class="social-notify-list">
           <li v-for="item in notifications" :key="item.id" :class="{ 'is-unread': !item.readAt && !item.read }">
@@ -37,8 +37,8 @@
       </section>
 
       <!-- 加载 / 失败 -->
-      <section v-if="loading && !loadedOnce" class="social-panel social-empty">
-        <p class="social-muted">正在加载社交数据…</p>
+      <section v-if="loading && !loadedOnce" class="social-panel">
+        <ListSkeleton :rows="6" avatar label="正在加载社交数据" />
       </section>
       <section v-else-if="loadError && !loadedOnce" class="social-panel social-empty">
         <h2>社交数据没加载出来</h2>
@@ -278,7 +278,7 @@
               <h2>{{ selectedFriend.nickname || selectedFriend.username }} 的今日成果</h2>
               <button type="button" class="social-link-btn" @click="selectedFriend = null; friendCards = []">收起</button>
             </div>
-            <p v-if="friendTodayLoading" class="social-muted">正在加载成果卡…</p>
+            <ListSkeleton v-if="friendTodayLoading" :rows="3" label="正在加载成果卡" />
             <p v-else-if="!friendCards.length" class="social-muted">对方暂未公开任何习惯，或今日还没有可展示的成果。</p>
             <div v-else class="social-card-grid">
               <article v-for="card in friendCards" :key="card.habitId" class="social-result-card">
@@ -389,7 +389,7 @@
           </div>
 
           <article v-if="selectedRoomId" class="social-panel">
-            <p v-if="roomLoading" class="social-muted">正在加载房间…</p>
+            <ListSkeleton v-if="roomLoading" :rows="4" avatar label="正在加载房间" />
             <template v-else-if="roomDetail">
               <div class="social-panel-head">
                 <div>
@@ -576,7 +576,7 @@
               <h2>分享流</h2>
               <button type="button" class="social-link-btn" :disabled="sharesLoading" @click="loadShares">刷新</button>
             </div>
-            <p v-if="sharesLoading" class="social-muted">正在加载分享…</p>
+            <ListSkeleton v-if="sharesLoading" :rows="4" avatar label="正在加载分享" />
             <p v-else-if="!shares.length" class="social-muted">暂无分享。你和好友、房间成员发的成就卡、周报、笔记片段会出现在这里。</p>
             <div v-else class="social-share-list">
               <article v-for="share in shares" :key="share.id" class="social-share-card">
@@ -619,7 +619,7 @@
                 </div>
 
                 <div v-if="expandedShareId === share.id" class="social-comments">
-                  <p v-if="commentsLoadingId === share.id" class="social-muted">正在加载评论…</p>
+                  <ListSkeleton v-if="commentsLoadingId === share.id" :rows="2" avatar label="正在加载评论" />
                   <p v-else-if="!(commentsByShare[share.id] || []).length" class="social-muted">还没有评论。看到有用的方法，可以请教一句。</p>
                   <ul v-else class="social-comment-list">
                     <li v-for="comment in commentsByShare[share.id]" :key="comment.id" :class="{ 'is-pinned': comment.isPinned || comment.pinned }">
@@ -725,7 +725,7 @@
               勾选公开 ≠ 公开证据：证据逐习惯、逐类型授权，只下发聚合数（专注分钟、复习题数等），
               不下发任务标题、笔记正文、单题记录。关闭证据展示后，成果卡呈「自报」形态。
             </p>
-            <p v-if="visibilityLoading" class="social-muted">正在加载习惯可见性…</p>
+            <ListSkeleton v-if="visibilityLoading" :rows="3" label="正在加载习惯可见性" />
             <p v-else-if="!visibilityList.length" class="social-muted">暂无可设置的习惯。先在习惯页创建习惯，再回来逐项授权。</p>
             <div v-else class="social-visibility-list">
               <article v-for="item in visibilityList" :key="item.habitId" class="social-visibility-card">
@@ -767,7 +767,7 @@
                 <button type="button" class="social-link-btn" :disabled="blocksLoading" @click="loadBlocks">刷新</button>
               </div>
               <p class="social-muted">拉黑即双向不可见、自动解除双向关注，戳与分享随之失效；不通知对方。</p>
-              <p v-if="blocksLoading" class="social-muted">正在加载…</p>
+              <ListSkeleton v-if="blocksLoading" :rows="2" avatar label="正在加载拉黑名单" />
               <p v-else-if="!blocks.length" class="social-muted">没有拉黑任何人。</p>
               <ul v-else class="social-person-list">
                 <li v-for="block in blocks" :key="blockUserId(block)">
@@ -832,6 +832,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
+import ListSkeleton from '@/components/ListSkeleton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast.js'
 import { confirmDialog } from '@/composables/useGlobalDialog.js'
