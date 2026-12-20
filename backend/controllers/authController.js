@@ -1708,3 +1708,19 @@ exports.logout = async (req, res, next) => {
   }
 };
 
+
+// 原生社交登录（微信/QQ SDK 拉起授权）尚未启用：无企业资质拉不起 SDK，
+// 手机端走聚合网页授权 + scheme 回跳兑换票据。这里保留路由引用的三个
+// 处理函数做兼容占位，避免 Route.get() 回调为 undefined 导致启动崩溃；
+// 正式接 SDK 时在此实现，勿删除。
+exports.getNativeSocialConfig = async (req, res) => {
+  return success(res, { enabled: false, providers: [] }, '原生社交登录未启用');
+};
+
+exports.nativeSocialLogin = async (req, res) => {
+  return res.status(501).json({ success: false, error: '原生社交登录未启用', code: 501 });
+};
+
+exports.nativeSocialBind = async (req, res) => {
+  return res.status(501).json({ success: false, error: '原生社交登录未启用', code: 501 });
+};
