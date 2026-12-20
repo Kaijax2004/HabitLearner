@@ -6,8 +6,8 @@
     "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.34.apk",
     "https://habitlearner.cn/mobile/HabitLearner-0.10.34.apk"
   ],
-  "notes": "强引导一屏显示按钮固定底部，锁屏设置自动识别推进",
+  "notes": "修复安装包兼容性",
   "force": false,
-  "sha256": "0618afa9b81abcb4cd7cf3252877cc5b4d0a107ebcfd68cb62b64dbf12933186",
-  "size": 6369609
+  "sha256": "f21ee87bb24e21cb33330a3acf2f01acc535f5c5ff2a67081d0b88f5f183fdec",
+  "size": 6589198
 }
