@@ -14,7 +14,7 @@
           <span :class="['status-pill', aiProviderStatus === 'configured' ? 'success' : 'warning']">
             {{ aiProviderStatus === 'configured' ? '已配置' : '尚未配置' }}
           </span>
-          <strong>{{ aiDefaultProvider?.name || '没有默认模型引擎' }}</strong>
+          <strong>{{ aiDefaultProvider?.name || (defaultAi.configured ? '默认智能路由已就绪' : '默认智能路由待填 Key') }}</strong>
           <small>
             {{ aiDefaultProvider ? `${getProtocolLabel(aiDefaultProvider.protocol)} · ${aiDefaultProvider.model}` : '配置默认模型引擎后，小安 才会发起推理请求。' }}
           </small>
@@ -192,7 +192,26 @@
             </div>
           </div>
 
+          <div v-if="aiProviderModels.length" class="form-section">
+            <div class="section-title"><div><p class="eyebrow">Models</p><h3>参与自动路由的模型</h3></div></div>
+            <label v-for="m in aiProviderModels" :key="m.id" class="check-card">
+              <input type="checkbox" :value="m.id" v-model="aiProviderForm.enabledModels" />
+              <span><strong>{{ m.id }}</strong><small>{{ m.vision ? '视觉 ' : '' }}{{ m.reasoning ? '推理 ' : '' }}{{ m.tier === 'small' ? '小模型' : m.tier === 'large' ? '大模型' : '中模型' }}{{ m.price != null ? ` · 价格 ${m.price}` : ' · 价格未知（估算中档）' }}</small></span>
+            </label>
+          </div>
           <div class="form-section">
+            <label class="field"><span>模型选择</span>
+              <select v-model="aiProviderForm.routingMode" class="input-apple">
+                <option value="manual">手动选定模型</option><option value="auto">自动智能路由</option>
+              </select></label>
+            <label class="field"><span>自动档位</span>
+              <select v-model="aiProviderForm.costTier" class="input-apple" :disabled="aiProviderForm.routingMode !== 'auto'">
+                <option value="low">省钱</option><option value="medium">均衡</option><option value="high">质量</option>
+              </select></label>
+            <label class="field"><span>推理强度</span>
+              <select v-model="aiProviderForm.reasoningEffort" class="input-apple">
+                <option value="auto">自动（按任务）</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option>
+              </select></label>
             <label class="field">
               <span>请求超时</span>
               <input v-model.number="aiProviderForm.timeoutMs" type="number" min="3000" step="1000" class="input-apple" />
@@ -304,6 +323,7 @@ const aiProviders = ref([])
 const aiProviderCatalog = ref({})
 const aiProviderStatus = ref('not_configured')
 const aiProviderModels = ref([])
+const defaultAi = ref({ configured: false, model: 'xiaoan-default', visionModel: 'xiaoan-vision' })
 const lastDebugInfo = ref('')
 const aiProviderForm = ref({
   id: null,
@@ -317,7 +337,8 @@ const aiProviderForm = ref({
   voicePolish: 'rule',
   timeoutMs: 15000,
   apiKey: '',
-  is_default: true
+  is_default: true,
+  routingMode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: []
 })
 
 const aiDefaultProvider = computed(() => (
@@ -400,7 +421,8 @@ const resetAiProviderForm = () => {
     voicePolish: 'rule',
     timeoutMs: 15000,
     apiKey: '',
-    is_default: aiProviders.value.length === 0
+    is_default: aiProviders.value.length === 0,
+    routingMode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: []
   }
 }
 
@@ -454,6 +476,7 @@ const loadAiProviders = async () => {
     const payload = response?.data || {}
     aiProviders.value = Array.isArray(payload.providers) ? payload.providers : []
     aiProviderCatalog.value = payload.catalog || {}
+    defaultAi.value = payload.defaultAi || payload.catalog?.defaultAi || defaultAi.value
     aiProviderStatus.value = payload.status || (aiProviders.value.some((provider) => provider.is_default) ? 'configured' : 'not_configured')
 
     const defaultProvider = aiProviders.value.find((provider) => provider.is_default && provider.status === 'active')
@@ -495,6 +518,7 @@ const refreshAiProviderModels = async () => {
       return
     }
 
+    if (!aiProviderForm.value.enabledModels?.length) aiProviderForm.value.enabledModels = aiProviderModels.value.map((m) => m.id)
     const current = String(form.model || '').trim()
     const hasCurrent = aiProviderModels.value.some((model) => model.id === current)
     if (!current || !hasCurrent) aiProviderForm.value.model = aiProviderModels.value[0].id
@@ -529,7 +553,11 @@ const editAiProvider = (provider) => {
     voicePolish: ['ai', 'off'].includes(provider.config?.voicePolish) ? provider.config.voicePolish : 'rule',
     timeoutMs: Number(provider.config?.timeoutMs || provider.config?.timeout_ms || 15000),
     apiKey: '',
-    is_default: Boolean(provider.is_default)
+    is_default: Boolean(provider.is_default),
+    routingMode: provider.config?.routing?.mode || 'manual',
+    costTier: provider.config?.routing?.costTier || 'medium',
+    reasoningEffort: provider.config?.routing?.reasoningEffort || 'auto',
+    enabledModels: provider.config?.routing?.enabledModels?.length ? [...provider.config.routing.enabledModels] : (provider.model ? [provider.model] : [])
   }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }

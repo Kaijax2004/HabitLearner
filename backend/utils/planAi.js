@@ -187,7 +187,7 @@ const callProviderText = async ({
       { role: 'user', content: userPrompt }
     ],
     maxTokens,
-    temperature,
+    temperature, taskTier: 'large',
     timeoutMs
   });
 
@@ -374,7 +374,7 @@ const generatePlanOutline = async (payload = {}) => {
       }),
       maxTokens: 2600,
       temperature: 0.25,
-      timeoutMs: 50000
+      timeoutMs: 50000, taskTier: 'large'
     });
 
     const lines = content.split('\n').map((line) => line.trim()).filter(Boolean);

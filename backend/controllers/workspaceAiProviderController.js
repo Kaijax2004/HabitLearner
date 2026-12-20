@@ -6,7 +6,8 @@ const {
   requestProviderModels,
   resolveActiveProvider,
   sanitizeProvider,
-  upsertProvider
+  upsertProvider,
+  defaultAiStatus
 } = require('../utils/workspaceAiProviders');
 const { recordWorkspaceEvent } = require('../utils/workspaceOps');
 
@@ -50,7 +51,8 @@ const listProviders = async (req, res, next) => {
       data: {
         providers: sanitizedProviders,
         defaultProvider,
-        status: defaultProvider ? 'configured' : 'not_configured',
+        defaultAi: defaultAiStatus(),
+        status: (defaultProvider || defaultAiStatus().configured) ? 'configured' : 'not_configured',
         catalog: providerCatalog()
       },
       message: '小安 模型引擎配置获取成功',
@@ -137,7 +139,7 @@ const testProvider = async (req, res) => {
   try {
     const result = await requestChatCompletion({
       userId: req.userId,
-      providerId,
+      providerId, strictProvider: true,
       messages: [
         { role: 'system', content: '你是 HabitLearner 的 HabitLearner 模型引擎连通性测试助手。只用中文回复一句话。' },
         { role: 'user', content: '请回复：连接正常。' }
@@ -157,7 +159,7 @@ const testProvider = async (req, res) => {
       success: true,
       data: {
         provider: result.provider,
-        sample: result.content || '连接正常。',
+        sample: result.content || '连接正常。', routing: result.routing || null,
         ...(result.protocolFallback ? { protocolFallback: result.protocolFallback, warning: result.warning } : {})
       },
       message: result.protocolFallback ? '连接正常，但协议需要调整' : '供应商连接正常',

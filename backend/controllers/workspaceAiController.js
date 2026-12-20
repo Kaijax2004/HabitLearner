@@ -205,7 +205,7 @@ const run = async (req, res) => {
       ],
       temperature: 0.25,
       maxTokens: outputMode === 'blocks' ? 2600 : 2200,
-      timeoutMs: 50000
+      timeoutMs: 50000, taskTier: 'medium'
     });
 
     const data = {

@@ -728,7 +728,7 @@ exports.chat = async (req, res, next) => {
         // 大纲类请求要输出结构化 blocks，900 token 容易截断 JSON 导致动作丢失
         maxTokens: (isPlanOutlineIntent(message) || confirmFill) ? 2200 : 900,
         temperature: 0.28,
-        timeoutMs: WORKSPACE_AI_TIMEOUT_MS
+        timeoutMs: WORKSPACE_AI_TIMEOUT_MS, taskTier: 'medium'
       });
       const parsedEnvelope = parseAssistantJson(remote.content);
       const normalizedActionPlan = parsedEnvelope

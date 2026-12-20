@@ -259,12 +259,40 @@ const providerCatalog = () => ({
   protocols: PROTOCOLS,
   modelPresets: MODEL_PRESETS,
   configProfiles: CONFIG_PROFILES,
+  routing: { modes: [{value:'manual',label:'手动选模型'},{value:'auto',label:'自动智能路由'}], costTiers: [{value:'low',label:'省钱'},{value:'medium',label:'均衡'},{value:'high',label:'质量'}], reasoningEfforts: [{value:'auto',label:'自动'},{value:'low',label:'低'},{value:'medium',label:'中'},{value:'high',label:'高'}] },
+  defaultAi: defaultAiStatus(),
   defaults: {
     officialBaseUrl: DEFAULT_OPENAI_BASE_URL,
     officialModel: MODEL_PRESETS.openai_compatible[0],
     pureApiModel: MODEL_PRESETS.custom[0]
   }
 });
+
+const classifyModel = (id = '', meta = {}) => {
+  const name = String(id || '').toLowerCase();
+  const modalities = JSON.stringify(meta.architecture || meta.modalities || meta.capabilities || '').toLowerCase();
+  const vision = /vision|image/.test(modalities) || /(^|[-_/])(v|vl|vision)([-_/]|$)|4v|4\.6v|gpt-4o|gemini|qwen.*vl|glm-.*v/.test(name);
+  const reasoning = /reasoning|thinking/.test(modalities) || /(^|[-_/])(r1|o1|o3|o4)([-_/]|$)|reasoner|thinking|gpt-5|deepseek-r/.test(name);
+  const small = /flash|mini|nano|lite|small|haiku|turbo|7b|8b|9b|14b/.test(name);
+  const large = /pro|max|opus|ultra|large|405b|235b|671b|gpt-5|o3|o4/.test(name);
+  const pricing = meta.pricing || {};
+  const rawPrice = Number(pricing.prompt ?? pricing.input ?? meta.price?.prompt ?? meta.input_price);
+  const price = Number.isFinite(rawPrice) ? rawPrice : null;
+  const contextLength = Number(meta.context_length || meta.contextLength || meta.max_context || 0) || null;
+  return { vision, reasoning, tools: /tool/.test(modalities), tier: small ? 'small' : large ? 'large' : 'medium', price, priceEstimated: price === null, contextLength };
+};
+const defaultAiProvider = () => {
+  const base_url = String(process.env.DEFAULT_AI_BASE_URL || '').trim().replace(/\/+$/, '');
+  const apiKey = String(process.env.DEFAULT_AI_API_KEY || '').trim();
+  if (!base_url || !apiKey) return null;
+  return { id: 'default-litellm', name: '默认智能路由', provider: 'custom', protocol: 'openai_chat', base_url,
+    model: process.env.DEFAULT_AI_MODEL || 'xiaoan-default', visionModel: process.env.DEFAULT_AI_VISION_MODEL || 'xiaoan-vision',
+    apiKey, internal: true, is_default: false, status: 'active',
+    config: normalizeConfig({ routing: { mode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: [process.env.DEFAULT_AI_MODEL || 'xiaoan-default', process.env.DEFAULT_AI_VISION_MODEL || 'xiaoan-vision'] } }, 'custom', 'openai_chat') };
+};
+const defaultAiStatus = () => { const d = defaultAiProvider(); return d ? { configured: true, name: d.name, model: d.model, visionModel: d.visionModel, mode: 'litellm-smart-routing' } : { configured: false, name: '默认智能路由', model: 'xiaoan-default', visionModel: 'xiaoan-vision', mode: 'litellm-smart-routing' }; };
+const messagesNeedVision = (messages = []) => JSON.stringify(messages).includes('image_url') || JSON.stringify(messages).includes('"type":"image"');
+const resolveEffort = (effort, taskTier) => effort && effort !== 'auto' ? effort : taskTier === 'small' ? 'low' : taskTier === 'large' ? 'high' : 'medium';
 
 const resolveActiveProvider = async (userId, explicitProviderId = null) => {
   if (!userId) throw createAiNotConfiguredError();
@@ -467,7 +495,7 @@ const mapProviderError = (error, provider) => {
   return mapped;
 };
 
-const buildProviderRequest = (provider, messages, temperature, maxTokens) => {
+const buildProviderRequest = (provider, messages, temperature, maxTokens, reasoningEffort = 'medium') => {
   const config = normalizeConfig(provider.config || {}, provider.provider, provider.protocol);
   const isResponses = provider.protocol === 'openai_responses';
   const body = isResponses
@@ -487,6 +515,13 @@ const buildProviderRequest = (provider, messages, temperature, maxTokens) => {
       };
 
 
+  const cls = classifyModel(provider.model);
+  if (cls.reasoning || config.reasoningSupported) {
+    if (isResponses) body.reasoning = { effort: reasoningEffort };
+    else body.reasoning_effort = reasoningEffort;
+  } else if (/glm|qwen|deepseek/.test(String(provider.model).toLowerCase())) {
+    body.thinking = { type: reasoningEffort === 'low' ? 'disabled' : 'enabled' };
+  }
   const headers = {
     'Content-Type': 'application/json',
     ...(config.extraHeaders || {})
@@ -555,12 +590,13 @@ const normalizeModelList = (data) => {
   }).filter(Boolean);
 };
 
-const attemptChatCompletion = async (requestProvider, messages, temperature, maxTokens, timeoutMs) => {
-  const request = buildProviderRequest(requestProvider, messages, temperature, maxTokens);
+const attemptChatCompletion = async (requestProvider, messages, temperature, maxTokens, timeoutMs, reasoningEffort = 'medium') => {
+  const request = buildProviderRequest(requestProvider, messages, temperature, maxTokens, reasoningEffort);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs || request.timeoutMs || DEFAULT_TIMEOUT_MS);
   try {
-    const response = await fetch(request.url, {
+    const doFetch = requestProvider.internal ? globalThis.fetch : fetch;
+    const response = await doFetch(request.url, {
       method: 'POST',
       headers: request.headers,
       body: JSON.stringify(request.body),
@@ -610,65 +646,79 @@ const shouldFallbackToChat = (error) => (
   error?.code === 'AI_EMPTY_RESPONSE' || [400, 404, 405, 422].includes(Number(error?.upstreamStatus || 0))
 );
 
+const loadByokProviders = async (userId, explicitProviderId = null) => {
+  const where = { user_id: userId, status: 'active' };
+  if (explicitProviderId) where.id = Number(explicitProviderId);
+  const records = await WorkspaceAiProvider.findAll({ where, order: [['is_default','DESC'],['updatedAt','DESC']] }).catch(() => []);
+  return records.map((r) => { const plain = r.toJSON(); return { id: plain.id, name: plain.name, provider: plain.provider, protocol: normalizeProtocol(plain.protocol), base_url: plain.base_url, model: plain.model, apiKey: decryptSecret(plain.encrypted_api_key), config: normalizeConfig(plain.config || {}, plain.provider, plain.protocol), is_default: plain.is_default, status: plain.status }; }).filter((x) => x.apiKey && x.base_url);
+};
+const buildCandidates = ({ providers, explicitModel, needVision, mode, costTier, taskTier }) => {
+  const tierScore = { small: 0, medium: 1, large: 2 };
+  const want = taskTier === 'small' ? 0 : taskTier === 'large' ? 2 : 1;
+  const out = [];
+  providers.forEach((provider, pi) => {
+    const routing = provider.config?.routing || {};
+    let models = routing.enabledModels?.length ? routing.enabledModels : [provider.model];
+    if (provider.internal) models = [needVision ? provider.visionModel : provider.model];
+    if (explicitModel && pi === 0) models = [explicitModel];
+    models.filter(Boolean).filter((m) => !(routing.excludedModels || []).includes(m)).forEach((model) => {
+      const cls = provider.internal ? { vision: needVision, reasoning: true, tier: 'medium', price: 0 } : classifyModel(model);
+      if (needVision && !cls.vision && !provider.internal) return;
+      let score = pi * 10 + Math.abs(tierScore[cls.tier] - want) * 4;
+      if (mode === 'manual') score = (provider.is_default ? 0 : 100) + (model === provider.model ? 0 : 50) + pi;
+      else if (costTier === 'low') score += tierScore[cls.tier] * 6 + (cls.price === null ? 8 : Math.min(20, cls.price * 1000));
+      else if (costTier === 'high') score += (2 - tierScore[cls.tier]) * 6;
+      else score += cls.price === null ? 2 : Math.min(6, cls.price * 200);
+      out.push({ provider, model, cls, score });
+    });
+  });
+  return out.sort((a,b) => a.score - b.score);
+};
 const requestChatCompletion = async ({
-  userId,
-  providerId = null,
-  model = null,
-  messages = [],
-  temperature = 0.35,
-  maxTokens = 1000,
-  timeoutMs = null
+  userId, providerId = null, model = null, messages = [], temperature = 0.35,
+  maxTokens = 1000, timeoutMs = null, taskTier = 'medium', reasoningEffort = null,
+  selectionMode = null, costTier = null, strictProvider = false
 }) => {
-  const provider = await resolveActiveProvider(userId, providerId);
-  if (!provider.apiKey) {
-    const error = new Error('当前 小安 模型引擎未配置 API Key。');
-    error.statusCode = 503;
-    error.code = 'AI_PROVIDER_KEY_MISSING';
-    error.provider = sanitizeProvider(provider);
-    throw error;
-  }
-
-  const selectedModel = String(model || provider.model || '').trim();
-  if (!selectedModel) {
-    const error = new Error('当前 小安 模型引擎尚未选择模型。');
-    error.statusCode = 422;
-    error.code = 'AI_MODEL_NOT_CONFIGURED';
-    error.provider = sanitizeProvider(provider);
-    throw error;
-  }
-
-  const requestProvider = { ...provider, model: selectedModel };
-  const budget = effectiveMaxTokens(selectedModel, maxTokens);
-  try {
-    return await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs);
-  } catch (error) {
-    if (requestProvider.protocol !== 'openai_responses' || !shouldFallbackToChat(error)) throw error;
-    const fallbackProvider = {
-      ...requestProvider,
-      protocol: 'openai_chat',
-      config: {
-        ...(requestProvider.config || {}),
-        endpointPath: CHAT_ENDPOINT_SUFFIX,
-        responsePath: 'choices.0.message.content'
-      }
-    };
+  let providers = userId ? await loadByokProviders(userId, strictProvider ? providerId : null) : [];
+  if (providerId && !strictProvider) providers.sort((a,b) => (String(b.id)===String(providerId)) - (String(a.id)===String(providerId)));
+  const explicit = !!strictProvider;
+  if (explicit && !providers.length) throw createProviderNotFoundError();
+  const routingPref = (providers.find((x) => x.is_default) || providers[0])?.config?.routing || {};
+  const mode = selectionMode || routingPref.mode || 'manual';
+  const tier = costTier || routingPref.costTier || 'medium';
+  const effort = resolveEffort(reasoningEffort || routingPref.reasoningEffort || 'auto', taskTier);
+  const needVision = messagesNeedVision(messages);
+  let candidates = buildCandidates({ providers, explicitModel: model, needVision, mode, costTier: tier, taskTier });
+  if (mode === 'manual' && candidates.length) candidates = [candidates[0]];
+  const fallback = defaultAiProvider();
+  if (!explicit && fallback) candidates = candidates.concat(buildCandidates({ providers: [fallback], needVision, mode: 'auto', costTier: tier, taskTier }));
+  if (!candidates.length) throw createAiNotConfiguredError();
+  let lastError = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const cand = candidates[i];
+    const requestProvider = { ...cand.provider, model: cand.model };
+    const budget = effectiveMaxTokens(cand.model, effort === 'high' ? Math.max(maxTokens, 2048) : maxTokens);
     try {
-      const result = await attemptChatCompletion(fallbackProvider, messages, temperature, budget, timeoutMs);
-      const hint = `检测到模型「${selectedModel}」经 Responses API 无可用返回，已自动改用 Chat Completions 并成功。请到 AI 设置把「上游协议」改为 Chat Completions 后保存（Base URL 与模型名不用改），避免每次请求多绕一次。`;
-      return {
-        ...result,
-        protocolFallback: { from: 'openai_responses', to: 'openai_chat', reason: error.code || `HTTP ${error.upstreamStatus}`, hint },
-        warning: hint
-      };
-    } catch (fallbackError) {
-      const base = removeKnownEndpointSuffix(requestProvider.base_url || '');
-      const hint = `已自动尝试两种协议均失败：Responses API（${base}/responses）与 Chat Completions（${base}/chat/completions）。请检查：1) 模型名「${selectedModel}」是否与供应商模型列表完全一致；2) Base URL 是否只填到 /v1；3) API Key 是否有该模型权限与余额。`;
-      fallbackError.message = `${fallbackError.message} ${hint}`;
-      fallbackError.hint = hint;
-      fallbackError.protocolFallback = { from: 'openai_responses', to: 'openai_chat', reason: error.code || `HTTP ${error.upstreamStatus}`, hint, failed: true };
-      throw fallbackError;
+      let result;
+      try {
+        result = await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs, effort);
+      } catch (error) {
+        if (requestProvider.protocol !== 'openai_responses' || !shouldFallbackToChat(error)) throw error;
+        const fallbackProvider = { ...requestProvider, protocol: 'openai_chat', config: { ...(requestProvider.config || {}), endpointPath: CHAT_ENDPOINT_SUFFIX, responsePath: 'choices.0.message.content' } };
+        result = await attemptChatCompletion(fallbackProvider, messages, temperature, budget, timeoutMs, effort);
+        const hint = `检测到模型「${cand.model}」经 Responses API 无可用返回，已自动改用 Chat Completions 并成功。请到 AI 设置把「上游协议」改为 Chat Completions 后保存。`;
+        result = { ...result, protocolFallback: { from: 'openai_responses', to: 'openai_chat', hint }, warning: hint };
+      }
+      return { ...result,
+        routing: { mode: cand.provider.internal ? 'default-litellm' : mode, costTier: tier, reasoningEffort: effort, taskTier, needVision, model: cand.model, providerName: cand.provider.name, reason: cand.provider.internal ? '默认 LiteLLM 智能路由（多免费 Key）' : mode === 'auto' ? `自动${tier === 'low' ? '省钱' : tier === 'high' ? '质量' : '均衡'}档选模型` : '手动选定模型', fallbackFrom: i ? String(lastError?.message || '上一候选失败') : null } };
+    } catch (error) {
+      lastError = error;
+      const status = Number(lastError.statusCode || lastError.upstreamStatus || 0);
+      if (status === 401 && mode === 'manual' && !cand.provider.internal) throw lastError;
+      if (i === candidates.length - 1) throw lastError;
     }
   }
+  throw lastError || createAiNotConfiguredError();
 };
 
 const requestProviderJson = async ({
@@ -863,5 +913,8 @@ module.exports = {
   sanitizeProvider,
   normalizeProviderDraft,
   upsertProvider,
+  classifyModel,
+  defaultAiStatus,
+  defaultAiProvider,
   _internals: { readAnyProviderText, normalizeModelList, isReasoningModel, effectiveMaxTokens, diagnoseEmptyResponse, buildEmptyResponseHint, shouldFallbackToChat }
 };
