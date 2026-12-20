@@ -1,12 +1,12 @@
 {
-  "version": "0.10.5",
-  "url": "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/bundle-0.10.5.zip",
+  "version": "0.10.6",
+  "url": "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/bundle-0.10.6.zip",
   "urls": [
-    "https://habitlearner.cn/mobile/bundle-0.10.5.bin",
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/bundle-0.10.5.zip",
-    "https://habitlearner.cn/mobile/bundle-0.10.5.zip",
-    "https://cdn.statically.io/gh/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.10.5.zip",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.10.5.zip"
+    "https://habitlearner.cn/mobile/bundle-0.10.6.bin",
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/bundle-0.10.6.zip",
+    "https://habitlearner.cn/mobile/bundle-0.10.6.zip",
+    "https://cdn.statically.io/gh/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.10.6.zip",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/bundle-0.10.6.zip"
   ],
-  "checksum": "405f32d783c6005de328521b864391f95ea1eeb1cbf2d7987bbdb5332d9ba90a"
+  "checksum": "1e4674ec3f52a5d79f232a6e6c334a1fead1a7816511d6ed3ddad79efd44c631"
 }
