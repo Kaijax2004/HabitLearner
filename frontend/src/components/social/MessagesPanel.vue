@@ -69,7 +69,7 @@
             <p v-if="msg.kind === 'poke'" class="msg-poke">
               {{ msg.isMine ? `你戳了对方一下 · ${msg.presetText || ''}` : `对方戳了你一下 · ${msg.presetText || ''}` }}
             </p>
-            <div v-else :class="['msg-bubble-row', { 'is-mine': msg.isMine }]">
+            <div v-else :class="['msg-bubble-row', { 'is-mine': msg.isMine, 'is-new': idx === messages.length - 1 }]">
               <span v-if="!msg.isMine && isGroupEnd(idx)" class="msg-avatar msg-avatar-sm"><img v-if="avatarOf(active.peer)" :src="avatarOf(active.peer)" alt="" /><i v-else>{{ initialOf(active.peer?.nickname || active.peer?.username) }}</i></span>
               <span v-else-if="!msg.isMine" class="msg-avatar-spacer"></span>
               <div class="msg-bubble" @contextmenu.prevent="msgMenu(msg)">
@@ -122,6 +122,7 @@
             </div>
           </div>
         </div>
+        <button v-if="hasNewBelow" type="button" class="msg-new-pill" @click="jumpBottom">新消息 ↓</button>
         <p v-if="!active.canSend" class="social-muted msg-disabled">{{ active.canSendReason || '已不是互关好友，互关后可继续聊天' }}</p>
         <template v-else>
           <div v-if="showCards" class="msg-card-picker">
@@ -212,6 +213,11 @@ const onRecordLevel = (level) => {
 }
 const playingId = ref(null)
 const transcribingId = ref(null)
+const hasNewBelow = ref(false)
+let listLoading = false
+let chatLoading = false
+let lastReadId = null
+let listSig = ''
 let listTimer = null
 let chatTimer = null
 let recorder = null
@@ -252,32 +258,64 @@ const showTime = (idx) => {
   if (idx === 0) return true
   return new Date(messages.value[idx].createdAt) - new Date(messages.value[idx - 1].createdAt) > 5 * 60000
 }
+const nearBottom = () => {
+  const b = scrollBox.value
+  return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 120
+}
 const scrollBottom = async () => {
   await nextTick()
   if (scrollBox.value) scrollBox.value.scrollTop = scrollBox.value.scrollHeight
+  hasNewBelow.value = false
 }
+const jumpBottom = () => scrollBottom()
 const loadList = async () => {
-  const r = await getConversations().catch(() => null)
-  if (!r?.success) return
-  conversations.value = r.data.conversations || []
-  notificationsUnread.value = r.data.notifications?.unread || 0
-  notifyLatest.value = r.data.notifications?.latest || null
+  if (listLoading) return
+  listLoading = true
+  try {
+    const r = await getConversations().catch(() => null)
+    if (!r?.success) return
+    const convs = r.data.conversations || []
+    // 无变化不替换数组，避免列表每 5 秒重渲染闪烁（头像/角标）
+    const sig = JSON.stringify([r.data.notifications?.unread || 0,
+      convs.map((c) => [c.id, c.unread, c.lastMessageAt, c.lastMessage?.summary, c.pinned, c.muted])])
+    if (sig === listSig) return
+    listSig = sig
+    conversations.value = convs
+    notificationsUnread.value = r.data.notifications?.unread || 0
+    notifyLatest.value = r.data.notifications?.latest || null
+  } finally { listLoading = false }
 }
 const loadChat = async (incremental = false) => {
-  if (!activeId.value) return
-  const since = incremental ? ([...messages.value].reverse().find((m) => typeof m.id === 'number')?.id ?? null) : null
-  const r = await getMessages(activeId.value, since ? { since_id: since } : { limit: 50 }).catch(() => null)
-  if (!r?.success) return
-  active.value = { ...active.value, ...r.data.conversation }
-  if (since) {
-    const fresh = r.data.messages.filter((m) => !messages.value.some((x) => x.id === m.id))
-    if (fresh.length) { messages.value = [...messages.value, ...fresh]; scrollBottom() }
-  } else {
-    messages.value = r.data.messages
-    scrollBottom()
-  }
-  const last = messages.value[messages.value.length - 1]
-  if (last && typeof last.id === 'number') readConversation(activeId.value, last.id).catch(() => null)
+  if (!activeId.value || chatLoading) return
+  chatLoading = true
+  const chatId = activeId.value
+  try {
+    const since = incremental ? ([...messages.value].reverse().find((m) => typeof m.id === 'number')?.id ?? null) : null
+    const r = await getMessages(chatId, since ? { since_id: since } : { limit: 50 }).catch(() => null)
+    if (!r?.success || activeId.value !== chatId) return
+    // 会话头字段没变就不换引用，避免每 1.5 秒整块重渲染
+    const conv = r.data.conversation || {}
+    if (!active.value || active.value.canSend !== conv.canSend || active.value.pinned !== conv.pinned ||
+        active.value.muted !== conv.muted || active.value.peer?.nickname !== conv.peer?.nickname) {
+      active.value = { ...active.value, ...conv }
+    }
+    if (since) {
+      const fresh = r.data.messages.filter((m) => !messages.value.some((x) => x.id === m.id))
+      if (fresh.length) {
+        const stick = nearBottom()
+        messages.value = [...messages.value, ...fresh]
+        if (stick) scrollBottom(); else hasNewBelow.value = true
+      }
+    } else {
+      messages.value = r.data.messages
+      scrollBottom()
+    }
+    const last = messages.value[messages.value.length - 1]
+    if (last && typeof last.id === 'number' && last.id !== lastReadId) {
+      lastReadId = last.id
+      readConversation(chatId, last.id).catch(() => null)
+    }
+  } finally { chatLoading = false }
 }
 const openChat = async (conv) => {
   if (activeId.value) drafts.value[activeId.value] = draft.value
@@ -286,6 +324,8 @@ const openChat = async (conv) => {
   activeId.value = conv.id
   active.value = conv
   messages.value = []
+  lastReadId = null
+  hasNewBelow.value = false
   await loadChat()
   loadList()
 }
@@ -498,8 +538,15 @@ onMounted(async () => {
   // 轮询一期：列表 15s、打开的私聊 4s，页面不可见暂停
   listTimer = setInterval(() => { if (!document.hidden) loadList() }, 5000)
   chatTimer = setInterval(() => { if (!document.hidden && activeId.value) loadChat(true) }, 1500)
+  document.addEventListener('visibilitychange', onVisible)
 })
+const onVisible = () => {
+  if (document.hidden) return
+  loadList()
+  if (activeId.value) loadChat(true)
+}
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisible)
   clearInterval(listTimer); clearInterval(chatTimer)
   if (recordTimer) clearInterval(recordTimer)
   if (recorder) recorder.cancel()
@@ -564,7 +611,8 @@ onBeforeUnmount(() => {
 .msg-row:active { transform: scale(.99); }
 .msg-row-main strong { font-size: 1rem; }
 .social-badge { background: #fe2c55; color: #fff; min-width: 19px; height: 19px; padding: 0 6px; border-radius: 99px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-.msg-bubble { border-radius: 18px; padding: 0.65rem 0.95rem; animation: msg-pop .22s ease both; }
+.msg-bubble { border-radius: 18px; padding: 0.65rem 0.95rem; }
+.msg-bubble-row.is-new .msg-bubble { animation: msg-pop .22s ease both; }
 .msg-bubble-row:not(.is-mine) .msg-bubble { border-bottom-left-radius: 6px; }
 .is-mine .msg-bubble { background: var(--workbench-text, #1c1917); color: var(--workbench-page, #faf7f0); border-color: transparent; border-bottom-right-radius: 6px; }
 .is-mine .msg-bubble .social-muted { color: inherit; opacity: .7; }
@@ -596,4 +644,5 @@ onBeforeUnmount(() => {
 .msg-retry { flex: none; width: 24px; height: 24px; border-radius: 999px; border: none; background: #fe2c55; color: #fff; font-weight: 800; cursor: pointer; align-self: center; }
 .msg-bubble-row:has(.msg-retry) .msg-bubble { opacity: 0.55; }
 @media (prefers-reduced-motion: reduce) { .msg-bubble, .msg-chat-panel { animation: none; } }
+.msg-new-pill { position: sticky; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 4; border: none; background: var(--workbench-text, #1c1917); color: var(--workbench-page, #faf7f0); border-radius: 999px; padding: 0.4rem 1rem; font-size: 0.82rem; font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); cursor: pointer; }
 </style>
