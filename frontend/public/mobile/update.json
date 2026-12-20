@@ -1,13 +1,13 @@
 {
-  "version": "0.10.34",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.34.apk",
+  "version": "0.10.35",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.35.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.34.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.34.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.34.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.35.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.35.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.35.apk"
   ],
-  "notes": "修复安装包兼容性",
+  "notes": "更新检测即时化：多源竞速，有新版立即提示",
   "force": false,
-  "sha256": "f21ee87bb24e21cb33330a3acf2f01acc535f5c5ff2a67081d0b88f5f183fdec",
+  "sha256": "4030363698bce6a15d071dfc592d6b84d041df362044a17f9f7489bf266375e3",
   "size": 6589198
 }
