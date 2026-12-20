@@ -107,12 +107,20 @@ placeholder="例如：3 个月过英语六级"
 </main>
 
 <footer class="w-footer">
+<div class="w-footer-top">
 <span class="w-footer-brand"><span class="w-footer-mark"><Logo size="default" /></span>习知 HabitLearner · 知易行难，习以为常。</span>
 <nav class="w-footer-links" aria-label="页脚链接">
+<TermsConsent readonly label="用户协议" />
+<TermsConsent readonly label="隐私政策" />
 <a href="https://github.com/Kaijax2004/HabitLearner" target="_blank" rel="noopener">GitHub</a>
 <a href="https://www.kaijax.cn/" target="_blank" rel="noopener">作者博客</a>
 <a href="#faq">常见问题</a>
 </nav>
+</div>
+<div class="w-footer-legal">
+<span>© {{ year }} 习知 HabitLearner · 保留所有权利</span>
+<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2025144366号-1</a>
+</div>
 </footer>
 </div>
 </template>
@@ -132,11 +140,13 @@ import TrustEvidence from '@/components/welcome/TrustEvidence.vue'
 import FaqAccordion from '@/components/welcome/FaqAccordion.vue'
 import FinalCta from '@/components/welcome/FinalCta.vue'
 import Logo from '@/components/Logo.vue'
+import TermsConsent from '@/components/TermsConsent.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const goal = ref('')
+const year = new Date().getFullYear()
 const headlinePaused = ref(false)
 if (typeof window !== 'undefined') {
   const pauseOnScroll = () => {
@@ -417,7 +427,24 @@ background: var(--w-dark); color: var(--w-on-dark); font-weight: 800;}
 .w-table td.w-table-us { color: var(--w-ink); font-weight: 700; width: 44%; }
 .w-fineprint { margin-top: 18px; }
 .w-section--trust { padding-top: clamp(16px, 3vw, 32px); }
-.w-footer { align-items: center; padding-top: 30px; padding-bottom: 34px; }
+.w-footer { flex-direction: column; align-items: stretch; padding-top: 30px; padding-bottom: 34px; }
+.w-footer-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.w-footer-legal {
+  display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap;
+  margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--w-line);
+  font-size: 12.5px; color: var(--w-muted);
+}
+.w-footer-legal a { color: var(--w-muted); text-decoration: none; }
+.w-footer-legal a:hover { color: var(--w-ink); text-decoration: underline; text-underline-offset: 3px; }
+.w-footer-links :deep(.terms-consent__trigger) {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
+  color: var(--w-muted); font-size: 13px; cursor: pointer;
+  transition: color var(--motion-fast) ease;
+}
+.w-footer-links :deep(.terms-consent__trigger:hover) { color: var(--w-ink); }
+@media (max-width: 640px) {
+  .w-footer-legal { flex-direction: column; }
+}
 .w-footer-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--w-ink); font-weight: 600; }
 .w-footer-mark {
   display: grid; place-items: center; width: 34px; height: 34px;

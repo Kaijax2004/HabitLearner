@@ -1,6 +1,8 @@
 <template>
   <div class="terms-consent">
-    <button type="button" class="terms-consent__trigger" @click="open">
+    <button type="button" class="terms-consent__trigger" :class="{ 'is-readonly': readonly }" @click="open">
+      <span v-if="readonly">{{ label }}</span>
+      <template v-else>
       <span class="terms-consent__box" :class="{ 'is-checked': accepted }">
         <svg v-if="accepted" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20 6L9 17l-5-5" />
@@ -10,6 +12,7 @@
         我已阅读并同意
         <strong class="terms-consent__link">《用户协议》</strong>与<strong class="terms-consent__link">《隐私政策》</strong><span class="terms-consent__hint">（点开阅读全文，读到底部后同意）</span>
       </span>
+      </template>
     </button>
 
     <Teleport to="body">
@@ -130,15 +133,18 @@
                 本协议与隐私政策可能因产品功能、第三方服务、法律法规或运营安排变化而更新。重大变化会通过明显方式提示，并在必要时重新取得你的同意。
                 联系邮箱：GF@habitlearner.cn。
               </p>
-              <p class="terms-consent__bottom">你已阅读至底部，可以点击下方按钮完成同意。</p>
+              <p v-if="!readonly" class="terms-consent__bottom">你已阅读至底部，可以点击下方按钮完成同意。</p>
             </section>
           </div>
 
           <footer class="terms-consent__footer">
+            <button v-if="readonly" type="button" class="terms-consent__primary" @click="close">关闭</button>
+            <template v-else>
             <button type="button" class="terms-consent__secondary" @click="close">暂不同意</button>
             <button type="button" class="terms-consent__primary" :disabled="!canAccept" @click="accept">
               {{ canAccept ? '我已阅读并同意' : '请先下拉阅读到底部' }}
             </button>
+            </template>
           </footer>
         </section>
       </div>
@@ -153,6 +159,14 @@ const props = defineProps({
   accepted: {
     type: Boolean,
     default: false
+  },
+  readonly: {
+    type: Boolean,
+    default: false
+  },
+  label: {
+    type: String,
+    default: '用户协议与隐私政策'
   }
 })
 
@@ -210,6 +224,9 @@ watch(() => props.accepted, (value) => {
   text-align: left;
 }
 
+.terms-consent__trigger.is-readonly {
+  width: auto; border-top: 0; padding: 0; font-size: 13px; color: inherit;
+}
 .terms-consent__trigger strong {
   color: rgb(24, 24, 27);
 }
@@ -389,7 +406,10 @@ watch(() => props.accepted, (value) => {
   color: rgb(212, 212, 216);
 }
 
-:global(.dark) .terms-consent__trigger strong {
+:global(.dark) .terms-consent__trigger.is-readonly {
+  width: auto; border-top: 0; padding: 0; font-size: 13px; color: inherit;
+}
+.terms-consent__trigger strong {
   color: white;
 }
 
