@@ -1,0 +1,13 @@
+{
+  "version": "0.10.23",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.23.apk",
+  "apkUrls": [
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.23.apk",
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.23.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.23.apk"
+  ],
+  "notes": "更新模式改为下载新版安装包覆盖安装",
+  "force": false,
+  "sha256": "dab491220de16c0e3986de175fd7fcc4e5ea85548bef9f56432c7a7ce78aa820",
+  "size": 6609763
+}
