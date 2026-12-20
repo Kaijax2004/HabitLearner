@@ -2,7 +2,7 @@
   <BaseCard class="dashboard-execution-card" :hover="false">
     <div class="dashboard-section-heading">
       <div>
-        <p class="workbench-eyebrow">Current Truth</p>
+        <p class="workbench-eyebrow">今日推进</p>
         <h2>今日执行</h2>
       </div>
       <button type="button" class="workbench-secondary" @click="$emit('refresh')">
@@ -78,7 +78,6 @@
 
     <div class="dashboard-execution-footer">
       <button type="button" class="workbench-primary" @click="$emit('open-focus')">开始专注</button>
-      <button type="button" class="workbench-secondary" @click="$emit('open-review')">写今日复盘</button>
     </div>
   </BaseCard>
 </template>
@@ -97,7 +96,7 @@ defineProps({
   formatScheduleMeta: { type: Function, required: true }
 })
 
-defineEmits(['refresh', 'change-status', 'open-plan', 'open-focus', 'open-review'])
+defineEmits(['refresh', 'change-status', 'open-plan', 'open-focus'])
 </script>
 
 <style scoped>

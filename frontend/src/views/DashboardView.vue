@@ -4,9 +4,7 @@
       <DashboardHero
         :current-date="currentDate"
         :dashboard-greeting="dashboardGreeting"
-        :dashboard-narrative="dashboardNarrative"
         :primary-action="primaryDashboardAction"
-        :dashboard-highlights="dashboardHighlights"
         :selected-priority-items="selectedPriorityItems"
         :priority-candidates="priorityCandidates"
         @primary-action="handlePrimaryDashboardAction"
@@ -16,6 +14,7 @@
 
       <DashboardBattleBoard
         :board="workspaceToday?.battleBoard || {}"
+        :focus-pomodoros="workspaceToday?.focus?.completedPomodoros || 0"
         :updating-id="updatingScheduleId"
         @open-focus="goToFocus()"
         @open-review-cards="goToReviewCards"
@@ -47,17 +46,12 @@
           @change-status="changeScheduleStatus"
           @open-plan="goToPlan"
           @open-focus="goToFocus"
-          @open-review="goToReview"
         />
 
         <DashboardStatus
           :habits="todayHabitPreview"
           :habit-loading="habitStore.isLoading"
           :checking-id="checkingHabitId"
-          :pending-capture-count="pendingCaptureCount"
-          :latest-capture-text="latestCaptureText"
-          :has-review="hasReviewContent"
-          :review-summary-line="reviewSummaryLine"
           :ai-loading="todayAiLoading"
           :ai-error-code="todayAiErrorCode"
           :ai-status-text="todayAiStatusText"
@@ -66,8 +60,6 @@
           @open-habit="goToHabitDetail"
           @check-habit="quickCheckIn"
           @create-habit="goToHabitCreate"
-          @open-captures="goToCaptures"
-          @open-review="goToReview"
           @ask-ai="generateTodayAiAdvice"
           @configure-ai="router.push('/settings/ai')"
         />
@@ -76,11 +68,10 @@
       <div id="workbench-panel"><WorkbenchPanel @morning-confirmed="loadWorkspaceToday({ force: true })" /></div>
       <DashboardLoop
         :days="workspaceSeventyTwoDays"
-        :pending-capture-count="pendingCaptureCount"
-        :review-value="hasReviewContent ? '已记' : '待写'"
+        :has-review="hasReviewContent"
+        :review-summary="reviewSummaryLine"
         :preview-items="dayPreviewItems"
         @open-plan="goToPlan"
-        @open-captures="goToCaptures"
         @open-review="goToReview"
       />
     </div>
@@ -185,10 +176,6 @@ const managerHabits = computed(() => habitStore.habits.map((habit) => {
 }))
 const isAllHabitsSelected = computed(() => managerHabits.value.length > 0 && selectedHabitIds.value.length === managerHabits.value.length)
 const pendingCaptureCount = computed(() => workspaceCaptures.value.filter((capture) => capture.status === 'pending').length)
-const latestCaptureText = computed(() => {
-  const latest = workspaceCaptures.value[0]
-  return latest?.content || '暂无临时收集。想到任务、灵感或学习问题时，可以进入收集箱统一处理。'
-})
 const hasReviewContent = computed(() => {
   const review = workspaceToday.value?.latestReview
   return Boolean(review && [review.completed, review.blocked, review.next_step || review.nextStep, review.mood].some((value) => String(value || '').trim()))
@@ -411,28 +398,6 @@ const dayPreviewItems = (day) => {
   }))
   return [...schedules, ...plans].slice(0, 3)
 }
-
-const dashboardHighlights = computed(() => [
-  {
-    label: '今日习惯',
-    value: `${workspaceToday.value?.statusBar?.habitCompleted || 0}/${workspaceToday.value?.statusBar?.habitTotal || 0}`,
-    hint: '已完成 / 今日总数'
-  },
-  {
-    label: '今日专注',
-    value: `${workspaceToday.value?.statusBar?.focusMinutes || 0} 分钟`,
-    hint: `${workspaceToday.value?.focus?.completedPomodoros || 0} 个番茄`
-  },
-  {
-    label: '今日计划',
-    value: workspaceToday.value?.statusBar?.todayPlanCount || 0,
-    hint: `${todayScheduleBlocks.value.length} 个日程块`
-  }
-])
-
-const dashboardNarrative = computed(() => {
-  return workspaceToday.value?.currentTruth?.summary || '今日页只负责判断、分流和下一步行动，完整统计已经移到洞察页。'
-})
 
 const primaryDashboardAction = computed(() => {
   const schedule = nextScheduleBlock.value

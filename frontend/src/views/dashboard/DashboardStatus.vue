@@ -2,8 +2,9 @@
   <BaseCard class="dashboard-status-card" :hover="false">
     <div class="dashboard-section-heading">
       <div>
-        <p class="workbench-eyebrow">Status</p>
-        <h2>今日状态</h2>
+        <p class="workbench-eyebrow">今日打卡</p>
+        <h2>习惯打卡</h2>
+        <p v-if="habits.length" class="dashboard-habit-progress">{{ doneCount }}/{{ habits.length }} 已完成{{ doneCount < habits.length ? '，未达标的排在前面' : '，今天全部达标' }}</p>
       </div>
       <button type="button" class="workbench-secondary" @click="$emit('manage-habits')">管理习惯</button>
     </div>
@@ -11,7 +12,7 @@
     <div class="dashboard-habit-list">
       <ListSkeleton v-if="habitLoading" :rows="3" label="正在同步习惯" />
       <template v-else-if="habits.length">
-        <div v-for="habit in habits" :key="habit.id" class="dashboard-habit-row">
+        <div v-for="habit in sortedHabits" :key="habit.id" class="dashboard-habit-row">
           <button type="button" class="dashboard-habit-main" @click="$emit('open-habit', habit.id)">
             <span class="habit-preview-dot" :style="{ backgroundColor: habit.color || '#18181b' }"></span>
             <span class="min-w-0 flex-1 text-left">
@@ -34,27 +35,10 @@
       </div>
     </div>
 
-    <div class="dashboard-status-divider"></div>
-    <button type="button" class="dashboard-status-link" @click="$emit('open-captures')">
-      <span>
-        <small>收集箱</small>
-        <strong>{{ pendingCaptureCount ? `${pendingCaptureCount} 条待处理` : '收集箱暂时清爽' }}</strong>
-        <em>{{ latestCaptureText }}</em>
-      </span>
-      <span>→</span>
-    </button>
-    <button type="button" class="dashboard-status-link" @click="$emit('open-review')">
-      <span>
-        <small>今日复盘</small>
-        <strong>{{ hasReview ? '已记录' : '还没有收口' }}</strong>
-        <em>{{ reviewSummaryLine }}</em>
-      </span>
-      <span>→</span>
-    </button>
 
     <div class="dashboard-ai-entry">
       <div>
-        <p class="workbench-eyebrow">XIAOAN</p>
+        <p class="workbench-eyebrow">小安建议</p>
         <strong>问 小安：今天先做什么？</strong>
         <span>{{ aiStatusText }}</span>
       </div>
@@ -72,17 +56,14 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import BaseCard from '@/components/BaseCard.vue'
 import ListSkeleton from '@/components/ListSkeleton.vue'
 
-defineProps({
+const props = defineProps({
   habits: { type: Array, default: () => [] },
   habitLoading: { type: Boolean, default: false },
   checkingId: { type: [String, Number, null], default: null },
-  pendingCaptureCount: { type: Number, default: 0 },
-  latestCaptureText: { type: String, default: '' },
-  hasReview: { type: Boolean, default: false },
-  reviewSummaryLine: { type: String, default: '' },
   aiLoading: { type: Boolean, default: false },
   aiErrorCode: { type: String, default: '' },
   aiStatusText: { type: String, default: '' },
@@ -94,11 +75,11 @@ defineEmits([
   'open-habit',
   'check-habit',
   'create-habit',
-  'open-captures',
-  'open-review',
   'ask-ai',
   'configure-ai'
 ])
+const sortedHabits = computed(() => [...props.habits].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done))))
+const doneCount = computed(() => props.habits.filter((habit) => habit.done).length)
 </script>
 
 <style scoped>
@@ -123,6 +104,12 @@ defineEmits([
   font-size: 1.35rem;
   font-weight: 750;
   letter-spacing: -0.045em;
+}
+
+.dashboard-habit-progress {
+  margin-top: 0.35rem;
+  color: var(--workbench-text-muted);
+  font-size: 0.72rem;
 }
 
 .dashboard-habit-list {
@@ -164,8 +151,6 @@ defineEmits([
 }
 
 .dashboard-habit-main small,
-.dashboard-status-link small,
-.dashboard-status-link em,
 .dashboard-ai-entry span {
   color: var(--workbench-text-muted);
   font-size: 0.68rem;
@@ -184,52 +169,6 @@ defineEmits([
 .dashboard-check-button.is-completed {
   border-color: #86efac;
   color: #15803d;
-}
-
-.dashboard-status-divider {
-  height: 1px;
-  margin: 1rem 0 0.35rem;
-  background: var(--workbench-border);
-}
-
-.dashboard-status-link {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border: 0;
-  border-bottom: 1px solid var(--workbench-border);
-  background: transparent;
-  padding: 0.75rem 0;
-  text-align: left;
-}
-
-.dashboard-status-link > span:first-child {
-  min-width: 0;
-}
-
-.dashboard-status-link small,
-.dashboard-status-link strong,
-.dashboard-status-link em {
-  display: block;
-}
-
-.dashboard-status-link strong {
-  overflow: hidden;
-  margin-top: 0.2rem;
-  color: var(--workbench-text);
-  font-size: 0.8rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dashboard-status-link em {
-  overflow: hidden;
-  margin-top: 0.2rem;
-  font-style: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dashboard-ai-entry {

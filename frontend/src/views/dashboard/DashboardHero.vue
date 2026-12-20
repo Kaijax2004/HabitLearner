@@ -3,7 +3,6 @@
     <div class="dashboard-hero-copy">
       <p class="workbench-eyebrow">{{ currentDate }}</p>
       <h1>{{ dashboardGreeting }}</h1>
-      <p>{{ dashboardNarrative }}</p>
     </div>
     <div class="dashboard-hero-next">
       <p class="workbench-eyebrow">今天先做什么</p>
@@ -15,7 +14,7 @@
     <div class="dashboard-priorities">
       <div class="dashboard-priorities-head">
         <div>
-          <p class="workbench-eyebrow">Daily Three</p>
+          <p class="workbench-eyebrow">今日重点</p>
           <h2>今日三件事</h2>
         </div>
         <small>{{ completedPriorityCount }}/{{ selectedPriorityItems.length || 3 }} 已完成</small>
@@ -37,13 +36,6 @@
         </div>
       </div>
     </div>
-    <div class="dashboard-metrics">
-      <div v-for="item in dashboardHighlights" :key="item.label" class="dashboard-metric">
-        <span>{{ item.label }}</span>
-        <strong>{{ item.value }}</strong>
-        <small>{{ item.hint }}</small>
-      </div>
-    </div>
   </section>
 </template>
 
@@ -55,9 +47,7 @@ defineEmits(['primary-action', 'add-priority', 'remove-priority'])
 const props = defineProps({
   currentDate: { type: String, default: '' },
   dashboardGreeting: { type: String, default: '' },
-  dashboardNarrative: { type: String, default: '' },
   primaryAction: { type: Object, default: () => ({ title: '', label: '' }) },
-  dashboardHighlights: { type: Array, default: () => [] },
   selectedPriorityItems: { type: Array, default: () => [] },
   priorityCandidates: { type: Array, default: () => [] }
 })
@@ -95,14 +85,6 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
   font-weight: 750;
   letter-spacing: -0.055em;
   line-height: 1.06;
-}
-
-.dashboard-hero-copy > p:last-child {
-  max-width: 46rem;
-  margin-top: 0.9rem;
-  color: var(--workbench-text-muted);
-  font-size: 0.88rem;
-  line-height: 1.75;
 }
 
 .dashboard-hero-next {
@@ -207,43 +189,6 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
   padding: 1rem;
 }
 
-.dashboard-metrics {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--workbench-border);
-}
-
-.dashboard-metric {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-  padding: 1rem 1rem 0 0;
-}
-
-.dashboard-metric + .dashboard-metric {
-  border-left: 1px solid var(--workbench-border);
-  padding-left: 1rem;
-}
-
-.dashboard-metric span,
-.dashboard-metric small {
-  color: var(--workbench-text-muted);
-  font-size: 0.7rem;
-  line-height: 1.45;
-}
-
-.dashboard-metric span {
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.dashboard-metric strong {
-  color: var(--workbench-text);
-  font-size: 1.3rem;
-  letter-spacing: -0.04em;
-}
 
 @media (max-width: 767px) {
   .dashboard-hero {
@@ -254,15 +199,8 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
     order: -1;
   }
 
-  .dashboard-priority-list,
-  .dashboard-metrics {
+  .dashboard-priority-list {
     grid-template-columns: 1fr;
-  }
-
-  .dashboard-metric + .dashboard-metric {
-    border-top: 1px solid var(--workbench-border);
-    border-left: 0;
-    padding-left: 0;
   }
 }
 </style>
