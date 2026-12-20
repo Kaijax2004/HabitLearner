@@ -21,6 +21,11 @@ const trackVolumes = reactive({})
 const soundIndex = new Map()
 const audioPool = new Map()
 
+const playGenerations = new Map() // id -> 代次，关闭/暂停后迟到的 play 结果作废
+const pendingPlays = new Map()
+const bumpGeneration = (soundId) => playGenerations.set(soundId, (playGenerations.get(soundId) || 0) + 1)
+const generationOf = (soundId) => playGenerations.get(soundId) || 0
+
 let subscriberCount = 0
 let cleanupTimer = null
 let presetsLoaded = false
@@ -205,7 +210,9 @@ function applyPresetState(preset) {
 async function playTrack(soundId) {
   const sound = getSoundById(soundId)
   if (!sound) return false
+  if (pendingPlays.has(soundId)) return pendingPlays.get(soundId)
 
+  const generation = generationOf(soundId)
   const audio = getAudio(sound)
   setAudioVolume(soundId)
 
@@ -213,15 +220,30 @@ async function playTrack(soundId) {
     activeTrackIds.value = [...activeTrackIds.value, soundId]
   }
 
-  try {
-    await audio.play()
-    isPlaybackPaused.value = false
-    markRecentSound(soundId)
-    return true
-  } catch {
-    activeTrackIds.value = activeTrackIds.value.filter((id) => id !== soundId)
-    return false
-  }
+  const task = (async () => {
+    try {
+      await audio.play()
+      if (generation !== generationOf(soundId)) {
+        // 期间被关/暂停：除非后来又重新开启，否则迟到成功不许复活
+        if (!activeTrackIds.value.includes(soundId) || isPlaybackPaused.value) pauseAndReset(soundId)
+        return false
+      }
+      if (!activeTrackIds.value.includes(soundId)) { pauseAndReset(soundId); return false }
+      isPlaybackPaused.value = false
+      markRecentSound(soundId)
+      return true
+    } catch {
+      if (generation === generationOf(soundId)) {
+        activeTrackIds.value = activeTrackIds.value.filter((id) => id !== soundId)
+        pauseAndReset(soundId)
+      }
+      return false
+    } finally {
+      if (pendingPlays.get(soundId) === task) pendingPlays.delete(soundId)
+    }
+  })()
+  pendingPlays.set(soundId, task)
+  return task
 }
 
 function pauseAndReset(soundId) {
@@ -240,6 +262,7 @@ function stopSound(input) {
   const soundId = resolveSoundId(input)
   if (!soundId) return
 
+  bumpGeneration(soundId)
   pauseAndReset(soundId)
   activeTrackIds.value = activeTrackIds.value.filter((id) => id !== soundId)
 
@@ -253,7 +276,8 @@ function stopSound(input) {
 }
 
 function stopAll() {
-  activeTrackIds.value.forEach((soundId) => pauseAndReset(soundId))
+  // 停池里全部实例，不只 UI 列表里的：状态不一致时也能一键掐干净
+  audioPool.forEach((audio, soundId) => { bumpGeneration(soundId); audio.pause(); audio.currentTime = 0 })
   activeTrackIds.value = []
   activePresetId.value = ''
   isPlaybackPaused.value = false
@@ -263,6 +287,7 @@ function pauseAll() {
   if (!activeTrackIds.value.length) return false
 
   activeTrackIds.value.forEach((soundId) => {
+    bumpGeneration(soundId)
     const audio = audioPool.get(soundId)
     if (audio) {
       audio.pause()
@@ -276,6 +301,7 @@ function pauseAll() {
 async function resumeAll() {
   if (!activeTrackIds.value.length) return false
 
+  const generations = new Map(activeTrackIds.value.map((id) => [id, generationOf(id)]))
   const results = await Promise.all(activeTrackIds.value.map(async (soundId) => {
     const sound = getSoundById(soundId)
     if (!sound) return false
@@ -285,13 +311,17 @@ async function resumeAll() {
 
     try {
       await audio.play()
+      if (generations.get(soundId) !== generationOf(soundId) || !activeTrackIds.value.includes(soundId)) {
+        audio.pause()
+        return false
+      }
       return true
     } catch {
       return false
     }
   }))
 
-  isPlaybackPaused.value = false
+  if (results.some(Boolean)) isPlaybackPaused.value = false
   return results.every(Boolean)
 }
 
