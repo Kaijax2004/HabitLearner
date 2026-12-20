@@ -1,13 +1,13 @@
 {
-  "version": "0.10.28",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.28.apk",
+  "version": "0.10.29",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.29.apk",
   "apkUrls": [
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.28.apk",
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.28.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.28.apk"
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.29.apk",
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.29.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.29.apk"
   ],
-  "notes": "开屏点阵聚合动画、登录页动效、未登录自动检查更新、快捷登录保留QQ/GitHub/Google",
+  "notes": "通知渠道内置提醒音与保活引导",
   "force": false,
-  "sha256": "3e29b589719746b1ce041566452b2fe21f430857a3a6cba95eeeed1b53aa9cb2",
-  "size": 6581006
+  "sha256": "aa6673032352c9588c4cfd245599c2488e883a65b49b2a006a275448b9e2ebf4",
+  "size": 6585102
 }
