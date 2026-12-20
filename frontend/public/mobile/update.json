@@ -1,13 +1,13 @@
 {
-  "version": "0.10.35",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.35.apk",
+  "version": "0.10.36",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.36.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.35.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.35.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.35.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.36.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.36.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.36.apk"
   ],
-  "notes": "更新检测即时化：多源竞速，有新版立即提示",
+  "notes": "专注工作台声音配置补齐",
   "force": false,
-  "sha256": "4030363698bce6a15d071dfc592d6b84d041df362044a17f9f7489bf266375e3",
-  "size": 6589198
+  "sha256": "0dc55bdfaa5858bab3c6dc54b601c47163c113d192ee4dac3f68ebb9eba593dd",
+  "size": 6588977
 }
