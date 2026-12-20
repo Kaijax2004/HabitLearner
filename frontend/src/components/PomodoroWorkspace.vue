@@ -518,41 +518,167 @@
       </Transition>
     </Teleport>
 
-    <!-- 专注两级结构第二级：全屏专注极简层。只有时间 + 噪音快捷开关 + 返回；
-         点空白不退出，Esc 不退出（见脚本守卫），只有点「返回」才退出到专注工作台。 -->
+    <!-- 专注两级结构第二级：沉浸式全屏专注（方案 B）。点阵轨道进度 + 呼吸微光 +
+         单击大时间暂停/继续 + 上滑/控制柄出控制条；点空白不退出，Esc 不退出
+         （见脚本守卫），只有点「返回」才退出到专注工作台。横屏自动切三栏横版。 -->
     <Teleport to="body">
       <Transition name="workspace-fade">
         <div
           v-if="showFocusMode"
-          class="fixed inset-0 z-[100] overflow-hidden bg-zinc-950 text-white"
+          class="focus-stage"
+          :class="{ 'is-break': isBreakPhase, 'is-paused': liveSession?.status === 'paused', 'is-ceremony': showCeremony }"
           role="dialog"
           aria-modal="true"
           aria-label="全屏专注"
+          @touchstart.passive="onFocusTouchStart"
+          @touchend.passive="onFocusTouchEnd"
         >
-          <button
-            type="button"
-            class="absolute left-4 top-4 z-10 inline-flex min-h-11 min-w-11 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 sm:left-6 sm:top-6"
-            @click="showFocusMode = false"
-          >
-            ← 返回
-          </button>
+          <div class="focus-breath" aria-hidden="true" />
 
-          <div class="flex h-full flex-col items-center justify-center px-6">
-            <p class="text-[clamp(4.5rem,16vw,11rem)] font-semibold leading-none tracking-tight tabular-nums">
-              {{ liveSession ? formatDuration(liveSession.remainingSeconds) : formatDuration(preferences.focusDurationMinutes * 60) }}
-            </p>
+          <button type="button" class="focus-back" @click="closeFocusMode">← 返回</button>
 
+          <p v-if="awayBanner" class="focus-away" role="status">{{ awayBanner }}</p>
+
+          <div class="focus-layout">
+            <header class="focus-head">
+              <p class="focus-task">{{ focusTaskTitle }}</p>
+              <p class="focus-phase">{{ focusPhaseText }}</p>
+              <div class="focus-rounds" aria-hidden="true">
+                <span
+                  v-for="round in focusTotalCycles"
+                  :key="round"
+                  :class="{ done: round <= focusCompletedCycles, current: round === focusCompletedCycles + 1 && !showCeremony }"
+                />
+              </div>
+            </header>
+
+            <main class="focus-center">
+              <div class="focus-orbit" aria-hidden="true">
+                <span
+                  v-for="dot in focusDots"
+                  :key="dot.index"
+                  class="focus-dot"
+                  :class="{ lit: dot.lit, now: dot.now }"
+                  :style="dot.style"
+                />
+                <button
+                  type="button"
+                  class="focus-time"
+                  :aria-label="focusTimeAria"
+                  @click="onFocusTimeClick"
+                >
+                  <span class="focus-time-value">{{ showCeremony ? '完成' : formatDuration(focusRemainingSeconds) }}</span>
+                  <span class="focus-time-state">{{ focusStateText }}</span>
+                </button>
+              </div>
+
+              <div v-if="showCeremony" class="focus-ceremony">
+                <p class="focus-ceremony-title">「{{ completionTitle || focusTaskTitle }}」这一场走完了。</p>
+                <div class="focus-ceremony-note">
+                  <input
+                    v-model="ceremonyNote"
+                    type="text"
+                    maxlength="120"
+                    placeholder="写一句心得，进晚间复盘"
+                    :disabled="ceremonySaved"
+                    @keyup.enter="saveCeremonyNote"
+                  />
+                  <button
+                    type="button"
+                    :disabled="!ceremonyNote.trim() || ceremonySaving || ceremonySaved"
+                    @click="saveCeremonyNote"
+                  >
+                    {{ ceremonySaved ? '已存入复盘' : ceremonySaving ? '保存中…' : '保存心得' }}
+                  </button>
+                </div>
+                <div v-if="pendingSettlement" class="focus-ceremony-settle">
+                  <span>这场算：</span>
+                  <button type="button" @click="settleCeremony('completed')">完成了</button>
+                  <button type="button" @click="settleCeremony('in_progress')">部分完成</button>
+                  <button type="button" @click="settleCeremony('skipped')">延期</button>
+                </div>
+                <div class="focus-ceremony-actions">
+                  <button type="button" @click="closeCeremony(false)">休息一下</button>
+                  <button type="button" class="is-primary" @click="closeCeremony(true)">返回工作区</button>
+                </div>
+              </div>
+            </main>
+
+            <aside class="focus-side">
+              <button
+                type="button"
+                class="focus-noise"
+                :class="{ 'is-on': isNoiseOn }"
+                :aria-pressed="isNoiseOn"
+                aria-label="噪音开关，长按调音量与最近声场"
+                @click="onNoiseClick"
+                @pointerdown="onNoisePointerDown"
+                @pointerup="clearNoisePress"
+                @pointerleave="clearNoisePress"
+                @pointercancel="clearNoisePress"
+                @contextmenu.prevent
+              >
+                {{ noiseLabel }}
+              </button>
+
+              <div v-if="showNoisePanel" class="focus-noise-panel">
+                <label class="focus-volume">
+                  <span>音量 {{ masterVolume }}%</span>
+                  <input type="range" min="0" max="100" :value="masterVolume" @input="onMasterVolumeInput" />
+                </label>
+                <div v-if="recentTracks.length" class="focus-recent">
+                  <button
+                    v-for="sound in recentTracks"
+                    :key="sound.id"
+                    type="button"
+                    :class="{ 'is-active': activeTrackIds.includes(sound.id) }"
+                    @click="playRecentSound(sound)"
+                  >
+                    {{ getAmbientSoundDisplayName(sound) }}
+                  </button>
+                </div>
+                <p v-else class="focus-noise-empty">还没有最近声场，先在工作台开一个。</p>
+              </div>
+
+              <div v-if="focusPresence.length" class="focus-presence">
+                <span class="focus-presence-avatars" aria-hidden="true">
+                  <span v-for="person in focusPresence.slice(0, 5)" :key="person.userId" class="focus-presence-avatar">
+                    <img v-if="presenceAvatar(person)" :src="presenceAvatar(person)" alt="" />
+                    <i v-else>{{ presenceInitial(person) }}</i>
+                  </span>
+                </span>
+                <span>{{ focusPresence.length }} 人一起专注</span>
+              </div>
+            </aside>
+          </div>
+
+          <div class="focus-controls-wrap">
             <button
               type="button"
-              class="mt-14 inline-flex min-h-11 items-center rounded-full border px-6 py-2.5 text-sm font-medium transition"
-              :class="isNoiseOn
-                ? 'border-white bg-white text-zinc-950 hover:bg-white/85'
-                : 'border-white/20 bg-transparent text-white/80 hover:bg-white/10'"
-              :aria-pressed="isNoiseOn"
-              @click="toggleNoise"
+              class="focus-handle"
+              :aria-expanded="showFocusControls"
+              aria-label="专注控制"
+              @click="showFocusControls = !showFocusControls"
             >
-              {{ isNoiseOn ? '关闭噪音' : '开启噪音' }}
+              <span />
             </button>
+            <Transition name="focus-bar">
+              <div v-if="showFocusControls" class="focus-controls">
+                <div class="focus-controls-row">
+                  <button type="button" :disabled="!activeSession || isMutating" @click="completeSession">结束专注</button>
+                  <button type="button" :disabled="!activeSession || isMutating || focusRemainingSeconds > 0" title="阶段到点会自动推进；未到点后端不允许提前跳过" @click="advanceSession()">跳过阶段</button>
+                  <button type="button" :disabled="!activeSession || isMutating" @click="cancelSession">取消</button>
+                  <button type="button" :aria-expanded="showSoundPanel" @click="showSoundPanel = !showSoundPanel">声场</button>
+                </div>
+                <label class="focus-volume">
+                  <span>音量 {{ masterVolume }}%</span>
+                  <input type="range" min="0" max="100" :value="masterVolume" @input="onMasterVolumeInput" />
+                </label>
+                <div v-if="showSoundPanel" class="focus-sound-panel">
+                  <WhiteNoiseConsole mode="focus" />
+                </div>
+              </div>
+            </Transition>
           </div>
         </div>
       </Transition>
@@ -609,6 +735,10 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { updateScheduleBlock } from '@/api/scheduleBlocks.js'
+import { getEveningReview, saveEveningReview } from '@/api/workspace.js'
+import { getRooms, getRoom } from '@/api/social.js'
+import { resolveMediaUrl } from '@/utils/media.js'
+import { getAmbientSoundDisplayName } from '@/data/ambientSoundLabels.js'
 import * as pomodoroAPI from '@/api/pomodoro.js'
 import { useToast } from '@/composables/useToast'
 import { useAmbientMixer } from '@/composables/useAmbientMixer.js'
@@ -627,7 +757,11 @@ const {
   applyPreset: applyAmbientPreset,
   favoriteSoundIds,
   toggleSound: toggleAmbientSound,
-  ambientSoundCatalog
+  ambientSoundCatalog,
+  activeTracks,
+  masterVolume,
+  setMasterVolume,
+  getRecentTracks
 } = useAmbientMixer()
 const { playWorkbenchSound } = useWorkbenchSound()
 
@@ -1036,6 +1170,312 @@ const toggleNoise = async () => {
   if (fallbackSoundId) await toggleAmbientSound(fallbackSoundId)
 }
 
+/* ---------- 沉浸式全屏专注（方案 B） ---------- */
+const showFocusControls = ref(false)
+const showSoundPanel = ref(false)
+const showNoisePanel = ref(false)
+const showCeremony = ref(false)
+const pendingSettlement = ref(false)
+const ceremonyNote = ref('')
+const ceremonySaving = ref(false)
+const ceremonySaved = ref(false)
+const awayBanner = ref('')
+const focusPresence = ref([])
+const lastFocusSnapshot = ref(null)
+
+let awayBannerTimer = null
+let noisePressTimer = null
+let noiseLongPressed = false
+let presenceTimer = null
+let touchStartY = null
+let touchStartX = null
+const hiddenAt = ref(0)
+const autoPausedNoise = ref(false)
+const autoPausePending = ref(false)
+
+// 会话整场结束时 activeSession 已清空，仪式/横幅靠这份快照显示标题与轮次
+watch(liveSession, (session) => {
+  if (!session) return
+  const snap = {
+    title: session.title || '',
+    totalCycles: session.totalCycles || preferences.totalCycles,
+    completedPomodoros: session.completedPomodoros || 0
+  }
+  const prev = lastFocusSnapshot.value
+  if (!prev || prev.title !== snap.title || prev.totalCycles !== snap.totalCycles || prev.completedPomodoros !== snap.completedPomodoros) {
+    lastFocusSnapshot.value = snap
+  }
+})
+
+const isBreakPhase = computed(() => Boolean(liveSession.value) && liveSession.value.currentPhase !== 'focus')
+const focusTaskTitle = computed(() =>
+  liveSession.value?.title || lastFocusSnapshot.value?.title || sessionTitleDraft.value.trim() || preferences.defaultTaskTitle || '今日专注')
+const focusTotalCycles = computed(() =>
+  Math.max(1, Number(liveSession.value?.totalCycles || lastFocusSnapshot.value?.totalCycles || preferences.totalCycles || 1)))
+const focusCompletedCycles = computed(() =>
+  showCeremony.value
+    ? focusTotalCycles.value
+    : Math.min(focusTotalCycles.value, Number(liveSession.value?.completedPomodoros || 0)))
+const focusPhaseText = computed(() => {
+  if (showCeremony.value) return '整场完成'
+  if (!liveSession.value) return '待开始'
+  const round = Math.min(focusTotalCycles.value, focusCompletedCycles.value + 1)
+  return `${liveSession.value.currentPhaseLabel || (isBreakPhase.value ? '休息' : '专注')} · 第 ${round}/${focusTotalCycles.value} 轮`
+})
+const focusStateText = computed(() => {
+  if (showCeremony.value) return '点阵全亮 · 这一场走完了'
+  if (!liveSession.value) return '尚未开始 · 点按开始'
+  if (liveSession.value.status === 'paused') return '已暂停 · 点按继续'
+  return isBreakPhase.value ? '休息中 · 点按暂停' : '专注中 · 点按暂停'
+})
+const focusTimeAria = computed(() => {
+  if (!liveSession.value) return '开始专注'
+  return liveSession.value.status === 'paused' ? '继续专注' : '暂停专注'
+})
+const focusRemainingSeconds = computed(() =>
+  liveSession.value ? liveSession.value.remainingSeconds : preferences.focusDurationMinutes * 60)
+const focusPhaseTotalSeconds = computed(() => {
+  const session = liveSession.value
+  if (session?.currentPhaseDurationSeconds > 0) return session.currentPhaseDurationSeconds
+  if (session) {
+    return (session.currentPhase === 'focus' ? session.focusDurationMinutes : session.shortBreakDurationMinutes) * 60
+  }
+  return preferences.focusDurationMinutes * 60
+})
+
+// 点阵轨道：点数 = 阶段分钟数（上限 60，超长阶段等比压缩），已走熄灭、未走亮着，
+// 从顶部顺时针熄；仪式时全亮并逐点扩散。
+const focusDots = computed(() => {
+  const phaseMinutes = Math.max(1, Math.ceil(focusPhaseTotalSeconds.value / 60))
+  const total = Math.min(60, phaseMinutes)
+  const elapsedSeconds = Math.max(0, focusPhaseTotalSeconds.value - focusRemainingSeconds.value)
+  const elapsedDots = showCeremony.value
+    ? 0
+    : Math.min(total, Math.floor((elapsedSeconds / 60) * (total / phaseMinutes)))
+  return Array.from({ length: total }, (_, index) => {
+    const angle = (index / total) * Math.PI * 2
+    return {
+      index,
+      lit: index >= elapsedDots,
+      now: !showCeremony.value && index === elapsedDots && Boolean(liveSession.value),
+      style: {
+        left: `${50 + 50 * Math.sin(angle)}%`,
+        top: `${50 - 50 * Math.cos(angle)}%`,
+        transitionDelay: showCeremony.value ? `${index * 18}ms` : '0ms'
+      }
+    }
+  })
+})
+
+const noiseLabel = computed(() => {
+  const names = activeTracks.value.map((sound) => getAmbientSoundDisplayName(sound)).filter(Boolean)
+  if (!names.length) return '噪音 · 关'
+  const shown = names.slice(0, 2).join(' + ') + (names.length > 2 ? ` 等 ${names.length} 轨` : '')
+  return `${shown} · ${isPlaybackPaused.value ? '已暂停' : '开'}`
+})
+const recentTracks = computed(() => getRecentTracks().slice(0, 6))
+const onMasterVolumeInput = (event) => setMasterVolume(Number(event.target.value))
+
+const onFocusTimeClick = async () => {
+  if (showCeremony.value) return
+  if (!activeSession.value) {
+    await startSession()
+    return
+  }
+  if (activeSession.value.status === 'paused') {
+    const ok = await resumeSession()
+    if (ok) {
+      awayBanner.value = ''
+      if (autoPausedNoise.value && activeTrackIds.value.length && isPlaybackPaused.value) {
+        await resumeAmbientPlayback()
+      }
+      autoPausedNoise.value = false
+    }
+    return
+  }
+  await pauseSession()
+}
+
+// 上滑出控制条、下滑收起；从按钮/输入框起手不算滑动，避免误触开关
+const onFocusTouchStart = (event) => {
+  if (event.touches.length !== 1 || event.target.closest('button, input, textarea, select, a')) {
+    touchStartY = null
+    return
+  }
+  touchStartY = event.touches[0].clientY
+  touchStartX = event.touches[0].clientX
+}
+const onFocusTouchEnd = (event) => {
+  if (touchStartY == null || !event.changedTouches.length) return
+  const dy = event.changedTouches[0].clientY - touchStartY
+  const dx = event.changedTouches[0].clientX - touchStartX
+  touchStartY = null
+  if (Math.abs(dy) < 48 || Math.abs(dy) < Math.abs(dx)) return
+  showFocusControls.value = dy < 0
+}
+
+// 噪音按钮：点按开关（toggleNoise 保留原记忆语义），长按出音量 + 最近声场
+const clearNoisePress = () => {
+  if (noisePressTimer) clearTimeout(noisePressTimer)
+  noisePressTimer = null
+}
+const onNoisePointerDown = () => {
+  noiseLongPressed = false
+  clearNoisePress()
+  noisePressTimer = setTimeout(() => {
+    noiseLongPressed = true
+    showNoisePanel.value = !showNoisePanel.value
+  }, 550)
+}
+const onNoiseClick = () => {
+  if (noiseLongPressed) {
+    noiseLongPressed = false
+    return
+  }
+  void toggleNoise()
+}
+const playRecentSound = async (sound) => {
+  if (activeTrackIds.value.includes(sound.id)) {
+    if (isPlaybackPaused.value) await resumeAmbientPlayback()
+    return
+  }
+  await toggleAmbientSound(sound.id)
+}
+
+/* 晚间复盘合并追加：先读后写、只追加不覆盖；读失败绝不盲写（防覆盖已有复盘）。
+   moveUnfinishedIds / tomorrowPriorities 不传，后端空值即不动明日安排。 */
+const todayKeyShanghai = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const appendEveningReviewNote = async (field, line) => {
+  try {
+    const date = todayKeyShanghai()
+    const res = await getEveningReview({ date })
+    if (!res?.success) return false
+    const review = res.data?.review || {}
+    const existing = String(review[field] || '').trim()
+    if (existing.includes(line)) return true
+    const payload = { date, source: 'focus_fullscreen', [field]: existing ? `${existing}\n${line}` : line }
+    const other = field === 'completed' ? 'blocked' : 'completed'
+    if (review[other] !== undefined) payload[other] = review[other] || ''
+    const saveRes = await saveEveningReview(payload)
+    return saveRes?.success !== false
+  } catch {
+    return false
+  }
+}
+
+/* 完成仪式：整场完成且在全屏时，结算弹窗让位给仪式（心得 + 结算按钮合并在仪式内）；
+   多轮次中途专注结束（会话还在休息阶段）仍走原弹窗，不打扰。 */
+watch(showCompletionDialog, (open) => {
+  if (open && showFocusMode.value && !activeSession.value) {
+    showCompletionDialog.value = false
+    pendingSettlement.value = true
+    ceremonyNote.value = ''
+    ceremonySaved.value = false
+    showCeremony.value = true
+    showFocusControls.value = false
+  }
+})
+const settleCeremony = async (status) => {
+  pendingSettlement.value = false
+  await resolveLinkedBlock(status)
+}
+const closeCeremony = (exit) => {
+  showCeremony.value = false
+  // 没在仪式里结算就离开：原结算弹窗补上，不丢完成/部分/延期选择
+  if (pendingSettlement.value) {
+    pendingSettlement.value = false
+    showCompletionDialog.value = true
+  }
+  if (exit) showFocusMode.value = false
+}
+const saveCeremonyNote = async () => {
+  const note = ceremonyNote.value.trim()
+  if (!note || ceremonySaving.value || ceremonySaved.value) return
+  ceremonySaving.value = true
+  const title = completionTitle.value || focusTaskTitle.value
+  const ok = await appendEveningReviewNote('completed', `专注心得（${title}）：${note}`)
+  ceremonySaving.value = false
+  if (ok) {
+    ceremonySaved.value = true
+    success('心得已存入晚间复盘')
+  } else {
+    error('心得没保存上', { description: '内容还在输入框里，检查网络后重试即可。' })
+  }
+}
+
+const closeFocusMode = () => {
+  if (showCeremony.value) {
+    closeCeremony(true)
+    return
+  }
+  showFocusMode.value = false
+}
+
+/* 防分心（严格版）：全屏专注运行中切到后台立即自动暂停（后端落库 + 停噪音），
+   离开时长不计入计时；回来只飘横幅、必须手动点按继续，绝不自动恢复。
+   离开 >= 20 秒记入晚间复盘 blocked，只记录不惩罚。休息阶段离开不暂停。 */
+const handleVisibilityChange = async () => {
+  if (document.visibilityState === 'hidden') {
+    if (!showFocusMode.value) return
+    const session = liveSession.value
+    if (!session || session.status !== 'running' || session.currentPhase !== 'focus') return
+    hiddenAt.value = Date.now()
+    autoPausePending.value = true
+    autoPausedNoise.value = isNoiseOn.value
+    if (isNoiseOn.value) pauseAmbientPlayback()
+    // pauseSession 自带防重复 mutation；后台静默成功 toast，失败留待回来补暂停
+    if (await pauseSession({ silent: true })) autoPausePending.value = false
+    return
+  }
+  if (!hiddenAt.value) return
+  const awaySeconds = Math.round((Date.now() - hiddenAt.value) / 1000)
+  hiddenAt.value = 0
+  if (autoPausePending.value) {
+    const session = liveSession.value
+    if (session?.status === 'running' && session.currentPhase === 'focus' && session.remainingSeconds > 0) {
+      if (await pauseSession({ silent: true })) autoPausePending.value = false
+    } else {
+      autoPausePending.value = false
+    }
+  }
+  const awayText = awaySeconds >= 60 ? `${Math.max(1, Math.round(awaySeconds / 60))} 分钟` : `${awaySeconds} 秒`
+  awayBanner.value = `已自动暂停，离开 ${awayText}不计入计时 · 点按时间手动继续`
+  if (awayBannerTimer) clearTimeout(awayBannerTimer)
+  awayBannerTimer = setTimeout(() => { awayBanner.value = '' }, 12000)
+  if (awaySeconds >= 20) {
+    const title = liveSession.value?.title || lastFocusSnapshot.value?.title || sessionTitleDraft.value.trim() || '专注'
+    void appendEveningReviewNote('blocked', `专注「${title}」离开 ${awayText}，已自动暂停，不计入计时`)
+  }
+}
+
+/* 共修在场：进全屏拉各房间 presence（逐房间授权字段由后端过滤），
+   拉不到/没房间静默不显示；只露头像点 + 人数，不露内容。 */
+const asArray = (value, keys = []) => {
+  if (Array.isArray(value)) return value
+  for (const key of keys) if (Array.isArray(value?.[key])) return value[key]
+  return []
+}
+const loadFocusPresence = async () => {
+  try {
+    const roomsRes = await getRooms()
+    if (!roomsRes?.success) return
+    const rooms = asArray(roomsRes.data, ['rooms', 'list', 'items']).slice(0, 5)
+    const people = new Map()
+    await Promise.all(rooms.map(async (room) => {
+      try {
+        const res = await getRoom(room.id)
+        asArray(res?.data?.presence).forEach((person) => {
+          if (person?.userId != null) people.set(String(person.userId), person)
+        })
+      } catch { /* 单房间失败不影响其他 */ }
+    }))
+    focusPresence.value = [...people.values()]
+  } catch { /* 静默：不显示在场 */ }
+}
+const presenceAvatar = (person) => resolveMediaUrl(person?.avatar || person?.avatarUrl || '')
+const presenceInitial = (person) => String(person?.nickname || '习').trim().slice(0, 1) || '习'
+
 // 全屏专注：Esc 不退出（点空白本来就无 handler）。不用原生 requestFullscreen，
 // 否则浏览器强制 Esc 退出全屏，与「只有点返回才能退出」冲突。
 const handleFocusModeKeydown = (event) => {
@@ -1043,8 +1483,20 @@ const handleFocusModeKeydown = (event) => {
 }
 
 watch(showFocusMode, (open) => {
-  if (open) window.addEventListener('keydown', handleFocusModeKeydown, true)
-  else window.removeEventListener('keydown', handleFocusModeKeydown, true)
+  if (open) {
+    window.addEventListener('keydown', handleFocusModeKeydown, true)
+    void loadFocusPresence()
+    if (presenceTimer) clearInterval(presenceTimer)
+    presenceTimer = setInterval(() => { void loadFocusPresence() }, 30000)
+  } else {
+    window.removeEventListener('keydown', handleFocusModeKeydown, true)
+    if (presenceTimer) clearInterval(presenceTimer)
+    presenceTimer = null
+    showFocusControls.value = false
+    showSoundPanel.value = false
+    showNoisePanel.value = false
+    if (showCeremony.value) closeCeremony(false)
+  }
 })
 
 const savePreferences = async ({ quiet = false } = {}) => {
@@ -1166,9 +1618,11 @@ const runAction = async (action, payload = {}, options = {}) => {
   }
 }
 
-const pauseSession = () => runAction('pause', {}, {
+// silent 供后台自动暂停用（toast 在后台看不见、回来又是 stale）；模板 @click 传的是事件对象，无 silent 字段
+const pauseSession = (options = {}) => runAction('pause', {}, {
   successMessage: '已暂停番茄钟',
-  errorTitle: '暂停失败'
+  errorTitle: '暂停失败',
+  silentSuccess: options?.silent === true
 })
 
 const resumeSession = () => runAction('resume', {}, {
@@ -1317,6 +1771,7 @@ const stopClock = () => {
 
 onMounted(async () => {
   startClock()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   await loadDashboard()
   // 今日页整块点击 / 各专注入口带 workspace=1：直接落到专注工作台这一级
   if (route.query.workspace) {
@@ -1338,6 +1793,10 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stopClock()
   window.removeEventListener('keydown', handleFocusModeKeydown, true)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (presenceTimer) clearInterval(presenceTimer)
+  if (awayBannerTimer) clearTimeout(awayBannerTimer)
+  clearNoisePress()
 })
 </script>
 
@@ -1544,6 +2003,299 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
+
+/* ---------- 沉浸式全屏专注（方案 B）：黑白灰阶，动效 150/220/320 三档 ---------- */
+.focus-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: #09090b;
+  color: #fff;
+}
+/* 呼吸微光：4s 吸 / 6s 呼节奏的 10s 周期，峰值透明度 <= 6% 灰阶；休息更慢更暗 */
+.focus-breath {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 55%);
+  animation: focus-breath 10s ease-in-out infinite;
+}
+.focus-stage.is-break .focus-breath {
+  animation-duration: 16s;
+  opacity: 0.55;
+}
+@keyframes focus-breath {
+  0%, 100% { opacity: 0.35; transform: scale(0.96); }
+  40% { opacity: 1; transform: scale(1.04); }
+}
+.focus-back {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 20;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #fff;
+  transition: background 150ms ease;
+}
+.focus-back:hover { background: rgba(255, 255, 255, 0.1); }
+.focus-away {
+  position: absolute;
+  left: 50%;
+  top: 1.25rem;
+  z-index: 20;
+  max-width: calc(100vw - 8rem);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 24, 27, 0.88);
+  padding: 0.55rem 1.1rem;
+  font-size: 0.8125rem;
+  color: rgba(255, 255, 255, 0.88);
+  text-align: center;
+}
+/* 竖版：任务头 / 点阵时间 / 噪音在场 纵向居中 */
+.focus-layout {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "head" "center" "side";
+  align-items: center;
+  justify-items: center;
+  padding: 4.5rem 1.5rem 5.5rem;
+}
+.focus-head { grid-area: head; text-align: center; }
+.focus-task {
+  max-width: 80vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.92);
+}
+.focus-phase { margin-top: 0.35rem; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.5); }
+.focus-rounds { margin-top: 0.7rem; display: flex; justify-content: center; gap: 0.45rem; }
+.focus-rounds span {
+  width: 0.5rem; height: 0.5rem; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  transition: background 320ms ease, border-color 320ms ease;
+}
+.focus-rounds span.done { background: #fff; border-color: #fff; }
+.focus-rounds span.current { border-color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.35); }
+
+.focus-center { grid-area: center; display: flex; flex-direction: column; align-items: center; }
+.focus-orbit {
+  position: relative;
+  width: min(78vw, 52vh, 30rem);
+  aspect-ratio: 1;
+}
+.focus-dot {
+  position: absolute;
+  width: 0.45rem; height: 0.45rem;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 320ms ease, box-shadow 320ms ease;
+}
+.focus-dot.lit { background: rgba(255, 255, 255, 0.92); }
+.focus-dot.now { animation: focus-dot-now 2.4s ease-in-out infinite; }
+@keyframes focus-dot-now {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.35); }
+  50% { box-shadow: 0 0 0 0.4rem rgba(255, 255, 255, 0); }
+}
+.focus-stage.is-ceremony .focus-dot.lit { box-shadow: 0 0 0.65rem rgba(255, 255, 255, 0.55); }
+.focus-stage.is-paused .focus-orbit { opacity: 0.72; }
+.focus-time {
+  position: absolute;
+  inset: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  border-radius: 999px;
+  color: #fff;
+  transition: opacity 220ms ease;
+}
+.focus-time-value {
+  font-size: clamp(3.4rem, 13vw, 6.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.focus-stage.is-break .focus-time-value { opacity: 0.78; }
+.focus-time-state { font-size: 0.8125rem; color: rgba(255, 255, 255, 0.52); }
+.focus-stage.is-paused .focus-time-state { color: rgba(255, 255, 255, 0.85); }
+
+.focus-ceremony { margin-top: 1.6rem; width: min(26rem, 88vw); text-align: center; }
+.focus-ceremony-title { font-size: 0.9375rem; color: rgba(255, 255, 255, 0.88); }
+.focus-ceremony-note { margin-top: 1rem; display: flex; gap: 0.5rem; }
+.focus-ceremony-note input {
+  min-width: 0; flex: 1;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.65rem 1.1rem;
+  font-size: 0.875rem; color: #fff; outline: none;
+}
+.focus-ceremony-note input:focus { border-color: rgba(255, 255, 255, 0.55); }
+.focus-ceremony-note input::placeholder { color: rgba(255, 255, 255, 0.38); }
+.focus-ceremony button {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  padding: 0.6rem 1.15rem;
+  font-size: 0.875rem; font-weight: 500; color: rgba(255, 255, 255, 0.88);
+  transition: background 150ms ease, opacity 150ms ease;
+  white-space: nowrap;
+}
+.focus-ceremony button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.focus-ceremony button:disabled { opacity: 0.45; cursor: not-allowed; }
+.focus-ceremony button.is-primary { background: #fff; border-color: #fff; color: #09090b; }
+.focus-ceremony-settle {
+  margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem;
+  font-size: 0.8125rem; color: rgba(255, 255, 255, 0.55);
+}
+.focus-ceremony-actions { margin-top: 1.15rem; display: flex; justify-content: center; gap: 0.6rem; }
+
+.focus-side {
+  grid-area: side;
+  display: flex; flex-direction: column; align-items: center; gap: 0.9rem;
+  width: min(26rem, 88vw);
+}
+.focus-noise {
+  min-height: 2.75rem;
+  max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  padding: 0.6rem 1.5rem;
+  font-size: 0.875rem; font-weight: 500; color: rgba(255, 255, 255, 0.82);
+  transition: background 150ms ease, color 150ms ease;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+.focus-noise.is-on { background: #fff; border-color: #fff; color: #09090b; }
+.focus-noise-panel {
+  width: 100%;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 1rem 1.1rem;
+}
+.focus-volume { display: block; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.65); }
+.focus-volume input { margin-top: 0.55rem; width: 100%; accent-color: #fff; }
+.focus-recent { margin-top: 0.85rem; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.focus-recent button {
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 0.4rem 0.85rem; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.82);
+  transition: background 150ms ease;
+}
+.focus-recent button.is-active { background: #fff; color: #09090b; border-color: #fff; }
+.focus-noise-empty { margin-top: 0.7rem; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.45); }
+.focus-presence { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.6); }
+.focus-presence-avatars { display: inline-flex; }
+.focus-presence-avatar {
+  width: 1.7rem; height: 1.7rem; border-radius: 999px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.12);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; color: #fff;
+}
+.focus-presence-avatar + .focus-presence-avatar { margin-left: -0.45rem; }
+.focus-presence-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.focus-presence-avatar i { font-style: normal; }
+
+/* 控制条：底部控制柄 / 上滑唤出 */
+.focus-controls-wrap {
+  position: absolute; left: 50%; bottom: 0; z-index: 20;
+  transform: translateX(-50%);
+  width: min(34rem, 94vw);
+  display: flex; flex-direction: column; align-items: center;
+}
+.focus-handle {
+  min-height: 2.75rem; min-width: 5.5rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.focus-handle span {
+  width: 3rem; height: 0.3rem; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  transition: background 150ms ease;
+}
+.focus-handle:hover span { background: rgba(255, 255, 255, 0.6); }
+.focus-controls {
+  width: 100%;
+  margin-bottom: 1.1rem;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(20, 20, 23, 0.92);
+  backdrop-filter: blur(18px);
+  padding: 1rem 1.1rem;
+}
+.focus-controls-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.focus-controls-row button {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem; font-weight: 500; color: rgba(255, 255, 255, 0.9);
+  transition: background 150ms ease, opacity 150ms ease;
+}
+.focus-controls-row button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.focus-controls-row button:disabled { opacity: 0.4; cursor: not-allowed; }
+.focus-controls .focus-volume { margin-top: 0.95rem; }
+.focus-sound-panel {
+  margin-top: 0.95rem;
+  max-height: 46vh; overflow-y: auto;
+  border-radius: 1.25rem;
+}
+.focus-bar-enter-active, .focus-bar-leave-active { transition: opacity 220ms ease, transform 220ms ease; }
+.focus-bar-enter-from, .focus-bar-leave-to { opacity: 0; transform: translateY(0.9rem); }
+
+/* 横版：左任务状态 / 中点阵时间 / 右噪音·在场·控制，屏幕横过来自动切换 */
+@media (orientation: landscape) and (min-width: 640px) {
+  .focus-layout {
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(8.5rem, 1fr) auto minmax(8.5rem, 1fr);
+    grid-template-areas: "head center side";
+    padding: 1.25rem 2rem 3.6rem;
+    column-gap: 1.5rem;
+  }
+  .focus-head { text-align: left; justify-self: start; }
+  .focus-task { max-width: 24vw; white-space: normal; }
+  .focus-rounds { justify-content: flex-start; }
+  .focus-orbit { width: min(46vw, 72vh, 26rem); }
+  .focus-time-value { font-size: clamp(2.6rem, 11vh, 5rem); }
+  .focus-side { justify-self: end; align-items: flex-end; width: min(17rem, 30vw); }
+  .focus-presence { flex-direction: row-reverse; }
+  .focus-ceremony { margin-top: 0.8rem; }
+  .focus-back { left: 1rem; top: 0.75rem; }
+  .focus-away { top: 0.85rem; }
+  .focus-sound-panel { max-height: 58vh; }
+}
+@media (orientation: landscape) and (min-width: 640px) and (min-height: 601px) {
+  .focus-orbit { width: min(62vh, 30rem); }
+  .focus-time-value { font-size: clamp(3.4rem, 10vh, 6.5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus-breath { animation: none; opacity: 0.5; }
+  .focus-dot, .focus-rounds span { transition: none; }
+  .focus-dot.now { animation: none; }
+  .focus-bar-enter-active, .focus-bar-leave-active { transition: none; }
+}
 </style>
 
 

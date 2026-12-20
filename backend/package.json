@@ -48,7 +48,7 @@
     "test:icons": "node test-icon-api.js",
     "test:storage": "node scripts/testObjectStorage.js"
   },
-  "version": "1.9.18",
+  "version": "1.9.19",
   "optionalDependencies": {
     "sherpa-onnx-node": "^2.0.4"
   }
