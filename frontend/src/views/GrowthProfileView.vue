@@ -165,9 +165,12 @@
                 <text v-for="(d, i) in profile.radar.dimensions" :key="'label' + d.key" :x="radarLabel(i).x" :y="radarLabel(i).y" text-anchor="middle" class="growth-radar-label">{{ d.label }} {{ d.score }}</text>
               </svg>
             </div>
-            <ul v-if="profile.isSelf" class="growth-radar-basis">
-              <li v-for="d in profile.radar.dimensions" :key="d.key"><strong>{{ d.label }} {{ d.score }}</strong><span>{{ d.basis }}</span></li>
-            </ul>
+            <details v-if="profile.isSelf" class="growth-details">
+              <summary>六维怎么算的</summary>
+              <ul class="growth-radar-basis">
+                <li v-for="d in profile.radar.dimensions" :key="d.key"><strong>{{ d.label }} {{ d.score }}</strong><span>{{ d.basis }}</span></li>
+              </ul>
+            </details>
             <p class="growth-muted">近 {{ profile.radar.windowDays }} 天行为自动聚合，不用额外打卡。</p>
           </section>
 
@@ -178,7 +181,7 @@
             </div>
             <div class="growth-ach-grid">
               <article
-                v-for="a in profile.achievements.achievements"
+                v-for="a in shownAchievements"
                 :key="a.code"
                 class="growth-ach"
                 :class="{ 'is-locked': !a.unlocked }"
@@ -190,6 +193,21 @@
                 <small v-else-if="a.threshold">{{ a.current }}/{{ a.threshold }}{{ a.unit }}</small>
               </article>
             </div>
+            <details v-if="restAchievements.length" class="growth-details">
+              <summary>还有 {{ restAchievements.length }} 个待解锁</summary>
+              <div class="growth-ach-grid">
+                <article
+                  v-for="a in restAchievements"
+                  :key="a.code"
+                  class="growth-ach is-locked"
+                  :title="a.desc"
+                >
+                  <span class="growth-ach-icon">{{ a.icon }}</span>
+                  <strong>{{ a.title }}</strong>
+                  <small v-if="a.threshold">{{ a.current }}/{{ a.threshold }}{{ a.unit }}</small>
+                </article>
+              </div>
+            </details>
             <div class="growth-life">
               <div class="growth-panel-head">
                 <h3>人生清单</h3>
@@ -259,9 +277,10 @@
           </div>
 
           <template v-if="profileTab === 'shares'">
-            <p v-if="!profile.shares?.length" class="growth-muted">
-              {{ profile.isSelf ? '还没发布成果卡。在社交页发一张周报/成就卡，互关好友就能看到。' : '对方暂未对你公开成果卡。' }}
-            </p>
+            <div v-if="!profile.shares?.length" class="growth-empty-tab">
+              <p class="growth-muted">{{ profile.isSelf ? '还没发布成果卡。发一张周报/成就卡，互关好友就能看到。' : '对方暂未对你公开成果卡。' }}</p>
+              <button v-if="profile.isSelf" type="button" class="workbench-primary" @click="router.push({ path: '/social', query: { tab: 'shares' } })">发成果卡</button>
+            </div>
             <div v-else class="growth-card-grid">
               <article v-for="share in profile.shares" :key="share.id" class="growth-mini-card">
                 <header><strong>{{ share.title }}</strong></header>
@@ -276,9 +295,10 @@
           </template>
 
           <template v-else-if="profileTab === 'templates'">
-            <p v-if="!profile.templates?.length" class="growth-muted">
-              {{ profile.isSelf ? '还没发布方案。把习惯/计划组合发布成活模板，好友导入后执行数据匿名回流。' : '对方暂未对你公开方案。' }}
-            </p>
+            <div v-if="!profile.templates?.length" class="growth-empty-tab">
+              <p class="growth-muted">{{ profile.isSelf ? '还没发布方案。把习惯/计划组合发布成活模板，好友导入后执行数据匿名回流。' : '对方暂未对你公开方案。' }}</p>
+              <button v-if="profile.isSelf" type="button" class="workbench-primary" @click="router.push({ path: '/social', query: { tab: 'templates' } })">发布方案</button>
+            </div>
             <div v-else class="growth-card-grid">
               <article v-for="tpl in profile.templates" :key="tpl.id" class="growth-mini-card">
                 <header><strong>{{ tpl.title }}</strong><span class="growth-muted">{{ tpl.stats.label }}</span></header>
@@ -399,6 +419,14 @@ const adaptId = ref(null)
 const profileTab = ref('shares')
 const previewAs = ref('')
 const lifeForm = reactive({ title: '', targetDate: '' })
+const shownAchievements = computed(() => {
+  const list = profile.value?.achievements?.achievements || []
+  return [...list.filter((a) => a.unlocked), ...list.filter((a) => !a.unlocked).slice(0, 3)]
+})
+const restAchievements = computed(() => {
+  const list = profile.value?.achievements?.achievements || []
+  return list.filter((a) => !shownAchievements.value.includes(a))
+})
 const favoriteCount = computed(() =>
   (profile.value?.favorites?.templates?.length || 0) + (profile.value?.favorites?.shares?.length || 0))
 
@@ -671,4 +699,8 @@ onMounted(load)
 .growth-edit label { display: grid; gap: 0.4rem; font-size: 0.9rem; }
 .growth-edit input { padding: 0.65rem 0.8rem; border-radius: 10px; border: 1px solid var(--workbench-border, #ddd6c4); background: transparent; color: inherit; }
 .growth-edit-actions { display: flex; gap: 0.6rem; justify-content: flex-end; }
+
+.growth-details { margin-top: 0.7rem; }
+.growth-details summary { cursor: pointer; color: var(--workbench-text-muted, #78716c); font-size: 0.88rem; font-weight: 600; padding: 0.4rem 0.1rem; }
+.growth-empty-tab { display: grid; gap: 0.7rem; justify-items: start; padding: 0.4rem 0; }
 </style>

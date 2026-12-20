@@ -2,22 +2,15 @@
   <AppLayout title="社交">
     <main class="social-page">
       <!-- 头部 -->
-      <section class="social-hero">
+      <section class="social-hero social-hero-compact">
         <div>
-          <p class="social-kicker">Social · 熟人闭环</p>
-          <h1>把做到的成果，给指定的人看</h1>
-          <p class="social-hero-copy">
-            用户名搜索关注、回关互关好友、共修房间同修、成就卡与笔记片段请教。默认全私密，逐项授权；
-            自报与系统佐证只是来源标记，不分高下。没有广场、没有排行榜、没有陌生人推荐。
-          </p>
+          <h1>社交</h1>
+          <p class="social-hero-copy">把做到的成果，给指定的人看。默认私密，逐项授权。</p>
           <p v-if="contactLine" class="social-contact-line">公开联系方式：{{ contactLine }}</p>
         </div>
         <div class="social-hero-actions">
           <button type="button" class="workbench-secondary" @click="toggleNotifications">
             通知<span v-if="unread" class="social-badge">{{ unread }}</span>
-          </button>
-          <button type="button" class="workbench-secondary" :disabled="loading" @click="loadAll">
-            {{ loading ? '刷新中…' : '刷新' }}
           </button>
         </div>
       </section>
@@ -90,7 +83,7 @@
 
         <!-- ============ 消息（通知聚合置顶 + 私聊仅互关） ============ -->
         <section v-if="tab === 'messages'" class="social-stack">
-          <MessagesPanel :friends="friends" @open-notifications="toggleNotifications" />
+          <MessagesPanel :friends="friends" @open-notifications="toggleNotifications" @go-friends="switchTab('friends')" />
         </section>
 
         <!-- ============ 模板分享闭环 ============ -->
@@ -103,7 +96,7 @@
           <div class="social-grid-2">
             <article class="social-panel">
               <div class="social-panel-head"><h2>按用户名搜索关注</h2></div>
-              <p class="social-muted">加好友唯一通道：精确用户名搜索关注，对方回关后互关 = 好友。昵称可重名，不能用来搜索。关注本身不授予任何数据可见性。</p>
+              <p class="social-muted">输入对方的精确用户名（不是昵称），回关后互关 = 好友。关注本身不公开你的任何数据。</p>
               <div class="social-form">
                 <label>用户名
                   <input v-model.trim="usernameInput" type="text" placeholder="对方的精确用户名（不是昵称）" maxlength="64" @keyup.enter="searchByUsername" />
@@ -256,6 +249,7 @@
                   <template v-else>已开启互看，暂未公开习惯</template>
                 </p>
                 <div class="social-inline social-wrap">
+                  <button type="button" class="workbench-primary social-btn-sm" @click="switchTab('messages')">私聊</button>
                   <button type="button" class="workbench-secondary social-btn-sm" @click="openFriendToday(friend)">今日成果</button>
                   <button type="button" class="social-link-btn" @click="goUserProfile(friend.username)">主页</button>
                   <button type="button" class="social-link-btn" @click="togglePokePicker(friend.userId, 'remind')">戳鼓励</button>
@@ -1935,4 +1929,9 @@ onBeforeUnmount(stopPresencePolling)
   .social-person-list li { flex-wrap: wrap; }
   .social-switch-row { align-items: flex-start; }
 }
+
+.social-hero-compact { padding: 1rem 1.2rem; align-items: center; }
+.social-hero-compact h1 { font-size: 1.45rem; margin: 0; }
+.social-hero-compact .social-hero-copy { margin-top: 0.3rem; }
+.social-tabs { position: sticky; top: 0.6rem; z-index: 4; }
 </style>

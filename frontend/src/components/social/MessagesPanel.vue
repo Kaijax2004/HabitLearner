@@ -10,20 +10,26 @@
         </span>
         <span v-if="notificationsUnread" class="social-badge">{{ notificationsUnread > 99 ? '99+' : notificationsUnread }}</span>
       </button>
-      <p v-if="loading && !conversations.length" class="social-muted">正在加载会话…</p>
-      <div v-else-if="!conversations.length" class="msg-empty">
-        <p class="social-muted">还没有私聊。私聊仅限互关好友——先去关系页搜用户名关注朋友，等对方回关。</p>
-        <div v-if="friends.length" class="msg-friend-start">
-          <span class="social-muted">和好友开聊：</span>
-          <button v-for="f in friends" :key="f.userId" type="button" class="workbench-secondary social-btn-sm" @click="startChat(f)">
-            {{ f.nickname || f.username }}
+      <div v-if="friends.length" class="msg-newchat">
+        <span class="social-muted">新聊天</span>
+        <div class="msg-newchat-row">
+          <button v-for="f in friends" :key="f.userId" type="button" class="msg-newchat-item" @click="startChat(f)">
+            <span class="msg-avatar msg-avatar-sm"><img v-if="avatarOf(f)" :src="avatarOf(f)" alt="" /><i v-else>{{ initialOf(f.nickname || f.username) }}</i></span>
+            <small>{{ f.nickname || f.username }}</small>
           </button>
         </div>
       </div>
+      <input v-if="conversations.length > 6" v-model.trim="convQuery" class="msg-search" placeholder="搜索会话" />
+      <p v-if="loading && !conversations.length" class="social-muted">正在加载会话…</p>
+      <div v-else-if="!conversations.length" class="msg-empty">
+        <p class="social-muted">还没有私聊。私聊仅限互关好友——搜朋友的用户名关注，等对方回关就能聊。</p>
+        <button type="button" class="workbench-primary social-btn-sm" @click="$emit('go-friends')">去加好友</button>
+      </div>
+      <p v-else-if="!filteredConversations.length" class="social-muted">没有匹配「{{ convQuery }}」的会话。</p>
       <ul v-else class="msg-rows">
-        <li v-for="conv in conversations" :key="conv.id">
+        <li v-for="conv in filteredConversations" :key="conv.id">
           <button type="button" :class="['msg-row', { 'is-active': activeId === conv.id }]" @click="openChat(conv)">
-            <span class="msg-avatar">{{ initialOf(conv.peer?.nickname || conv.peer?.username) }}</span>
+            <span class="msg-avatar"><img v-if="avatarOf(conv.peer)" :src="avatarOf(conv.peer)" alt="" /><i v-else>{{ initialOf(conv.peer?.nickname || conv.peer?.username) }}</i></span>
             <span class="msg-row-main">
               <strong>{{ conv.peer?.nickname || conv.peer?.username }} <small>@{{ conv.peer?.username }}</small></strong>
               <small>{{ conv.lastMessage ? conv.lastMessage.summary : '互关好友，聊聊吧' }}</small>
@@ -37,12 +43,6 @@
           </button>
         </li>
       </ul>
-      <div v-if="friends.length && conversations.length" class="msg-friend-start">
-        <span class="social-muted">新聊天：</span>
-        <button v-for="f in friends" :key="f.userId" type="button" class="workbench-secondary social-btn-sm" @click="startChat(f)">
-          {{ f.nickname || f.username }}
-        </button>
-      </div>
     </section>
 
     <!-- 私聊 -->
@@ -53,11 +53,14 @@
             <strong>{{ active.peer?.nickname || active.peer?.username }}</strong>
             <span class="social-muted"> @{{ active.peer?.username }}</span>
           </div>
-          <div class="social-inline">
-            <button type="button" class="social-link-btn" @click="togglePin">{{ active.pinned ? '取消置顶' : '置顶' }}</button>
-            <button type="button" class="social-link-btn" @click="toggleMute">{{ active.muted ? '取消免打扰' : '免打扰' }}</button>
-            <button type="button" class="social-link-btn" @click="removeConversation">删除会话</button>
-            <button type="button" class="social-link-btn" @click="blockPeer">拉黑</button>
+          <div class="msg-head-menu-wrap">
+            <button type="button" class="social-link-btn msg-head-menu-btn" aria-label="会话设置" @click="headMenu = !headMenu">···</button>
+            <div v-if="headMenu" class="msg-head-menu">
+              <button type="button" @click="headMenu = false; togglePin()">{{ active.pinned ? '取消置顶' : '置顶会话' }}</button>
+              <button type="button" @click="headMenu = false; toggleMute()">{{ active.muted ? '取消免打扰' : '免打扰' }}</button>
+              <button type="button" @click="headMenu = false; removeConversation()">删除会话</button>
+              <button type="button" class="is-danger" @click="headMenu = false; blockPeer()">拉黑</button>
+            </div>
           </div>
         </header>
         <div ref="scrollBox" class="msg-scroll">
@@ -67,7 +70,8 @@
               {{ msg.isMine ? `你戳了对方一下 · ${msg.presetText || ''}` : `对方戳了你一下 · ${msg.presetText || ''}` }}
             </p>
             <div v-else :class="['msg-bubble-row', { 'is-mine': msg.isMine }]">
-              <span v-if="!msg.isMine" class="msg-avatar msg-avatar-sm">{{ initialOf(active.peer?.nickname || active.peer?.username) }}</span>
+              <span v-if="!msg.isMine && isGroupEnd(idx)" class="msg-avatar msg-avatar-sm"><img v-if="avatarOf(active.peer)" :src="avatarOf(active.peer)" alt="" /><i v-else>{{ initialOf(active.peer?.nickname || active.peer?.username) }}</i></span>
+              <span v-else-if="!msg.isMine" class="msg-avatar-spacer"></span>
               <div class="msg-bubble" @contextmenu.prevent="msgMenu(msg)">
                 <template v-if="msg.recalled"><span class="social-muted">撤回了一条消息</span></template>
                 <template v-else-if="msg.kind === 'voice' && msg.voice">
@@ -101,6 +105,7 @@
                 </template>
                 <template v-else>{{ msg.body }}</template>
               </div>
+              <button v-if="msg.failed" type="button" class="msg-retry" aria-label="发送失败，点按重发" @click="retryMsg(msg)">!</button>
               <span v-if="menuFor === msg.id" class="msg-menu">
                 <button v-if="msg.kind === 'voice' && !msg.recalled && !msg.voice?.transcript && msg.voice?.transcriptStatus !== 'blocked'" type="button" @click="menuFor = null; transcribe(msg)">转文字</button>
                 <button v-if="msg.isMine && !msg.recalled" type="button" @click="recall(msg)">撤回</button>
@@ -108,7 +113,14 @@
               </span>
             </div>
           </template>
-          <p v-if="!messages.length" class="social-muted msg-empty-note">打个招呼，或者发一张成果卡 / 方案卡片。</p>
+          <div v-if="!messages.length" class="msg-empty-note">
+            <p class="social-muted">和好友打个招呼</p>
+            <div class="msg-friend-start" style="justify-content:center">
+              <button type="button" class="workbench-secondary social-btn-sm" @click="send({ kind: 'text', body: '你好，今天坚持得怎么样？' })">你好，今天坚持得怎么样？</button>
+              <button type="button" class="workbench-secondary social-btn-sm" @click="sendPoke">戳一下</button>
+              <button type="button" class="workbench-secondary social-btn-sm" @click="showCards = true">发卡片</button>
+            </div>
+          </div>
         </div>
         <p v-if="!active.canSend" class="social-muted msg-disabled">{{ active.canSendReason || '已不是互关好友，互关后可继续聊天' }}</p>
         <template v-else>
@@ -144,7 +156,7 @@
           </div>
         </template>
       </template>
-      <p v-else class="social-muted msg-empty-note">选一个会话开始聊天。打开着就能收到新消息（轮询，延迟数秒）。</p>
+      <p v-else class="social-muted msg-empty-note">选一个会话开始聊天，新消息会自动出现。</p>
     </section>
 
     <TemplateAdaptModal v-if="adaptId" :template-id="adaptId" @close="adaptId = null" />
@@ -152,7 +164,7 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   getConversations, openConversation, getMessages, sendMessage, readConversation,
   pinConversation, muteConversation, deleteConversation, recallMessage,
@@ -165,9 +177,10 @@ import {
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
 import TemplateAdaptModal from './TemplateAdaptModal.vue'
+import { resolveMediaUrl } from '@/utils/media.js'
 
 const props = defineProps({ friends: { type: Array, default: () => [] } })
-defineEmits(['open-notifications', 'unread-change'])
+defineEmits(['open-notifications', 'unread-change', 'go-friends'])
 const toast = useToast()
 const loading = ref(false)
 const conversations = ref([])
@@ -177,6 +190,9 @@ const activeId = ref(null)
 const active = ref(null)
 const messages = ref([])
 const draft = ref('')
+const drafts = ref({})
+const convQuery = ref('')
+const headMenu = ref(false)
 const sending = ref(false)
 const showCards = ref(false)
 const myTemplates = ref([])
@@ -206,15 +222,31 @@ let audioEl = null
 const audioUrlCache = new Map()
 
 const initialOf = (name) => String(name || '习').trim().slice(0, 1) || '习'
+const avatarOf = (person) => resolveMediaUrl(person?.avatar || person?.avatarUrl || '')
+const filteredConversations = computed(() => {
+  const q = convQuery.value.toLowerCase()
+  if (!q) return conversations.value
+  return conversations.value.filter((c) =>
+    (c.peer?.nickname || '').toLowerCase().includes(q) || (c.peer?.username || '').toLowerCase().includes(q))
+})
+const isGroupEnd = (idx) => {
+  const cur = messages.value[idx]; const next = messages.value[idx + 1]
+  return !next || next.isMine !== cur.isMine || next.kind === 'poke' ||
+    (new Date(next.createdAt) - new Date(cur.createdAt) > 5 * 60000)
+}
 const formatTime = (value) => {
   if (!value) return ''
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return ''
   const today = new Date()
-  const sameDay = d.toDateString() === today.toDateString()
-  return sameDay
-    ? d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const hm = d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diff = Math.round((startOf(today) - startOf(d)) / 86400000)
+  if (diff === 0) return hm
+  if (diff === 1) return `昨天 ${hm}`
+  return d.getFullYear() === today.getFullYear()
+    ? `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
+    : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
 }
 const showTime = (idx) => {
   if (idx === 0) return true
@@ -248,6 +280,9 @@ const loadChat = async (incremental = false) => {
   if (last && typeof last.id === 'number') readConversation(activeId.value, last.id).catch(() => null)
 }
 const openChat = async (conv) => {
+  if (activeId.value) drafts.value[activeId.value] = draft.value
+  draft.value = drafts.value[conv.id] || ''
+  headMenu.value = false
   activeId.value = conv.id
   active.value = conv
   messages.value = []
@@ -273,8 +308,11 @@ const send = async (payload) => {
   try {
     const r = await sendMessage(activeId.value, { ...payload, clientMsgId: tempId })
     if (!r?.success) {
-      if (optimistic) messages.value = messages.value.filter((m) => m.id !== tempId)
-      toast.error(r?.error || '发送失败'); return false
+      if (optimistic) {
+        messages.value = messages.value.map((m) => (m.id === tempId ? { ...m, failed: true, payload } : m))
+        toast.error('发送失败，点气泡旁的 ! 重发')
+      } else toast.error(r?.error || '发送失败')
+      return false
     }
     messages.value = optimistic
       ? messages.value.map((m) => (m.id === tempId ? r.data : m))
@@ -288,7 +326,13 @@ const sendText = async () => {
   if (!draft.value) return
   const text = draft.value
   draft.value = ''
-  if (!(await send({ kind: 'text', body: text }))) draft.value = text
+  if (activeId.value) delete drafts.value[activeId.value]
+  await send({ kind: 'text', body: text })
+}
+const retryMsg = async (msg) => {
+  if (!msg.payload) return
+  messages.value = messages.value.filter((m) => m.id !== msg.id)
+  await send(msg.payload)
 }
 const sendPoke = () => send({ kind: 'poke', preset: 'cheer' })
 const sendCard = async (card) => {
@@ -533,4 +577,23 @@ onBeforeUnmount(() => {
 .voice-wave{display:flex;align-items:center;gap:3px;height:54px;padding:6px 12px;border-radius:12px;background:rgba(120,113,100,.12)}
 .voice-wave i{width:4px;border-radius:2px;background:#e5484d;opacity:.92;transition:height .07s linear}
 .voice-wave span{margin-left:8px;font-size:12px;opacity:.7;white-space:nowrap}
+
+.msg-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 999px; }
+.msg-avatar i { font-style: normal; }
+.msg-avatar-spacer { width: 34px; flex: none; }
+.msg-newchat { margin-bottom: 0.7rem; }
+.msg-newchat-row { display: flex; gap: 0.9rem; overflow-x: auto; padding: 0.5rem 0.1rem 0.2rem; scrollbar-width: none; }
+.msg-newchat-row::-webkit-scrollbar { display: none; }
+.msg-newchat-item { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; background: none; border: none; color: inherit; cursor: pointer; font: inherit; max-width: 64px; }
+.msg-newchat-item small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 64px; opacity: 0.8; }
+.msg-search { width: 100%; box-sizing: border-box; padding: 0.55rem 0.9rem; border-radius: 999px; border: 1px solid var(--workbench-border, #ddd6c4); background: transparent; color: inherit; margin-bottom: 0.6rem; }
+.msg-head-menu-wrap { position: relative; }
+.msg-head-menu-btn { font-size: 1.15rem; padding: 0.2rem 0.6rem; }
+.msg-head-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; display: grid; min-width: 150px; padding: 0.35rem; border-radius: 14px; border: 1px solid var(--workbench-border, #e5e0d5); background: var(--workbench-surface, #fffdf7); box-shadow: 0 14px 36px rgb(60 45 20 / 0.16); }
+.msg-head-menu button { text-align: left; background: none; border: none; color: inherit; font: inherit; padding: 0.55rem 0.7rem; border-radius: 9px; cursor: pointer; }
+.msg-head-menu button:hover { background: rgb(180 83 9 / 0.07); }
+.msg-head-menu .is-danger { color: #b91c1c; }
+.msg-retry { flex: none; width: 24px; height: 24px; border-radius: 999px; border: none; background: #fe2c55; color: #fff; font-weight: 800; cursor: pointer; align-self: center; }
+.msg-bubble-row:has(.msg-retry) .msg-bubble { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .msg-bubble, .msg-chat-panel { animation: none; } }
 </style>

@@ -3,7 +3,7 @@
     <!-- 发布 -->
     <article class="social-panel">
       <div class="social-panel-head"><h2>发布方案模板</h2></div>
-      <p class="social-muted">把一组习惯 / 计划块发布成活模板：自动脱敏（具体日期转相对天数、钟点转相对时段、个人备注与链接不带入），好友点「用这个方案」由小安适配后导入，执行数据匿名回流给你。</p>
+      <p class="social-muted">把习惯/计划组合发布成活模板（自动脱敏），好友一键适配导入，执行数据匿名回流。</p>
       <div class="tpl-form">
         <label>标题<input v-model.trim="form.title" maxlength="100" placeholder="比如：晨间稳住方案" /></label>
         <label>说明（可选）<input v-model.trim="form.description" maxlength="500" placeholder="这个方案适合谁、怎么坚持" /></label>
