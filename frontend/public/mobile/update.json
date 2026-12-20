@@ -1,13 +1,13 @@
 {
-  "version": "0.10.27",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.27.apk",
+  "version": "0.10.28",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.28.apk",
   "apkUrls": [
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.27.apk",
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.27.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.27.apk"
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.28.apk",
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.28.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.28.apk"
   ],
-  "notes": "手机端加回 Google 快捷登录（海外用户），QQ/GitHub/Google；微信仍移除",
+  "notes": "开屏点阵聚合动画、登录页动效、未登录自动检查更新、快捷登录保留QQ/GitHub/Google",
   "force": false,
-  "sha256": "a582997cc5f585103dfeba984b917a1a9050b439dd88b0516f0d92a84acdd24c",
+  "sha256": "3e29b589719746b1ce041566452b2fe21f430857a3a6cba95eeeed1b53aa9cb2",
   "size": 6581006
 }
