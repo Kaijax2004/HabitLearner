@@ -76,6 +76,7 @@ router.put('/assistant/conversations/:id', workspaceAiConversationController.upd
 router.delete('/assistant/conversations/:id', workspaceAiConversationController.remove);
 router.post('/ai/run', workspaceAiController.run);
 router.post('/voice/transcribe', voiceTranscribeController.transcribe);
+router.post('/voice/warmup', voiceTranscribeController.warmup);
 router.get('/ai-providers', workspaceAiProviderController.listProviders);
 router.post('/ai-providers/models', workspaceAiProviderController.listProviderModels);
 router.post('/ai-providers', workspaceAiProviderController.saveProvider);

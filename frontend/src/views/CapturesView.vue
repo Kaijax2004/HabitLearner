@@ -47,6 +47,10 @@
               placeholder="例如：把今天的学习收获转成一个 20 分钟行动"
             ></textarea>
 
+            <div v-if="voiceState === 'recording'" class="voice-wave" aria-label="正在录音">
+              <i v-for="(h, i) in voiceBars" :key="i" :style="{ height: h + 'px' }"></i>
+              <span>正在听…说话波形会动</span>
+            </div>
             <button class="capture-voice-button w-full" type="button" @click="toggleVoice">
               {{ voiceState === 'recording' ? '录音中…点一下结束（60 秒内）' : voiceState === 'transcribing' ? '转写整理中…' : voiceState === 'requesting' ? '申请麦克风权限中…请在弹窗点「允许」' : voiceState === 'unsupported' ? '此浏览器不支持语音速记' : '语音速记（说完自动整理成文）' }}
             </button>
@@ -310,7 +314,7 @@ import { getHabits } from '@/api/habits.js'
 import { organizeCapture, batchOrganizeCaptures, batchArchiveCaptures } from '@/api/workbench.js'
 import { listPlans } from '@/api/plans.js'
 import { useToast } from '@/composables/useToast'
-import { ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, transcribeCloudAudioFull } from '@/utils/voice.js'
+import { ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, transcribeCloudAudioFull, prewarmVoice } from '@/utils/voice.js'
 
 const router = useRouter()
 const { success, successWithUndo, error } = useToast()
@@ -342,6 +346,14 @@ const voiceState = ref('idle') // idle|requesting|recording|transcribing|unsuppo
 const lastVoice = ref(null) // { rawText, polishedText, base }
 const voiceShowRaw = ref(false)
 const voiceStageText = ref('')
+const voiceBars = ref(Array.from({ length: 28 }, () => 4))
+let voiceLevelAt = 0
+const onVoiceLevel = (level) => {
+  const now = Date.now()
+  if (now - voiceLevelAt < 70) return
+  voiceLevelAt = now
+  voiceBars.value = [...voiceBars.value.slice(1), 4 + Math.round(level * 26)]
+}
 let cloudRecorder = null
 let voiceBase = ''
 
@@ -386,7 +398,9 @@ const startCloudVoice = async () => {
   }
   voiceBase = draft.content ? `${draft.content.trim()} ` : ''
   try {
-    cloudRecorder = await startCloudRecording({ maxMs: 60000, onAutoStop: (p) => finishCloudRecording(p) })
+    prewarmVoice()
+    voiceBars.value = Array.from({ length: 28 }, () => 4)
+    cloudRecorder = await startCloudRecording({ maxMs: 60000, onAutoStop: (p) => finishCloudRecording(p), onLevel: onVoiceLevel })
     voiceState.value = 'recording'
   } catch (e) {
     voiceState.value = 'idle'
@@ -884,6 +898,7 @@ const confirmBatchClassify = async () => {
 }
 
 onMounted(async () => {
+  prewarmVoice()
   await Promise.all([loadCaptures(), loadConversionTargets()])
 })
 </script>
@@ -1193,5 +1208,8 @@ onMounted(async () => {
     flex-direction: column;
   }
 }
+.voice-wave{display:flex;align-items:center;gap:3px;height:44px;padding:6px 12px;margin-bottom:8px;border-radius:12px;background:rgba(120,113,100,.10)}
+.voice-wave i{width:3px;border-radius:2px;background:currentColor;opacity:.75;transition:height .07s linear}
+.voice-wave span{margin-left:8px;font-size:12px;opacity:.65;white-space:nowrap}
 .capture-voice-button{padding:10px;border-radius:12px;border:1px dashed rgba(120,113,100,.5);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px}
 </style>

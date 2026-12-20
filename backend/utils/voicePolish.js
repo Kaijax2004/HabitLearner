@@ -163,20 +163,20 @@ async function selfHostedPolish(text, scene = 'memo', onDelta) {
 // 预热：转写进行时并行把系统提示词喂进 llama.cpp prompt cache，
 // 润色正式请求免算 prefill（与转写并行，不增加总时长）
 let lastWarmAt = 0;
-function warmupPolish() {
+function warmupPolish(force = false) {
   const base = String(process.env.VOICE_POLISH_LLM_URL || '').trim().replace(/\/+$/, '');
-  if (!base || Date.now() - lastWarmAt < 60000) return;
+  if (!base) return Promise.resolve(false);
+  if (!force && Date.now() - lastWarmAt < 60000) return Promise.resolve(true);
   lastWarmAt = Date.now();
-  fetch(`${base}/chat/completions`, {
+  return fetch(`${base}/chat/completions`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: process.env.VOICE_POLISH_LLM_MODEL || 'qwen3.5-2b',
       messages: [{ role: 'system', content: AI_POLISH_PROMPT }, { role: 'user', content: '好' }],
       temperature: 0, max_tokens: 1, cache_prompt: true,
-        stream: Boolean(onDelta),
       enable_thinking: false, chat_template_kwargs: { enable_thinking: false }
     })
-  }).catch(() => {});
+  }).then((r) => r.ok).catch(() => false);
 }
 
 async function aiPolish(userId, text) {

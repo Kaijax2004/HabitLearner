@@ -2,6 +2,18 @@
 // 入参 JSON { audioBase64, mimeType, filename? }；音频只在内存转发给
 // 用户默认 BYOK 供应商转写，不落盘、不写日志。
 const { transcribeAudio, MAX_AUDIO_BYTES } = require('../utils/voiceTranscribe');
+const selfHostedAsr = require('../utils/selfHostedAsr');
+const { warmupPolish } = require('../utils/voicePolish');
+
+// 录音前预热：客户端打开收集/聊天页或按下录音时调用，
+// 提前唤醒转写+润色容器，避免第一次测试冷启动失败
+const warmup = async (req, res) => {
+  const [asr, polish] = await Promise.all([
+    selfHostedAsr.warmup().catch(() => false),
+    Promise.resolve(warmupPolish()).catch(() => false)
+  ]);
+  return res.json({ success: true, data: { asr: !!asr, polish: !!polish, ...selfHostedAsr.status() } });
+};
 
 const fail = (res, status, code, message, hint) => res.status(status).json({
   success: false,
@@ -59,4 +71,4 @@ const transcribe = async (req, res) => {
   }
 };
 
-module.exports = { transcribe };
+module.exports = { transcribe, warmup };

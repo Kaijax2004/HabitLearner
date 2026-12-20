@@ -145,9 +145,18 @@ function loadRecognizer() {
 }
 
 // 后台预热：下载模型 + 加载。失败只记录，不抛到启动流程；下次转写会重试。
+async function pingService() {
+  const base = String(process.env.ASR_SERVICE_URL || '').trim().replace(/\/+$/, '');
+  if (!base) return false;
+  try {
+    const r = await fetch(`${base}/health`, { signal: AbortSignal.timeout(5000) });
+    return r.ok;
+  } catch { return false; }
+}
+
 function warmup() {
-  // 容器模式无需内嵌预热（否则 sherpa 缺失会污染 health 的 preparing/error）
-  if (process.env.ASR_SERVICE_URL) return Promise.resolve(true);
+  // 容器模式：ping 转写容器预热连接/模型，避免首测冷启动失败
+  if (process.env.ASR_SERVICE_URL) return pingService();
   if (recognizer) return Promise.resolve(true);
   if (preparing) return preparing;
   const task = (async () => {
@@ -232,7 +241,7 @@ const asrError = (message, statusCode, code, hint) => {
 };
 
 // 独立转写容器（后端镜像为 musl 时 sherpa 原生库不可用，走内网服务）
-async function transcribeViaService(buffer, onProgress) {
+async function transcribeViaServiceOnce(buffer, onProgress) {
   const base = String(process.env.ASR_SERVICE_URL || '').trim().replace(/\/+$/, '');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 180000);
@@ -268,6 +277,18 @@ async function transcribeViaService(buffer, onProgress) {
     return { text: String(text).trim(), model: 'SenseVoiceSmall-int8（自托管）', provider: 'self-hosted' };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function transcribeViaService(buffer, onProgress) {
+  try {
+    return await transcribeViaServiceOnce(buffer, onProgress);
+  } catch (e) {
+    // 首测冷启动/连接未就绪：预热后自动重试一次，用户无感
+    if (e?.code === 'VOICE_EMPTY_RESULT') throw e;
+    await pingService();
+    await new Promise((r) => setTimeout(r, 800));
+    return transcribeViaServiceOnce(buffer, onProgress);
   }
 }
 
@@ -327,6 +348,7 @@ async function transcribeSelfHosted({ buffer, mimeType = '' } = {}, onProgress) 
 module.exports = {
   transcribeSelfHosted,
   warmup,
+  pingService,
   status,
   _internals: { decodeWav, modelReady }
 };

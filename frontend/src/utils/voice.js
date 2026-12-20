@@ -68,15 +68,41 @@ const EXT_BY_MIME = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'og
  * stop() → Promise<{ blob, mimeType, filename }>；cancel() 丢弃。
  * maxMs 到时自动 stop 并回调 onAutoStop(resultPromise)。
  */
-export async function startCloudRecording({ maxMs = 60000, onAutoStop } = {}) {
+export async function startCloudRecording({ maxMs = 60000, onAutoStop, onLevel } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   const mimeType = pickRecorderMime()
   const recorder = new window.MediaRecorder(stream, mimeType ? { mimeType } : undefined)
   const chunks = []
   let timer = null
   let settled = null
+  // 实时声纹：AnalyserNode 测 RMS 音量，说话波形起伏、静音平直
+  let levelCtx = null
+  let levelRaf = 0
+  if (onLevel) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext
+      levelCtx = new AudioCtx()
+      const analyser = levelCtx.createAnalyser()
+      analyser.fftSize = 512
+      levelCtx.createMediaStreamSource(stream).connect(analyser)
+      const buf = new Uint8Array(analyser.fftSize)
+      let smooth = 0
+      const tick = () => {
+        analyser.getByteTimeDomainData(buf)
+        let sum = 0
+        for (let i = 0; i < buf.length; i += 1) { const v = (buf[i] - 128) / 128; sum += v * v }
+        const rms = Math.sqrt(sum / buf.length)
+        smooth = Math.max(rms, smooth * 0.82) // 快起慢落，像主流语音输入
+        onLevel(Math.min(1, smooth * 3.2))
+        levelRaf = requestAnimationFrame(tick)
+      }
+      tick()
+    } catch { /* 声纹失败不影响录音 */ }
+  }
   const cleanup = () => {
     if (timer) clearTimeout(timer)
+    if (levelRaf) cancelAnimationFrame(levelRaf)
+    if (levelCtx) levelCtx.close().catch(() => {})
     stream.getTracks().forEach((t) => t.stop())
   }
   const stop = () => {
@@ -229,4 +255,19 @@ export async function transcribeCloudAudioFull({ blob, mimeType, filename }, pos
 export async function transcribeCloudAudio(recorded, poster) {
   const result = await transcribeCloudAudioFull(recorded, poster)
   return result.text
+}
+
+// 录音前预热后端转写/润色容器，避免首测冷启动失败（fire-and-forget）
+let lastPrewarmAt = 0
+export function prewarmVoice() {
+  if (Date.now() - lastPrewarmAt < 30000) return
+  lastPrewarmAt = Date.now()
+  import('./apiBase.js').then(({ API_BASE_URL }) => {
+    const token = window.localStorage.getItem('token')
+    fetch(`${API_BASE_URL}/workspace/voice/warmup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      credentials: 'include', body: '{}'
+    }).catch(() => {})
+  }).catch(() => {})
 }

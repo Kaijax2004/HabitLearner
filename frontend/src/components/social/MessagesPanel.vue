@@ -122,7 +122,10 @@
             </button>
             <span v-if="!myTemplates.length && !myShares.length" class="social-muted">还没有可发的方案或成果卡，先去模板/分享页发布。</span>
           </div>
-          <p v-if="recording" class="msg-recording">录音中 {{ recordSec }}″ · 松开发送，移出按钮松开取消（最长 60″）</p>
+          <div v-if="recording" class="msg-recording voice-wave">
+            <i v-for="(h, i) in recordBars" :key="i" :style="{ height: h + 'px' }"></i>
+            <span>录音中 {{ recordSec }}″ · 松开发送，移出取消</span>
+          </div>
           <div class="msg-input-row">
             <button type="button" class="workbench-secondary social-btn-sm" @click="showCards = !showCards">＋卡片</button>
             <button type="button" class="workbench-secondary social-btn-sm" @click="sendPoke">戳一下</button>
@@ -157,7 +160,7 @@ import {
   getMyTemplates, getShares, createReport, blockUser
 } from '@/api/social.js'
 import {
-  ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, blobToBase64, blobToWav16k
+  ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, blobToBase64, blobToWav16k, prewarmVoice
 } from '@/utils/voice.js'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
@@ -183,6 +186,14 @@ const adaptId = ref(null)
 const scrollBox = ref(null)
 const recording = ref(false)
 const recordSec = ref(0)
+const recordBars = ref(Array.from({ length: 24 }, () => 4))
+let recordLevelAt = 0
+const onRecordLevel = (level) => {
+  const now = Date.now()
+  if (now - recordLevelAt < 70) return
+  recordLevelAt = now
+  recordBars.value = [...recordBars.value.slice(1), 4 + Math.round(level * 24)]
+}
 const playingId = ref(null)
 const transcribingId = ref(null)
 let listTimer = null
@@ -320,9 +331,12 @@ const startHold = async () => {
   if (!perm.ok) { toast.error(perm.title, { description: perm.description }); return }
   holdCancelled = false
   try {
+    prewarmVoice()
+    recordBars.value = Array.from({ length: 24 }, () => 4)
     recorder = await startCloudRecording({
       maxMs: 60000,
-      onAutoStop: (p) => { if (recording.value) finishRecording(p, 60) }
+      onAutoStop: (p) => { if (recording.value) finishRecording(p, 60) },
+      onLevel: onRecordLevel
     })
   } catch {
     toast.error('麦克风启动失败，请重试')
@@ -516,4 +530,7 @@ onBeforeUnmount(() => {
 .msg-input-row input { padding: 0.75rem 1.05rem; font-size: 0.98rem; }
 .msg-chat-panel { animation: msg-slide .28s ease both; }
 @keyframes msg-slide { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+.voice-wave{display:flex;align-items:center;gap:3px;height:42px;padding:6px 12px;border-radius:12px;background:rgba(120,113,100,.12)}
+.voice-wave i{width:3px;border-radius:2px;background:currentColor;opacity:.75;transition:height .07s linear}
+.voice-wave span{margin-left:8px;font-size:12px;opacity:.7;white-space:nowrap}
 </style>
