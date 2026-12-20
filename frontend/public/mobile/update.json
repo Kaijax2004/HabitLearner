@@ -1,13 +1,13 @@
 {
-  "version": "0.10.36",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.36.apk",
+  "version": "0.10.37",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.37.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.36.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.36.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.36.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.37.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.37.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.37.apk"
   ],
-  "notes": "专注工作台声音配置补齐",
+  "notes": "玻璃质感",
   "force": false,
-  "sha256": "0dc55bdfaa5858bab3c6dc54b601c47163c113d192ee4dac3f68ebb9eba593dd",
-  "size": 6588977
+  "sha256": "34f0d303a3bf89a170d82ea00574dca6881841c618c07fbc26d738eb318d7834",
+  "size": 6589198
 }
