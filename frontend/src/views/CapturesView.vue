@@ -352,7 +352,7 @@ const onVoiceLevel = (level) => {
   const now = Date.now()
   if (now - voiceLevelAt < 70) return
   voiceLevelAt = now
-  voiceBars.value = [...voiceBars.value.slice(1), 4 + Math.round(level * 26)]
+  voiceBars.value = [...voiceBars.value.slice(1), 5 + Math.round(level * 38)]
 }
 let cloudRecorder = null
 let voiceBase = ''
@@ -1208,8 +1208,8 @@ onMounted(async () => {
     flex-direction: column;
   }
 }
-.voice-wave{display:flex;align-items:center;gap:3px;height:44px;padding:6px 12px;margin-bottom:8px;border-radius:12px;background:rgba(120,113,100,.10)}
-.voice-wave i{width:3px;border-radius:2px;background:currentColor;opacity:.75;transition:height .07s linear}
+.voice-wave{display:flex;align-items:center;gap:3px;height:56px;padding:6px 12px;margin-bottom:8px;border-radius:12px;background:rgba(120,113,100,.10)}
+.voice-wave i{width:4px;border-radius:2px;background:#e5484d;opacity:.92;transition:height .07s linear}
 .voice-wave span{margin-left:8px;font-size:12px;opacity:.65;white-space:nowrap}
 .capture-voice-button{padding:10px;border-radius:12px;border:1px dashed rgba(120,113,100,.5);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px}
 </style>

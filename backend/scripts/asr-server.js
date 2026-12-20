@@ -88,12 +88,29 @@ const server = http.createServer((req, res) => {
       try {
         const samples = decodeWav(Buffer.concat(chunks));
         if (!samples) { send({ stage: 'error', error: '只支持 WAV 录音' }); return res.end(); }
-        const chunkSize = 16000 * 15;
-        const total = Math.max(1, Math.ceil(samples.length / chunkSize));
+        // 静音点分段 ≤14 秒/段，不硬切词（后端已分段时这里通常只有一段）
+        const MAX = 16000 * 14;
+        const segments = [];
+        let segStart = 0;
+        while (samples.length - segStart > MAX) {
+          const winStart = segStart + 16000 * 8;
+          const winEnd = segStart + MAX;
+          const probe = 4000;
+          let bestPos = winEnd; let bestEnergy = Infinity;
+          for (let pos = winStart; pos + probe <= winEnd; pos += 800) {
+            let sum = 0;
+            for (let i = 0; i < probe; i += 4) { const v = samples[pos + i]; sum += v * v; }
+            if (sum < bestEnergy) { bestEnergy = sum; bestPos = pos + probe / 2; }
+          }
+          segments.push(samples.subarray(segStart, bestPos));
+          segStart = bestPos;
+        }
+        if (samples.length - segStart > 16000 * 0.3) segments.push(samples.subarray(segStart));
+        const total = Math.max(1, segments.length);
         const parts = [];
-        for (let i = 0; i < total; i += 1) {
+        for (let i = 0; i < segments.length; i += 1) {
           const stream = recognizer.createStream();
-          stream.acceptWaveform({ sampleRate: 16000, samples: samples.subarray(i * chunkSize, (i + 1) * chunkSize) });
+          stream.acceptWaveform({ sampleRate: 16000, samples: segments[i] });
           recognizer.decode(stream);
           const part = String(recognizer.getResult(stream)?.text || '').replace(/<\|[^|]*\|>/g, '').trim();
           if (part) parts.push(part);

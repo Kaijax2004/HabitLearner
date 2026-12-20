@@ -192,7 +192,7 @@ const onRecordLevel = (level) => {
   const now = Date.now()
   if (now - recordLevelAt < 70) return
   recordLevelAt = now
-  recordBars.value = [...recordBars.value.slice(1), 4 + Math.round(level * 24)]
+  recordBars.value = [...recordBars.value.slice(1), 5 + Math.round(level * 36)]
 }
 const playingId = ref(null)
 const transcribingId = ref(null)
@@ -530,7 +530,7 @@ onBeforeUnmount(() => {
 .msg-input-row input { padding: 0.75rem 1.05rem; font-size: 0.98rem; }
 .msg-chat-panel { animation: msg-slide .28s ease both; }
 @keyframes msg-slide { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
-.voice-wave{display:flex;align-items:center;gap:3px;height:42px;padding:6px 12px;border-radius:12px;background:rgba(120,113,100,.12)}
-.voice-wave i{width:3px;border-radius:2px;background:currentColor;opacity:.75;transition:height .07s linear}
+.voice-wave{display:flex;align-items:center;gap:3px;height:54px;padding:6px 12px;border-radius:12px;background:rgba(120,113,100,.12)}
+.voice-wave i{width:4px;border-radius:2px;background:#e5484d;opacity:.92;transition:height .07s linear}
 .voice-wave span{margin-left:8px;font-size:12px;opacity:.7;white-space:nowrap}
 </style>

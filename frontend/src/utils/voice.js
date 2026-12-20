@@ -69,9 +69,15 @@ const EXT_BY_MIME = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'og
  * maxMs 到时自动 stop 并回调 onAutoStop(resultPromise)。
  */
 export async function startCloudRecording({ maxMs = 60000, onAutoStop, onLevel } = {}) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  // 录音质量（v1.9.12）：关降噪保语音细节（降噪伪影伤识别）、开自动增益拉齐音量、
+// opus 码率拉到 128kbps（默认语音码率偏低，辅音细节丢得多）
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true }
+  })
   const mimeType = pickRecorderMime()
-  const recorder = new window.MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+  const recorder = new window.MediaRecorder(stream, {
+    ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 128000
+  })
   const chunks = []
   let timer = null
   let settled = null
@@ -93,7 +99,9 @@ export async function startCloudRecording({ maxMs = 60000, onAutoStop, onLevel }
         for (let i = 0; i < buf.length; i += 1) { const v = (buf[i] - 128) / 128; sum += v * v }
         const rms = Math.sqrt(sum / buf.length)
         smooth = Math.max(rms, smooth * 0.82) // 快起慢落，像主流语音输入
-        onLevel(Math.min(1, smooth * 3.2))
+        // 非线性增益：正常说话 RMS 约 0.03–0.1，线性放大波形几乎不动；
+        // 开方曲线让小声也明显起伏、大声不爆顶
+        onLevel(Math.min(1, Math.sqrt(smooth) * 2.7))
         levelRaf = requestAnimationFrame(tick)
       }
       tick()

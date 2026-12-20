@@ -232,6 +232,103 @@ function decodeWav(buffer) {
   return out;
 }
 
+
+// ── 音频预处理（v1.9.12 准确率）：SenseVoice 对音量/静音/硬切分敏感，
+// 录音先高通去隆隆声、裁首尾静音、按人声响度归一化，长语音在静音点
+// 分段（每段 ≤14 秒，避免容器 15 秒硬切把词切两半）。后端做完再发容器，
+// 自动部署即生效，不用重启转写容器。
+function preprocessSamples(input) {
+  if (!input?.length) return input;
+  // 一阶高通 70Hz：去桌面震动/风噪低频，不伤人声
+  const a = 0.973;
+  const hp = new Float32Array(input.length);
+  let prevX = 0; let prevY = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    const y = a * (prevY + input[i] - prevX);
+    hp[i] = y; prevX = input[i]; prevY = y;
+  }
+  // 20ms 帧能量找人声段
+  const frame = 320;
+  const frames = Math.floor(hp.length / frame);
+  if (!frames) return hp;
+  const rms = new Float32Array(frames);
+  let peakFrame = 0;
+  for (let f = 0; f < frames; f += 1) {
+    let sum = 0;
+    for (let i = 0; i < frame; i += 1) { const v = hp[f * frame + i]; sum += v * v; }
+    rms[f] = Math.sqrt(sum / frame);
+    if (rms[f] > peakFrame) peakFrame = rms[f];
+  }
+  const threshold = Math.max(0.0008, peakFrame * 0.07);
+  let first = -1; let last = -1;
+  for (let f = 0; f < frames; f += 1) {
+    if (rms[f] > threshold) { if (first < 0) first = f; last = f; }
+  }
+  if (first < 0) return hp; // 全静音：原样交给模型判空
+  const pad = Math.floor(0.15 * 16000);
+  const start = Math.max(0, first * frame - pad);
+  const end = Math.min(hp.length, (last + 1) * frame + pad);
+  const trimmed = hp.subarray(start, end);
+  // 响度归一化：人声帧 RMS 拉到 0.14（小声录音识别率差的主因），峰值封顶防削波
+  let voicedSum = 0; let voicedCount = 0; let peak = 0;
+  for (let f = first; f <= last; f += 1) {
+    if (rms[f] > threshold) { voicedSum += rms[f] * rms[f]; voicedCount += 1; }
+  }
+  for (let i = 0; i < trimmed.length; i += 1) { const v = Math.abs(trimmed[i]); if (v > peak) peak = v; }
+  const voicedRms = voicedCount ? Math.sqrt(voicedSum / voicedCount) : 0;
+  if (!voicedRms || !peak) return trimmed;
+  let gain = Math.min(48, Math.max(0.5, 0.14 / voicedRms));
+  if (peak * gain > 0.97) gain = 0.97 / peak;
+  if (Math.abs(gain - 1) < 0.05) return trimmed;
+  const out = new Float32Array(trimmed.length);
+  for (let i = 0; i < trimmed.length; i += 1) out[i] = trimmed[i] * gain;
+  return out;
+}
+
+// 长语音分段：在 8–14 秒窗口内找最安静的 0.25 秒处下刀，不切词
+function segmentSamples(samples) {
+  const MAX = 16000 * 14;
+  if (samples.length <= MAX) return [samples];
+  const segments = [];
+  let start = 0;
+  while (samples.length - start > MAX) {
+    const winStart = start + 16000 * 8;
+    const winEnd = start + MAX;
+    const probe = 4000; // 0.25s
+    let bestPos = winEnd; let bestEnergy = Infinity;
+    for (let pos = winStart; pos + probe <= winEnd; pos += 800) {
+      let sum = 0;
+      for (let i = 0; i < probe; i += 4) { const v = samples[pos + i]; sum += v * v; }
+      if (sum < bestEnergy) { bestEnergy = sum; bestPos = pos + probe / 2; }
+    }
+    segments.push(samples.subarray(start, bestPos));
+    start = bestPos;
+  }
+  if (samples.length - start > 16000 * 0.3) segments.push(samples.subarray(start));
+  return segments;
+}
+
+function encodeWav16k(samples) {
+  const buffer = Buffer.alloc(44 + samples.length * 2);
+  buffer.write('RIFF', 0); buffer.writeUInt32LE(36 + samples.length * 2, 4); buffer.write('WAVE', 8);
+  buffer.write('fmt ', 12); buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22); buffer.writeUInt32LE(16000, 24); buffer.writeUInt32LE(32000, 28);
+  buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36); buffer.writeUInt32LE(samples.length * 2, 40);
+  for (let i = 0; i < samples.length; i += 1) {
+    const v = Math.max(-1, Math.min(1, samples[i]));
+    buffer.writeInt16LE(Math.round(v < 0 ? v * 32768 : v * 32767), 44 + i * 2);
+  }
+  return buffer;
+}
+
+const segmentRms = (samples) => {
+  if (!samples.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 2) sum += samples[i] * samples[i];
+  return Math.sqrt(sum / Math.ceil(samples.length / 2));
+};
+
 const asrError = (message, statusCode, code, hint) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -294,11 +391,29 @@ async function transcribeViaService(buffer, onProgress) {
 
 async function transcribeSelfHosted({ buffer, mimeType = '' } = {}, onProgress) {
   if (process.env.ASR_SERVICE_URL) {
-    if (!decodeWav(buffer)) {
+    const decoded = decodeWav(buffer);
+    if (!decoded) {
       throw asrError('自托管转写只支持 WAV 录音，这段语音格式不支持。', 415, 'VOICE_FORMAT_UNSUPPORTED',
         '新录的语音会自动用 WAV；旧语音可到「AI 设置」把转写来源换成自己的 AI（BYOK）再转，或重新录一段。');
     }
-    return transcribeViaService(buffer, onProgress);
+    const segments = segmentSamples(preprocessSamples(decoded))
+      .filter((seg) => segmentRms(seg) > 0.002);
+    if (!segments.length) {
+      throw asrError('没听清这段录音，请靠近麦克风再说一次。', 422, 'VOICE_EMPTY_RESULT');
+    }
+    const parts = [];
+    for (let i = 0; i < segments.length; i += 1) {
+      try {
+        const part = await transcribeViaService(encodeWav16k(segments[i]), null);
+        if (part.text) parts.push(part.text);
+      } catch (e) {
+        if (e?.code !== 'VOICE_EMPTY_RESULT') throw e; // 单段静音不拖垮整段
+      }
+      if (onProgress) onProgress(i + 1, segments.length);
+    }
+    const text = parts.join('').trim();
+    if (!text) throw asrError('没听清这段录音，请靠近麦克风再说一次。', 422, 'VOICE_EMPTY_RESULT');
+    return { text, model: 'SenseVoiceSmall-int8（自托管）', provider: 'self-hosted' };
   }
   const samples = decodeWav(buffer);
   if (!samples) {
@@ -320,13 +435,14 @@ async function transcribeSelfHosted({ buffer, mimeType = '' } = {}, onProgress) 
     }
   }
   const run = async () => {
-    // 长语音分段处理（15 秒/段）带进度；短语音一段完成
-    const chunkSize = 16000 * 15;
-    const total = Math.max(1, Math.ceil(samples.length / chunkSize));
+    // 预处理 + 静音点分段（≤14 秒/段）带进度；短语音一段完成
+    const segments = segmentSamples(preprocessSamples(samples))
+      .filter((seg) => segmentRms(seg) > 0.002);
+    const total = Math.max(1, segments.length);
     const parts = [];
-    for (let i = 0; i < total; i += 1) {
+    for (let i = 0; i < segments.length; i += 1) {
       const stream = recognizer.createStream();
-      stream.acceptWaveform({ sampleRate: 16000, samples: samples.subarray(i * chunkSize, (i + 1) * chunkSize) });
+      stream.acceptWaveform({ sampleRate: 16000, samples: segments[i] });
       recognizer.decode(stream);
       const result = recognizer.getResult(stream);
       const part = String(result?.text || '').replace(/<\|[^|]*\|>/g, '').trim();
@@ -350,5 +466,5 @@ module.exports = {
   warmup,
   pingService,
   status,
-  _internals: { decodeWav, modelReady }
+  _internals: { decodeWav, modelReady, preprocessSamples, segmentSamples, encodeWav16k }
 };

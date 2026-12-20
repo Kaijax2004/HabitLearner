@@ -77,11 +77,27 @@ function rulePolish(input) {
   return text;
 }
 
+// 热词：转写同音误识高频词，润色时按上下文纠回（v1.9.12 准确率）
+const HOTWORD_HINT = '常见词纠正：习知（软件名）、小安（AI助手名）、复盘、打卡、收集箱、作战台、番茄钟、白噪音、热更新、部署、账号、登录。同音字按上下文选最合理的，如「在/再、的/得/地、做/作、已/以、记/纪」；数字时间写规范（如三点半→3点半、百分之五十→50%）；英文术语保留原文。';
 const SCENE_PROMPTS = {
-  memo: '把口述整理成精简成文：去语气词口头禅重复废话，纠同音错字，补标点，长文分段；保留全部事实数字时间，不加新信息；只输出整理后文字。',
-  chat: '把语音转写整理成自然口语：只去语气词和重复，纠同音错字，补标点；保留语气、称呼和原意，不精简不书面化；只输出整理后文字。',
-  note: '把口述整理成结构化笔记：去语气词重复废话，纠同音错字；提炼要点分条列出，保留全部事实数字时间，不加新信息；只输出笔记正文。'
+  memo: `把口述整理成精简成文：去语气词口头禅重复废话，纠同音错字，补标点，长文分段；保留全部事实数字时间，不加新信息；${HOTWORD_HINT}只输出整理后文字。`,
+  chat: `把语音转写整理成自然口语：只去语气词和重复，纠同音错字，补标点；保留语气、称呼和原意，不精简不书面化；${HOTWORD_HINT}只输出整理后文字。`,
+  note: `把口述整理成结构化笔记：去语气词重复废话，纠同音错字；提炼要点分条列出，保留全部事实数字时间，不加新信息；${HOTWORD_HINT}只输出笔记正文。`
 };
+// AI 润色后确定性兜底纠错：小模型偶尔漏纠的热词/同音，规则再过一遍
+const POST_FIXES = [
+  [/(习之|席知|西知)(?=软件|App|APP|app|里|的|上|中)/g, '习知'],
+  [/(小按|晓安|小俺)(?=帮|说|提醒|助手|，|。)/g, '小安'],
+  [/白噪声/g, '白噪音'], [/番茄中/g, '番茄钟'], [/收集相/g, '收集箱'],
+  [/作战抬/g, '作战台'], [/热更心/g, '热更新']
+];
+function postFix(text) {
+  let out = String(text || '');
+  for (const [pattern, replacement] of [...HOMOPHONE_FIXES, ...POST_FIXES]) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
 const AI_POLISH_PROMPT = SCENE_PROMPTS.memo;
 
 // 润色结果缓存：相同口述重复出现（私聊转文字、重试）直接命中，省一次小模型推理
@@ -206,7 +222,7 @@ async function polishTranscript(userId, rawText, mode = 'rule', scene = 'memo', 
     const cached = cacheGet(`${scene}:${raw}`);
     if (cached) return { text: cached, rawText: raw, polishedText: cached, polishMode: 'self-llm-cache' };
     try {
-      const polished = await selfHostedPolish(raw, scene, onDelta);
+      const polished = postFix(await selfHostedPolish(raw, scene, onDelta));
       cacheSet(`${scene}:${raw}`, polished);
       return { text: polished, rawText: raw, polishedText: polished, polishMode: 'self-llm' };
     } catch {
@@ -215,7 +231,7 @@ async function polishTranscript(userId, rawText, mode = 'rule', scene = 'memo', 
   }
   if (mode === 'ai') {
     try {
-      const polished = await aiPolish(userId, raw);
+      const polished = postFix(await aiPolish(userId, raw));
       return { text: polished, rawText: raw, polishedText: polished, polishMode: 'ai' };
     } catch {
       // AI 润色失败（未配 BYOK/上游故障）回退规则结果，不阻断转写
