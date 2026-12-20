@@ -6,6 +6,7 @@
 const { resolveActiveProvider } = require('./workspaceAiProviders');
 const { transcribeSelfHosted } = require('./selfHostedAsr');
 const { polishTranscript, warmupPolish } = require('./voicePolish');
+const { correctHotwords } = require('./voiceHotwords');
 const { safeFetch } = require('./ssrf');
 // safeFetch 透传 options 给 global fetch，body 为 FormData 可直接用；
 // 同时保留 DNS 校验 + 重定向逐跳校验，防 SSRF（与聊天接口同一通道）。
@@ -146,6 +147,8 @@ async function transcribeAudio(userId, audio, onStage, scene = 'memo') {
   } else {
     result = { ...(await transcribeSelfHosted(audio, (done, total) => stage('transcribing', { done, total }))), source: 'self-hosted' };
   }
+  // 热词纠错先行：AI 专名音译误识纠回原文，上屏即正确（v1.9.15）
+  result = { ...result, text: correctHotwords(result.text) };
   // 转写一完成先把原文推给前端上屏，润色再逐字替换，用户不用干等整段
   stage('transcribed', { rawText: result.text });
   stage('polishing', { mode: prefs.polish });
