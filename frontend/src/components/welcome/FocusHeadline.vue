@@ -57,7 +57,7 @@ onBeforeUnmount(stopCycle)
   position: relative;
   display: inline-block;
   padding: 0.04em 0.1em;
-  transition: opacity 420ms ease-in-out, color 420ms ease-in-out;
+  transition: opacity var(--motion-slow) ease-in-out, color var(--motion-slow) ease-in-out;
 }
 .fh-word.dimmed { opacity: 0.36; }
 .fh-corner {
@@ -65,7 +65,7 @@ onBeforeUnmount(stopCycle)
   width: 0.22em;
   height: 0.22em;
   opacity: 0;
-  transition: opacity 420ms ease-in-out;
+  transition: opacity var(--motion-slow) ease-in-out;
   pointer-events: none;
 }
 .fh-corner.tl { top: -0.04em; left: -0.02em; border-top: 2px solid var(--w-gold); border-left: 2px solid var(--w-gold); }

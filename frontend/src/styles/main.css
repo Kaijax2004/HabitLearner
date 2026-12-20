@@ -43,7 +43,16 @@
     --shadow-2: 0 1px 3px rgb(41 37 32 / .06), 0 4px 12px rgb(41 37 32 / .05);
     --shadow-3: 0 2px 6px rgb(41 37 32 / .06), 0 12px 28px rgb(41 37 32 / .08);
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    --duration-fast: 150ms; --duration-normal: 240ms;
+    --duration-fast: 150ms; --duration-normal: 220ms;
+    /* Impeccable 收口（2026-12-20）：动效三档 / 圆角四档 / 硬编码色收编 */
+    --motion-fast: 150ms; --motion-base: 220ms; --motion-slow: 320ms;
+    --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
+    --ink: #18181b; --ink-soft: #5f5a52; --copper: #7a5f3d; --copper-soft: #8f7350;
+    --copper-light: #c9a877; --paper: #faf7f1; --paper-warm: #f7f2ea; --paper-white: #fafafa;
+    --paper-line: #e5e0d5; --sand: #ddd6c4; --white: #ffffff;
+    --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0; --slate-400: #94a3b8;
+    --slate-500: #64748b; --slate-700: #334155; --slate-800: #1e293b; --slate-900: #0f172a;
+    --zinc-100: #f4f4f5; --zinc-500: #71717a; --gray-500: #6b7280;
     /* Legacy workbench aliases */
     --workbench-page: #f7f6f3;
     --workbench-surface-alpha: 0.88;
@@ -100,13 +109,24 @@
   ::selection {
     @apply bg-zinc-900/10 text-zinc-950 dark:bg-white/15 dark:text-white;
   }
-  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 4px; }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: var(--radius-sm); }
   /* Lucide 式线性图标：统一描边/圆头，不引入图标库 */
   button svg[stroke="currentColor"], a svg[stroke="currentColor"] {
     stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
   }
   button, [role="button"], summary { -webkit-tap-highlight-color: transparent; }
   button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+  /* 状态反馈（Impeccable polish）：按压即时反馈 + 骨架屏替代转圈 */
+  button:not(:disabled):active, [role="button"]:active { transform: scale(0.98); }
+  .skeleton { position: relative; overflow: hidden; background: var(--muted, #eee); border-radius: var(--radius-md); }
+  .skeleton::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+    animation: skeleton-sweep 1.4s var(--ease-out) infinite; }
+  @keyframes skeleton-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after { animation: none; }
+    button:not(:disabled):active, [role="button"]:active { transform: none; }
+  }
   /* 触控设备：主要控件至少 44px 高，小白不易误触（桌面密排工具栏不受影响） */
   @media (pointer: coarse) {
     button, [role="button"], input:not([type="checkbox"]):not([type="radio"]),
@@ -499,19 +519,19 @@
 
 @layer utilities {
   .animate-fade-in {
-    animation: fadeIn 200ms ease-out;
+    animation: fadeIn var(--motion-base) ease-out;
   }
 
   .animate-slide-up {
-    animation: slideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: slideUp var(--motion-base) var(--ease-out);
   }
 
   .animate-scale-in {
-    animation: scaleIn 180ms ease-out;
+    animation: scaleIn var(--motion-base) ease-out;
   }
 
   .animate-bounce-gentle {
-    animation: scaleIn 240ms ease-out;
+    animation: scaleIn var(--motion-base) ease-out;
   }
 
   .text-surface-muted {
@@ -583,9 +603,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
+    animation: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }

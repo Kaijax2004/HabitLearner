@@ -1682,7 +1682,7 @@ onBeforeUnmount(() => {
   font-size: 0.72rem;
   font-weight: 800;
   white-space: nowrap;
-  box-shadow: 0 16px 36px rgba(24, 24, 27, 0.12);
+  box-shadow: var(--shadow-3);
 }
 
 .workspace-pet-panel {
@@ -1697,7 +1697,7 @@ onBeforeUnmount(() => {
   border-radius: calc(var(--workbench-radius) * 1.1);
   background: var(--workbench-surface);
   padding: 0;
-  box-shadow: 0 24px 70px rgba(24, 24, 27, 0.14);
+  box-shadow: var(--shadow-3);
   backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(130%);
   -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(130%);
   overflow: hidden;
@@ -1800,7 +1800,7 @@ onBeforeUnmount(() => {
   color: var(--workbench-text);
   font-size: 0.72rem;
   font-weight: 820;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, background var(--motion-base) ease, color var(--motion-base) ease;
 }
 
 .workspace-pet-close {
@@ -1833,7 +1833,7 @@ onBeforeUnmount(() => {
   padding: 0.72rem 0.82rem;
   background: var(--workbench-surface-muted);
   color: var(--workbench-text);
-  box-shadow: 0 8px 22px rgba(24, 24, 27, 0.035);
+  box-shadow: var(--shadow-3);
 }
 
 .workspace-pet-message--user {
@@ -1896,7 +1896,7 @@ onBeforeUnmount(() => {
   border-radius: calc(var(--workbench-radius) * 0.78);
   background: var(--workbench-surface-muted);
   padding: 0.76rem;
-  box-shadow: 0 10px 22px rgba(24, 24, 27, 0.035);
+  box-shadow: var(--shadow-3);
 }
 
 .workspace-pet-flow-kicker {
@@ -1954,7 +1954,7 @@ onBeforeUnmount(() => {
 .workspace-pet-suggestion {
   display: grid;
   gap: 0.18rem;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 0.58rem 0.7rem;
   text-align: left;
   background: rgba(255, 255, 255, 0.54);
@@ -1982,7 +1982,7 @@ onBeforeUnmount(() => {
   gap: 0.14rem;
   margin: 0.18rem 0;
   padding: 0.42rem 0.5rem;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(24, 24, 27, 0.04);
 }
 
@@ -2025,7 +2025,7 @@ onBeforeUnmount(() => {
   border-radius: calc(var(--workbench-radius) * 0.82);
   background: var(--workbench-surface-muted);
   padding: 0.62rem;
-  box-shadow: 0 10px 22px rgba(24, 24, 27, 0.035);
+  box-shadow: var(--shadow-3);
 }
 
 .workspace-pet-input {
@@ -2159,7 +2159,7 @@ onBeforeUnmount(() => {
 :global(.dark) .workspace-pet-panel {
   border-color: var(--workbench-border);
   background: var(--workbench-surface);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--shadow-3);
 }
 
 :global(.dark) .workspace-pet-panel-header,
@@ -2255,7 +2255,7 @@ onBeforeUnmount(() => {
   }
 }
 
-.workspace-pet-source-label { font-style: normal; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(24,24,27,.08); margin-left: 6px; }
+.workspace-pet-source-label { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: rgba(24,24,27,.08); margin-left: 6px; }
 .workspace-pet-citations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .workspace-pet-citations button { font-size: 11px; border: 1px solid rgba(24,24,27,.16); background: transparent; border-radius: 999px; padding: 2px 8px; cursor: pointer; }
 .workspace-pet-action-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 2px; }
@@ -2263,6 +2263,6 @@ onBeforeUnmount(() => {
 .workspace-pet-action-bar button:disabled { opacity: .5; }
 .workspace-pet-plan-flow { display: grid; gap: 8px; padding: 10px 0; }
 .workspace-pet-plan-field { display: grid; gap: 3px; font-size: 12px; font-weight: 600; }
-.workspace-pet-plan-field input { border: 1px solid rgba(24,24,27,.2); border-radius: 10px; padding: 7px 10px; font-size: 13px; background: rgba(255,255,255,.85); }
+.workspace-pet-plan-field input { border: 1px solid rgba(24,24,27,.2); border-radius: var(--radius-md); padding: 7px 10px; font-size: 13px; background: rgba(255,255,255,.85); }
 </style>
 

@@ -83,17 +83,17 @@ const onCardState = ({ empty, error }) => { showDemo.value = empty || error }
 
 <style scoped>
 .weekly-page {
---wp-bg: #f7f2ea; --wp-ink: #18181b; --wp-muted: #5f5a52; --wp-line: rgba(24,24,27,.14);
+--wp-bg: var(--paper-warm); --wp-ink: var(--ink); --wp-muted: var(--ink-soft); --wp-line: rgba(24,24,27,.14);
 min-height: 100vh; background: var(--wp-bg); color: var(--wp-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
-:global(.dark).weekly-page { --wp-bg: #0c0c0e; --wp-ink: #fafafa; --wp-muted: #b8b4ac; --wp-line: rgba(255,255,255,.16);}
+:global(.dark).weekly-page { --wp-bg: #0c0c0e; --wp-ink: var(--paper-white); --wp-muted: #b8b4ac; --wp-line: rgba(255,255,255,.16);}
 .wp-nav { display: flex; justify-content: space-between; align-items: center;
 padding: 16px clamp(20px, 5vw, 48px); border-bottom: 1px solid var(--wp-line);}
 .wp-brand { display: flex; gap: 10px; align-items: center; color: inherit; text-decoration: none;}
 .wp-brand span:last-child { display: grid; line-height: 1.1;}
-.wp-brand small { font-size: 10px; letter-spacing:.22em; text-transform: uppercase; color: var(--wp-muted);}
-.wp-brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #18181b; color: #fff; overflow: hidden;}
+.wp-brand small { font-size: 11px; letter-spacing:.22em; text-transform: uppercase; color: var(--wp-muted);}
+.wp-brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--ink); color: var(--white); overflow: hidden;}
 .wp-back { color: var(--wp-muted); background: none; border: 0; cursor: pointer; font: inherit; text-decoration: none; font-weight: 600; font-size: 15px; min-height: 44px; min-width: 44px; padding: 0 8px; display: inline-flex; align-items: center; touch-action: manipulation;}
 .wp-main { max-width: 760px; margin: 0 auto; padding: clamp(36px, 6vw, 64px) clamp(20px, 5vw, 40px) 80px; display: grid; gap: 8px;}
 .wp-eyebrow { font-size: 12px; font-weight: 700; letter-spacing:.22em; text-transform: uppercase; color: var(--wp-muted); margin: 0;}
@@ -110,7 +110,7 @@ border: 1px solid var(--wp-line); color: var(--wp-ink); font-weight: 700; text-d
 .wp-adjust h2 { font-size: 20px; margin: 0; }
 .wp-adjust p { color: var(--wp-muted); line-height: 1.8; margin: 0; }
 .wp-adjust form { display: grid; gap: 10px; }
-.wp-adjust input { border: 1px solid var(--wp-line); border-radius: 12px; padding: 12px 14px; font-size: 15px; background: transparent; color: var(--wp-ink); }
+.wp-adjust input { border: 1px solid var(--wp-line); border-radius: var(--radius-md); padding: 12px 14px; font-size: 15px; background: transparent; color: var(--wp-ink); }
 .wp-adjust button { min-height: 44px; border-radius: 999px; border: 1px solid var(--wp-ink); background: var(--wp-ink); color: var(--wp-bg); font-weight: 700; cursor: pointer; }
 .wp-adjust button:disabled { opacity: .5; }
 </style>

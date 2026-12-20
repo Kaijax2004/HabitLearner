@@ -234,7 +234,7 @@ watch(() => props.accepted, (value) => {
   justify-content: center;
   margin-top: 2px;
   border: 1px solid rgba(113, 113, 122, 0.42);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.9);
 }
 
@@ -247,7 +247,7 @@ watch(() => props.accepted, (value) => {
   width: 13px;
   height: 13px;
   fill: none;
-  stroke: #fff;
+  stroke: var(--white);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 3;
@@ -271,9 +271,9 @@ watch(() => props.accepted, (value) => {
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   border: 1px solid rgba(24, 24, 27, 0.12);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 252, 247, 0.98);
-  box-shadow: 0 30px 90px rgba(24, 24, 27, 0.24);
+  box-shadow: var(--shadow-3);
 }
 
 .terms-consent__header,
@@ -347,7 +347,7 @@ watch(() => props.accepted, (value) => {
 
 .terms-consent__effective,
 .terms-consent__bottom {
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(245, 245, 244, 0.88);
   padding: 12px 14px;
   color: rgb(82, 82, 91);
@@ -452,7 +452,7 @@ watch(() => props.accepted, (value) => {
   .terms-consent__modal {
     width: 100%;
     max-height: 88vh;
-    border-radius: 24px;
+    border-radius: var(--radius-xl);
   }
 
   .terms-consent__footer {

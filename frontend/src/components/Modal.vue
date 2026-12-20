@@ -155,7 +155,7 @@ const handleBackdropClick = () => {
 <style scoped>
 .modal-enter-active,
 .modal-leave-active {
-  transition: all 0.3s ease;
+  transition: all var(--motion-slow) ease;
 }
 
 .modal-enter-from,

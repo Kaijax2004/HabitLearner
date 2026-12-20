@@ -509,7 +509,7 @@ const guideSections = [
 }
 
 .guide-nav a {
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   color: var(--workbench-text-muted);
   font-size: 0.78rem;
   font-weight: 700;
@@ -737,7 +737,7 @@ const guideSections = [
   }
 
   .guide-hero {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 1rem;
   }
 
@@ -752,7 +752,7 @@ const guideSections = [
   }
 
   .guide-section {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 1rem;
   }
 

@@ -726,9 +726,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .text-selection-toolbar {
   border: 1px solid rgba(228, 228, 231, 0.92);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-3);
   backdrop-filter: blur(18px);
   padding: 0.35rem;
 }
@@ -736,7 +736,7 @@ onBeforeUnmount(() => {
 .dark .text-selection-toolbar {
   border-color: rgba(63, 63, 70, 0.92);
   background: rgba(9, 9, 11, 0.84);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow-3);
 }
 
 .toolbar-btn {
@@ -746,14 +746,14 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: rgb(82 82 91);
   font-size: 0.875rem;
   font-weight: 600;
   padding: 0 0.7rem;
   white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
 .toolbar-btn:hover {
@@ -764,7 +764,7 @@ onBeforeUnmount(() => {
 .toolbar-btn-active {
   border-color: rgba(24, 24, 27, 0.08);
   background: rgba(24, 24, 27, 0.92);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-3);
   color: white;
 }
 
@@ -780,7 +780,7 @@ onBeforeUnmount(() => {
 
 .dark .toolbar-btn-active {
   border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-3);
 }
 
 .text-editor {

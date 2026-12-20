@@ -601,7 +601,7 @@ const onBlur = () => { isFocused.value = false; if (!linkEditing.value) toolbar.
 .notion-todo-row .notion-editable { flex: 1; min-width: 0; }
 .notion-checkbox {
   flex-shrink: 0; width: 18px; height: 18px; margin-top: 5px;
-  border: 1.5px solid rgb(161 161 170); border-radius: 4px; background: transparent;
+  border: 1.5px solid rgb(161 161 170); border-radius: var(--radius-sm); background: transparent;
   display: grid; place-items: center; cursor: pointer; padding: 0;
 }
 .notion-checkbox.done { background: rgb(37 99 235); border-color: rgb(37 99 235); }
@@ -610,7 +610,7 @@ const onBlur = () => { isFocused.value = false; if (!linkEditing.value) toolbar.
 .notion-quote { border-left: 3px solid currentColor; padding-left: 14px; margin: 4px 0; }
 .notion-callout {
   display: flex; gap: 10px; align-items: flex-start;
-  background: rgba(244, 244, 245, 0.9); border-radius: 8px; padding: 12px 14px; margin: 4px 0;
+  background: rgba(244, 244, 245, 0.9); border-radius: var(--radius-sm); padding: 12px 14px; margin: 4px 0;
 }
 .dark .notion-callout { background: rgba(39, 39, 42, 0.7); }
 .notion-callout .notion-editable { flex: 1; min-width: 0; padding: 0; }
@@ -618,23 +618,23 @@ const onBlur = () => { isFocused.value = false; if (!linkEditing.value) toolbar.
 .notion-list-marker { flex-shrink: 0; width: 24px; text-align: center; font-size: 16px; line-height: 1.5; padding-top: 3px; }
 .notion-list-item { flex: 1; min-width: 0; }
 .notion-editable :deep(code) {
-  background: rgba(228, 228, 231, 0.7); border-radius: 4px; padding: 0.1em 0.35em;
+  background: rgba(228, 228, 231, 0.7); border-radius: var(--radius-sm); padding: 0.1em 0.35em;
   font-size: 0.9em; color: rgb(220 38 38);
 }
 .dark .notion-editable :deep(code) { background: rgba(63, 63, 70, 0.8); color: rgb(252 165 165); }
 .notion-editable :deep(a) { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .notion-toolbar {
   position: absolute; z-index: 40; display: flex; gap: 2px;
-  background: rgb(24 24 27); border-radius: 8px; padding: 4px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  background: rgb(24 24 27); border-radius: var(--radius-sm); padding: 4px;
+  box-shadow: var(--shadow-3);
 }
 .notion-toolbar button {
   border: 0; background: transparent; color: white; font-size: 13px;
-  padding: 4px 8px; border-radius: 5px; cursor: pointer;
+  padding: 4px 8px; border-radius: var(--radius-sm); cursor: pointer;
 }
 .notion-toolbar button:hover { background: rgba(255,255,255,0.15); }
 .notion-link-input {
-  width: 200px; border: 0; outline: none; border-radius: 5px;
+  width: 200px; border: 0; outline: none; border-radius: var(--radius-sm);
   background: rgba(255,255,255,0.12); color: white; font-size: 13px; padding: 4px 8px;
 }
 .notion-link-input::placeholder { color: rgba(255,255,255,0.45); }

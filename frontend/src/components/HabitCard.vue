@@ -467,7 +467,7 @@ const handleCompleteWithoutComment = async () => {
 <style scoped>
 .complete-enter-active,
 .complete-leave-active {
-  transition: all 0.3s ease;
+  transition: all var(--motion-slow) ease;
 }
 
 .complete-enter-from,

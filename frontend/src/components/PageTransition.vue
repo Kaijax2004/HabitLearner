@@ -19,7 +19,7 @@ onMounted(() => {
 
 <style scoped>
 .page-transition {
-  animation: pageEnter 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: pageEnter 0.6s var(--ease-out);
 }
 
 @keyframes pageEnter {

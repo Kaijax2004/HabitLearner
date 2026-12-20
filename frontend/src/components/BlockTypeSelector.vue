@@ -133,9 +133,9 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
   max-height: min(76vh, 46rem);
   overflow: hidden;
   border: 1px solid rgba(212, 212, 216, 0.86);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 34px 90px rgba(24, 24, 27, 0.18);
+  box-shadow: var(--shadow-3);
   display: flex;
   flex-direction: column;
 }
@@ -208,10 +208,10 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
   gap: 0.8rem;
   min-height: 4.6rem;
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.8);
   padding: 0.78rem;
-  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 
 .block-selector-item:hover {
@@ -226,7 +226,7 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
   width: 2.55rem;
   height: 2.55rem;
   flex-shrink: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgb(24, 24, 27);
   color: white;
   font-size: 0.68rem;
@@ -262,7 +262,7 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
 .dark .block-selector-panel {
   border-color: rgba(63, 63, 70, 0.86);
   background: rgba(9, 9, 11, 0.96);
-  box-shadow: 0 34px 90px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .block-selector-header h3,
@@ -297,7 +297,7 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
 
 .block-selector-enter-active,
 .block-selector-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .block-selector-enter-from,

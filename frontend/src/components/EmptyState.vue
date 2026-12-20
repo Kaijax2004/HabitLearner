@@ -39,7 +39,7 @@ defineEmits(['primary', 'secondary'])
 
 <style scoped>
 .empty-state { display: grid; justify-items: center; gap: 10px; text-align: center;
-  border: 1px dashed var(--workbench-border, rgba(127,127,127,.4)); border-radius: 20px;
+  border: 1px dashed var(--workbench-border, rgba(127,127,127,.4)); border-radius: var(--radius-lg);
   padding: 28px 22px; color: var(--workbench-text, inherit); }
 .empty-state-mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px;
   border: 1px solid var(--workbench-border, rgba(127,127,127,.4)); font-size: 20px; opacity: .75; }
@@ -55,8 +55,8 @@ defineEmits(['primary', 'secondary'])
   border-radius: 999px; border: 1px solid var(--workbench-border, rgba(127,127,127,.4));
   background: transparent; color: inherit; font-weight: 700; font-size: 14px;
   text-decoration: none; cursor: pointer; }
-.empty-state.is-compact { padding: 18px 16px; gap: 7px; border-radius: 16px; }
+.empty-state.is-compact { padding: 18px 16px; gap: 7px; border-radius: var(--radius-lg); }
 .empty-state.is-compact .empty-state-mark { width: 36px; height: 36px; font-size: 16px; }
 .empty-state.is-compact h3 { font-size: 15px; }
-.empty-state-btn.is-primary { background: var(--workbench-text, #18181b); color: var(--workbench-page, #faf7f1); border-color: transparent; }
+.empty-state-btn.is-primary { background: var(--workbench-text, var(--ink)); color: var(--workbench-page, var(--paper)); border-color: transparent; }
 </style>

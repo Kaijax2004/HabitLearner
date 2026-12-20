@@ -110,9 +110,9 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
   min-width: 0;
   align-content: center;
   gap: 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--workbench-accent, #8f7350) 38%, var(--workbench-border));
+  border: 1px solid color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 38%, var(--workbench-border));
   border-radius: calc(var(--workbench-radius) - 0.25rem);
-  background: color-mix(in srgb, var(--workbench-accent, #8f7350) 9%, var(--workbench-surface));
+  background: color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 9%, var(--workbench-surface));
   padding: 1.15rem 1.25rem;
 }
 
@@ -176,7 +176,7 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
   background: var(--workbench-surface-muted);
   padding: 0.8rem;
   text-align: left;
-  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+  transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 
 .dashboard-priority-chip:hover {
@@ -186,7 +186,7 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
 
 .dashboard-priority-chip.is-selected {
   border-color: color-mix(in srgb, var(--workbench-text) 55%, var(--workbench-border));
-  background: color-mix(in srgb, var(--workbench-surface) 84%, var(--workbench-accent, #8f7350));
+  background: color-mix(in srgb, var(--workbench-surface) 84%, var(--workbench-accent, var(--copper-soft)));
 }
 
 .dashboard-priority-chip span {

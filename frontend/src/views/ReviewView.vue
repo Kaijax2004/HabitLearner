@@ -555,7 +555,7 @@ onBeforeUnmount(() => {
   color: rgb(82, 82, 91);
   font-size: 0.8125rem;
   font-weight: 800;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, background var(--motion-base) ease, color var(--motion-base) ease;
 }
 
 .review-mode-button:hover {
@@ -587,7 +587,7 @@ onBeforeUnmount(() => {
   color: rgb(24, 24, 27);
   font-size: 0.875rem;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) ease, background var(--motion-base) ease;
 }
 
 .review-input {
@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
   color: white;
   font-size: 0.875rem;
   font-weight: 700;
-  transition: transform 0.18s ease, opacity 0.18s ease;
+  transition: transform var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .review-input:disabled,

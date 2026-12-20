@@ -119,13 +119,13 @@ defineExpose({ show })
 
 <style scoped>
 .gs-mask{position:fixed;inset:0;z-index:1200;background:rgba(20,18,14,.45);display:flex;justify-content:center;align-items:flex-start;padding:8vh 16px 16px}
-.gs-panel{width:min(640px,100%);max-height:80vh;overflow:auto;background:var(--surface,#fff);color:inherit;border-radius:18px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.gs-panel{width:min(640px,100%);max-height:80vh;overflow:auto;background:var(--surface,var(--white));color:inherit;border-radius:var(--radius-lg);padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
 .gs-head{display:flex;gap:10px}
-.gs-head input{flex:1;padding:12px 14px;border-radius:12px;border:1px solid rgba(120,113,100,.35);font-size:16px;background:transparent;color:inherit}
-.gs-close{padding:0 14px;border-radius:12px;border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;cursor:pointer}
+.gs-head input{flex:1;padding:12px 14px;border-radius:var(--radius-md);border:1px solid rgba(120,113,100,.35);font-size:16px;background:transparent;color:inherit}
+.gs-close{padding:0 14px;border-radius:var(--radius-md);border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;cursor:pointer}
 .gs-hint{opacity:.65;font-size:14px;margin:16px 2px}
 .gs-group h3{font-size:13px;opacity:.6;margin:16px 2px 8px}
-.gs-item{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:0;background:transparent;color:inherit;cursor:pointer}
+.gs-item{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:var(--radius-md);border:0;background:transparent;color:inherit;cursor:pointer}
 .gs-item:hover{background:rgba(150,130,90,.12)}
 .gs-item strong{display:block;font-size:15px}
 .gs-item span{display:block;font-size:13px;opacity:.7;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

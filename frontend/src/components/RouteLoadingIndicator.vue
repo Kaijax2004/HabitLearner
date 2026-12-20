@@ -49,8 +49,8 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   height: 100%;
   width: 42%;
   border-radius: 999px;
-  background: var(--workbench-accent, #8f7350);
-  animation: route-line 1.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  background: var(--workbench-accent, var(--copper-soft));
+  animation: route-line 1.1s var(--ease-out) infinite;
 }
 
 .route-loading-veil {
@@ -75,7 +75,7 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   align-items: center;
   gap: 0.85rem;
   transform: translateY(-4vh);
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 .route-loading-orbit {
@@ -90,7 +90,7 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--workbench-accent, #8f7350) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 28%, transparent);
 }
 
 .route-loading-satellite {
@@ -108,14 +108,14 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   height: 5px;
   margin-left: -2.5px;
   border-radius: 999px;
-  background: var(--workbench-accent, #8f7350);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--workbench-accent, #8f7350) 55%, transparent);
+  background: var(--workbench-accent, var(--copper-soft));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 55%, transparent);
 }
 
 .route-loading-mark {
   width: 34px;
   height: 34px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   animation: route-mark 1.8s ease-in-out infinite;
 }
 
@@ -128,20 +128,20 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
 .route-loading-name {
   font-size: 1rem;
   font-weight: 700;
-  color: var(--workbench-text, #18181b);
+  color: var(--workbench-text, var(--ink));
 }
 
 .route-loading-sub {
   font-size: 0.72rem;
   font-weight: 500;
-  color: color-mix(in srgb, var(--workbench-text, #18181b) 52%, transparent);
+  color: color-mix(in srgb, var(--workbench-text, var(--ink)) 52%, transparent);
 }
 
 .route-loading-text {
   margin: 0;
   font-size: 0.78rem;
   font-weight: 500;
-  color: color-mix(in srgb, var(--workbench-text, #18181b) 68%, transparent);
+  color: color-mix(in srgb, var(--workbench-text, var(--ink)) 68%, transparent);
 }
 
 .route-loading-bar {
@@ -157,13 +157,13 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   height: 100%;
   width: 36%;
   border-radius: 999px;
-  background: var(--workbench-accent, #8f7350);
-  animation: route-bar 1.2s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  background: var(--workbench-accent, var(--copper-soft));
+  animation: route-bar 1.2s var(--ease-out) infinite;
 }
 
 .route-progress-enter-active,
 .route-progress-leave-active {
-  transition: opacity 160ms ease;
+  transition: opacity var(--motion-fast) ease;
 }
 
 .route-progress-enter-from,
@@ -172,11 +172,11 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
 }
 
 .route-veil-enter-active {
-  transition: opacity 220ms ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .route-veil-leave-active {
-  transition: opacity 180ms ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .route-veil-enter-from,

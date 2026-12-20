@@ -87,7 +87,7 @@ defineEmits(['close', 'create', 'toggle-select-all', 'delete-selected', 'toggle-
   color: rgb(39 39 42);
   font-size: 0.8125rem;
   font-weight: 700;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, background var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .habit-manager-action:hover:not(:disabled),
@@ -129,23 +129,23 @@ defineEmits(['close', 'create', 'toggle-select-all', 'delete-selected', 'toggle-
   align-items: center;
   gap: 0.85rem;
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.84);
   padding: 0.9rem 1rem;
-  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color var(--motion-base) ease, background var(--motion-base) ease, transform var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 
 .habit-manager-row:hover {
   transform: translateY(-1px);
   border-color: rgba(113, 113, 122, 0.72);
   background: white;
-  box-shadow: 0 12px 28px rgba(24, 24, 27, 0.06);
+  box-shadow: var(--shadow-3);
 }
 
 .habit-manager-row.is-selected {
   border-color: rgb(24 24 27);
   background: white;
-  box-shadow: 0 16px 36px rgba(24, 24, 27, 0.08);
+  box-shadow: var(--shadow-3);
 }
 
 .habit-manager-checkbox {

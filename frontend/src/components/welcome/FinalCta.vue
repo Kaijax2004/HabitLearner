@@ -49,11 +49,11 @@ defineEmits(['update:goal', 'submit'])
   margin: 24px auto 72px;
   width: calc(100% - clamp(40px, 10vw, 112px));
   padding: clamp(56px, 8vw, 96px) clamp(24px, 5vw, 64px) clamp(64px, 8vw, 104px);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background:
     radial-gradient(rgba(250,247,241,.13) 1.1px, transparent 1.2px) 0 0 / 30px 30px,
-    #18181b;
-  color: #faf7f1;
+    var(--ink);
+  color: var(--paper);
   text-align: center;
 }
 .fc-orbit {
@@ -118,9 +118,9 @@ defineEmits(['update:goal', 'submit'])
   border: 1px solid rgba(250,247,241,.28);
   border-radius: 999px;
   background: rgba(250,247,241,.96);
-  box-shadow: 0 18px 44px rgba(0,0,0,.32);
+  box-shadow: var(--shadow-3);
 }
-.fc-form:focus-within { outline: 2px solid #c9a877; outline-offset: 3px; }
+.fc-form:focus-within { outline: 2px solid var(--copper-light); outline-offset: 3px; }
 .fc-form input {
   flex: 1 1 auto;
   min-width: 0;
@@ -129,7 +129,7 @@ defineEmits(['update:goal', 'submit'])
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #18181b;
+  color: var(--ink);
   font-size: 16px;
 }
 .fc-form input::placeholder { color: #6b665c; }
@@ -140,18 +140,18 @@ defineEmits(['update:goal', 'submit'])
   padding: 13px 28px;
   border: 0;
   border-radius: 999px;
-  background: #18181b;
-  color: #faf7f1;
+  background: var(--ink);
+  color: var(--paper);
   font: inherit;
   font-size: 16px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition: opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 .fc-btn:hover { opacity: .88; }
 .fc-btn:active { transform: scale(.98); }
-.fc-btn:focus-visible { outline: 2px solid #c9a877; outline-offset: 2px; }
+.fc-btn:focus-visible { outline: 2px solid var(--copper-light); outline-offset: 2px; }
 .fc-note {
   margin: 20px 0 0;
   font-size: 13px;
@@ -174,13 +174,13 @@ defineEmits(['update:goal', 'submit'])
   text-decoration: underline;
   text-underline-offset: 5px;
   text-decoration-color: rgba(201,168,119,.55);
-  transition: opacity 150ms ease;
+  transition: opacity var(--motion-fast) ease;
 }
 .fc-secondary a:hover { opacity: .75; }
-.fc-secondary a:focus-visible { outline: 2px solid #c9a877; outline-offset: 2px; }
+.fc-secondary a:focus-visible { outline: 2px solid var(--copper-light); outline-offset: 2px; }
 .fc-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 640px) {
-  .fc-form { flex-direction: column; align-items: stretch; border-radius: 26px; padding: 8px; }
+  .fc-form { flex-direction: column; align-items: stretch; border-radius: var(--radius-xl); padding: 8px; }
   .fc-form input { text-align: center; }
   .fc-btn { width: 100%; }
 }

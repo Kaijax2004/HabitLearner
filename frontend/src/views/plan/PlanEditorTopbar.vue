@@ -174,7 +174,7 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
   overflow: hidden;
   border: 0;
   background: transparent;
-  color: var(--workbench-text, #18181b);
+  color: var(--workbench-text, var(--ink));
   padding: 0;
   font-size: clamp(1.9rem, 4vw, 2.6rem);
   font-weight: 750;
@@ -194,7 +194,7 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
 }
 
 .plan-meta-field > span {
-  color: #71717a;
+  color: var(--zinc-500);
   font-size: 0.67rem;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -206,7 +206,7 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
   width: 100%;
   min-width: 0;
   border: 1px solid #e4e4e7;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.76);
   color: #27272a;
   padding: 0.7rem 0.8rem;
@@ -218,7 +218,7 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
 .dark .plan-meta-field input {
   border-color: #3f3f46;
   background: rgba(24, 24, 27, 0.76);
-  color: #f4f4f5;
+  color: var(--zinc-100);
 }
 
 .plan-meta-type-row {
@@ -234,14 +234,14 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
 .plan-properties { display: grid; gap: 2px; max-width: 560px; }
 .plan-property {
   display: grid; grid-template-columns: 96px minmax(0,1fr); align-items: center; gap: 12px;
-  padding: 3px 6px 3px 0; border-radius: 6px;
+  padding: 3px 6px 3px 0; border-radius: var(--radius-sm);
 }
 .plan-property:hover { background: rgba(244,244,245,.8); }
 .dark .plan-property:hover { background: rgba(39,39,42,.6); }
 .plan-property > span { color: var(--workbench-text-muted); font-size: 13px; }
 .plan-property select, .plan-property input {
   border: 0; background: transparent; color: inherit; font-size: 14px;
-  padding: 4px 6px; border-radius: 6px; outline: none; width: 100%; min-width: 0;
+  padding: 4px 6px; border-radius: var(--radius-sm); outline: none; width: 100%; min-width: 0;
 }
 .plan-property select:hover, .plan-property input:hover { background: rgba(228,228,231,.6); }
 .dark .plan-property select:hover, .dark .plan-property input:hover { background: rgba(63,63,70,.6); }
@@ -257,7 +257,7 @@ watch(() => props.title, () => nextTick(resizeTitle), { immediate: true })
 .plan-property{grid-template-columns:120px minmax(0,1fr);padding:4px 6px;border-radius:6px}
 .plan-property:hover{background:var(--notion-hover)}
 .plan-property>span{font-size:14px;color:var(--notion-muted)}
-.plan-property select,.plan-property input{font-size:14px;border-radius:6px;padding:4px 6px}
+.plan-property select,.plan-property input{font-size:14px;border-radius:var(--radius-sm);padding:4px 6px}
 .plan-property select:hover,.plan-property input:hover{background:var(--notion-hover)}
 @media(max-width:640px){.plan-title-input{font-size:32px}}
 

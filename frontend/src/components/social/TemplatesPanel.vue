@@ -217,15 +217,15 @@ onMounted(loadAll)
 .tpl-stack { display: grid; gap: 1rem; }
 .tpl-form { display: grid; gap: 0.8rem; margin: 0.8rem 0; }
 .tpl-form label { display: grid; gap: 0.35rem; font-size: 0.9rem; }
-.tpl-form input, .tpl-form select { padding: 0.6rem 0.8rem; border-radius: 10px; border: 1px solid var(--workbench-border, #ddd6c4); background: transparent; color: inherit; }
+.tpl-form input, .tpl-form select { padding: 0.6rem 0.8rem; border-radius: var(--radius-md); border: 1px solid var(--workbench-border, var(--sand)); background: transparent; color: inherit; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .tpl-grid h3, .tpl-preview h3 { font-size: 0.95rem; margin: 0 0 0.5rem; }
 .tpl-check { display: flex; gap: 0.45rem; align-items: center; padding: 0.3rem 0; cursor: pointer; }
 .tpl-pick { display: grid; gap: 0.2rem; }
-.tpl-preview { border: 1px dashed var(--workbench-border, #ddd6c4); border-radius: 14px; padding: 0.9rem 1rem; margin-bottom: 1rem; }
+.tpl-preview { border: 1px dashed var(--workbench-border, var(--sand)); border-radius: var(--radius-md); padding: 0.9rem 1rem; margin-bottom: 1rem; }
 .tpl-preview ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
 .tpl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
-.tpl-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; border: 1px solid var(--workbench-border, #e5e0d5); border-radius: 14px; padding: 0.8rem 0.9rem; }
+.tpl-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; border: 1px solid var(--workbench-border, var(--paper-line)); border-radius: var(--radius-md); padding: 0.8rem 0.9rem; }
 .tpl-main { display: grid; gap: 0.2rem; }
 .tpl-stats { font-size: 0.88rem; }
 </style>

@@ -846,14 +846,14 @@ onMounted(() => {
 .schedule-filter-field select {
   min-height: 2.55rem;
   border: 1px solid rgba(212, 212, 216, 0.9);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.92);
   padding: 0 0.85rem;
   color: rgb(24, 24, 27);
   font-size: 0.875rem;
   font-weight: 600;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 
 .schedule-filter-field input:focus,
@@ -877,7 +877,7 @@ onMounted(() => {
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.35;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, background var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .schedule-refresh-button:hover:not(:disabled),
@@ -912,12 +912,12 @@ onMounted(() => {
   align-content: center;
   gap: 0.2rem;
   border: 1px solid rgba(212, 212, 216, 0.88);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(244, 244, 245, 0.78));
   padding: 0.75rem;
   text-align: left;
   color: rgb(82, 82, 91);
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, background var(--motion-base) ease, color var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 
 .schedule-date-card:hover {
@@ -949,7 +949,7 @@ onMounted(() => {
   border-color: rgb(24, 24, 27);
   background: rgb(24, 24, 27);
   color: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 18px 45px rgba(24, 24, 27, 0.18);
+  box-shadow: var(--shadow-3);
 }
 
 .schedule-date-card-active strong {
@@ -959,7 +959,7 @@ onMounted(() => {
 .schedule-conflict-panel,
 .schedule-reschedule-panel {
   margin-top: 1rem;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 1rem;
 }
 
@@ -1039,7 +1039,7 @@ onMounted(() => {
   border-color: white;
   background: white;
   color: rgba(24, 24, 27, 0.62);
-  box-shadow: 0 18px 45px rgba(255, 255, 255, 0.08);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .schedule-date-card-active strong {
@@ -1081,18 +1081,18 @@ onMounted(() => {
 .plan-view-tab{min-height:32px;padding:6px 10px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:var(--notion-muted);cursor:pointer;white-space:nowrap;border-radius:6px 6px 0 0}
 .plan-view-tab:hover{background:var(--notion-hover);color:var(--notion-text)}
 .plan-view-tab.is-active{color:var(--notion-text);font-weight:600;border-bottom-color:var(--notion-text)}
-.plan-row-item{border-radius:6px;padding:6px 8px!important;transition:background 20ms ease-in}
+.plan-row-item{border-radius:var(--radius-sm);padding:6px 8px!important;transition:background 20ms ease-in}
 .plan-row-item:hover{background:var(--notion-hover)}
-.plan-row-item .plan-row-actions{opacity:0;transition:opacity 100ms}
+.plan-row-item .plan-row-actions{opacity:0;transition:opacity var(--motion-fast)}
 .plan-row-item:hover .plan-row-actions,.plan-row-item:focus-within .plan-row-actions{opacity:1}
 @media(pointer:coarse){.plan-row-item .plan-row-actions{opacity:1}}
 .plan-row-item .checkbox{opacity:0}
 .plan-row-item:hover .checkbox,.plan-row-item .checkbox:checked{opacity:1}
-.schedule-date-card{border-radius:6px;background:transparent;box-shadow:none;min-height:64px}
+.schedule-date-card{border-radius:var(--radius-sm);background:transparent;box-shadow:none;min-height:64px}
 .schedule-date-card:hover{transform:none;background:var(--notion-hover);border-color:var(--notion-border)}
 .schedule-date-card-active{background:var(--notion-active);border-color:transparent;color:var(--notion-text);box-shadow:none}
 .schedule-date-card-active strong{color:var(--notion-text)}
-.schedule-refresh-button,.schedule-action-button,.schedule-action-link{border-radius:6px!important;box-shadow:none!important}
+.schedule-refresh-button,.schedule-action-button,.schedule-action-link{border-radius:var(--radius-sm)!important;box-shadow:none!important}
 .checkbox{width:16px;height:16px;accent-color:var(--notion-blue)}
 
 </style>

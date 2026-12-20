@@ -668,9 +668,9 @@ const formatConversationTime = (value) => {
   top: 6.3rem;
   overflow: hidden;
   border: 1px solid rgba(228, 228, 231, 0.95);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 32px 80px rgba(15, 23, 42, 0.2);
+  box-shadow: var(--shadow-3);
   padding: 1.25rem;
   padding-bottom: 4rem;
 }
@@ -683,7 +683,7 @@ const formatConversationTime = (value) => {
 .dark .ai-panel {
   border-color: rgba(39, 39, 42, 0.95);
   background: rgba(9, 9, 11, 0.98);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-3);
 }
 
 .ai-panel-new-chat {
@@ -832,8 +832,7 @@ const formatConversationTime = (value) => {
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.96);
   padding: 0.3rem 0.35rem 0.3rem 0.65rem;
-  box-shadow: 0 12px 30px rgba(24, 24, 27, 0.1);
-  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-3);
 }
 
 .ai-model-switch span {
@@ -861,7 +860,7 @@ const formatConversationTime = (value) => {
 .dark .ai-model-switch {
   border-color: rgba(39, 39, 42, 0.95);
   background: rgba(24, 24, 27, 0.94);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .ai-model-switch select {
@@ -904,7 +903,7 @@ const formatConversationTime = (value) => {
   justify-content: space-between;
   gap: 0.65rem;
   border: 1px solid rgba(228 228 231, 0.9);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(250 250 250, 0.72);
   padding: 0.55rem 0.7rem;
 }
@@ -958,7 +957,7 @@ const formatConversationTime = (value) => {
 .ai-chat-context-detail {
   overflow: hidden;
   border: 1px solid rgba(228 228 231, 0.9);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(244 244 245, 0.62);
   padding: 0.65rem 0.7rem;
 }
@@ -1135,13 +1134,13 @@ const formatConversationTime = (value) => {
   gap: 0.18rem;
   width: 100%;
   border: 1px solid var(--workbench-border, rgba(24, 24, 27, 0.14));
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.7rem;
   background: var(--workbench-surface, rgba(255, 255, 255, 0.6));
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.18s ease, transform 0.18s ease;
+  transition: border-color var(--motion-base) ease, transform var(--motion-base) ease;
 }
 
 .ai-chat-action:hover:not(:disabled) {
@@ -1177,7 +1176,7 @@ const formatConversationTime = (value) => {
   gap: 0.14rem;
   margin: 0.18rem 0;
   padding: 0.42rem 0.5rem;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(24, 24, 27, 0.04);
   letter-spacing: normal !important;
   opacity: 1 !important;
@@ -1255,7 +1254,7 @@ const formatConversationTime = (value) => {
   height: 1.9rem;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgb(24 24 27);
   color: white;
   font-size: 1rem;
@@ -1314,7 +1313,7 @@ const formatConversationTime = (value) => {
 .ai-panel-textarea {
   width: 100%;
   border: 1px solid rgba(228, 228, 231, 0.95);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.9);
   color: rgb(24 24 27);
   font-size: 0.92rem;
@@ -1347,7 +1346,7 @@ const formatConversationTime = (value) => {
 
 .ai-upload-field input[type="file"] {
   border: 1px dashed rgba(212, 212, 216, 0.95);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.92);
   color: rgb(63 63 70);
   padding: 0.85rem 1rem;
@@ -1361,7 +1360,7 @@ const formatConversationTime = (value) => {
 
 .ai-result-card {
   border: 1px solid rgba(228, 228, 231, 0.95);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.92);
   padding: 1rem;
 }
@@ -1389,7 +1388,7 @@ const formatConversationTime = (value) => {
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.95);
   padding: 0.85rem 0.9rem;
 }
@@ -1423,7 +1422,7 @@ const formatConversationTime = (value) => {
 .ai-result-pre {
   white-space: pre-wrap;
   margin-top: 0.85rem;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.95);
   color: rgb(39 39 42);
   font-size: 0.92rem;
@@ -1447,7 +1446,7 @@ const formatConversationTime = (value) => {
 .ai-generated-card {
   overflow: hidden;
   border: 1px solid rgba(228, 228, 231, 0.95);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.94);
   padding: 0.75rem;
 }
@@ -1464,7 +1463,7 @@ const formatConversationTime = (value) => {
   width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(244, 244, 245, 0.9);
 }
 
@@ -1499,7 +1498,7 @@ const formatConversationTime = (value) => {
   display: block;
   width: 100%;
   max-height: 420px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: black;
   object-fit: contain;
 }
@@ -1526,11 +1525,11 @@ const formatConversationTime = (value) => {
 .ai-history-card {
   width: 100%;
   border: 1px solid rgba(228, 228, 231, 0.95);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.92);
   padding: 0.9rem 1rem;
   text-align: left;
-  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+  transition: border-color var(--motion-base) ease, background-color var(--motion-base) ease, transform var(--motion-base) ease;
 }
 
 .ai-history-card:hover,
@@ -1567,7 +1566,7 @@ const formatConversationTime = (value) => {
   font-size: 0.72rem;
   font-weight: 600;
   padding: 0.45rem 0.7rem;
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+  transition: background-color var(--motion-base) ease, border-color var(--motion-base) ease, color var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .ai-history-action:hover,
@@ -1615,10 +1614,10 @@ const formatConversationTime = (value) => {
     height: min(76dvh, 44rem);
     min-height: 26rem;
     max-height: calc(100dvh - 7.4rem);
-    border-radius: 24px;
+    border-radius: var(--radius-xl);
     padding: 0.95rem;
     padding-bottom: 0.95rem;
-    box-shadow: 0 22px 60px rgba(24, 24, 27, 0.22);
+    box-shadow: var(--shadow-3);
   }
 
   .ai-panel-header {
@@ -1706,7 +1705,7 @@ const formatConversationTime = (value) => {
   }
 
   .ai-result-card {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 0.85rem;
   }
 

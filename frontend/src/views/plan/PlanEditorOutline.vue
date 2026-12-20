@@ -38,7 +38,7 @@ defineEmits(['scroll-to-block'])
   gap: 1rem;
   min-width: 0;
   border: 1px solid rgba(228, 228, 231, 0.86);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.66);
   padding: 1rem;
 }
@@ -82,13 +82,13 @@ defineEmits(['scroll-to-block'])
   align-items: center;
   gap: 0.5rem;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: rgb(82 82 91);
   padding: 0.52rem 0.45rem;
   text-align: left;
   font-size: 0.75rem;
-  transition: background 150ms ease, color 150ms ease;
+  transition: background var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 
 .plan-outline-item:hover {

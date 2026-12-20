@@ -53,7 +53,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
   right: 0;
   z-index: 50;
   padding: 0 clamp(12px, 3vw, 32px);
-  transition: padding 280ms cubic-bezier(.16,1,.3,1);
+  transition: padding var(--motion-slow) var(--ease-out);
 }
 .mn-inner {
   max-width: 1280px;
@@ -66,10 +66,10 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
   border-bottom-color: var(--w-line);
   border-radius: 0;
   background: transparent;
-  transition: max-width 280ms cubic-bezier(.16,1,.3,1), margin 280ms cubic-bezier(.16,1,.3,1),
-    padding 280ms cubic-bezier(.16,1,.3,1), border-radius 280ms cubic-bezier(.16,1,.3,1),
-    background-color 280ms cubic-bezier(.16,1,.3,1), border-color 280ms cubic-bezier(.16,1,.3,1),
-    box-shadow 280ms cubic-bezier(.16,1,.3,1);
+  transition: max-width var(--motion-slow) var(--ease-out), margin var(--motion-slow) var(--ease-out),
+    padding var(--motion-slow) var(--ease-out), border-radius var(--motion-slow) var(--ease-out),
+    background-color var(--motion-slow) var(--ease-out), border-color var(--motion-slow) var(--ease-out),
+    box-shadow var(--motion-slow) var(--ease-out);
 }
 .morph-nav.scrolled .mn-inner {
   max-width: 1060px;
@@ -81,12 +81,12 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
   background: color-mix(in srgb, var(--w-bg) 88%, transparent);
   backdrop-filter: blur(12px) saturate(1.25);
   -webkit-backdrop-filter: blur(12px) saturate(1.25);
-  box-shadow: 0 4px 8px rgba(41,37,32,.05), 0 12px 28px rgba(41,37,32,.10);
+  box-shadow: var(--shadow-3);
 }
 .mn-brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; flex: none; }
 .mn-brand-mark {
   display: grid; place-items: center; width: 40px; height: 40px;
-  border-radius: 12px; background: #18181b; color: #fff; overflow: hidden;
+  border-radius: var(--radius-md); background: var(--ink); color: var(--white); overflow: hidden;
 }
 .mn-brand-text { display: grid; line-height: 1.1; }
 .mn-brand-text small { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--w-muted); }
@@ -94,7 +94,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
 .mn-links a {
   color: var(--w-muted); text-decoration: none; font-size: 14px;
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
-  transition: color 150ms ease;
+  transition: color var(--motion-fast) ease;
 }
 .mn-links a:hover { color: var(--w-ink); }
 .mn-actions { display: flex; gap: 10px; align-items: center; flex: none; }
@@ -102,7 +102,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
   padding: 10px 20px; border-radius: 999px; border: 1px solid var(--w-line);
   font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; white-space: nowrap;
-  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease, transform 150ms ease;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 .mn-btn:hover { opacity: .92; }
 .mn-btn:active { transform: scale(.98); }

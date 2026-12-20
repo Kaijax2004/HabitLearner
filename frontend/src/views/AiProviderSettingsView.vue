@@ -670,7 +670,7 @@ onMounted(async () => {
   background:
     radial-gradient(circle at 86% 12%, rgba(181, 151, 88, 0.14), transparent 30%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(244, 244, 245, 0.84));
-  box-shadow: 0 22px 70px rgba(24, 24, 27, 0.08);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .provider-hero,
@@ -686,7 +686,7 @@ onMounted(async () => {
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 24px;
   align-items: stretch;
-  border-radius: 32px;
+  border-radius: var(--radius-xl);
   padding: 30px;
 }
 
@@ -751,7 +751,7 @@ onMounted(async () => {
   align-content: center;
   gap: 9px;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.58);
   padding: 22px;
 }
@@ -787,7 +787,7 @@ onMounted(async () => {
 }
 
 .provider-card {
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   padding: 26px;
 }
 
@@ -817,7 +817,7 @@ onMounted(async () => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.58);
   padding: 20px;
 }
@@ -886,7 +886,7 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.58);
   padding: 14px 16px;
 }
@@ -919,7 +919,7 @@ onMounted(async () => {
 .model-meta > div {
   min-width: 0;
   border: 1px solid rgba(228, 228, 231, 0.76);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.56);
   padding: 14px 16px;
 }
@@ -968,18 +968,18 @@ onMounted(async () => {
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0 16px;
   font-size: 13px;
   font-weight: 700;
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .primary-button {
   border: 1px solid rgb(24, 24, 27);
   background: rgb(24, 24, 27);
   color: white;
-  box-shadow: 0 12px 26px rgba(24, 24, 27, 0.16);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .primary-button {
@@ -1037,7 +1037,7 @@ onMounted(async () => {
   display: grid;
   gap: 16px;
   border: 1px solid rgba(228, 228, 231, 0.82);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.72);
   padding: 18px;
 }
@@ -1131,7 +1131,7 @@ onMounted(async () => {
 .empty-state,
 .debug-card {
   border: 1px dashed rgba(161, 161, 170, 0.52);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.5);
   padding: 26px 22px;
   text-align: center;
@@ -1194,7 +1194,7 @@ onMounted(async () => {
 .supply-num { width: 80px; }
 .supply-msg { margin-left: 10px; font-size: 13px; opacity: .8; }
 .wizard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
-.wizard-preset{text-align:left;border:1px solid rgba(0,0,0,.12);border-radius:16px;padding:14px;background:transparent;cursor:pointer;display:grid;gap:4px}
+.wizard-preset{text-align:left;border:1px solid rgba(0,0,0,.12);border-radius:var(--radius-lg);padding:14px;background:transparent;cursor:pointer;display:grid;gap:4px}
 .wizard-preset:hover{border-color:currentColor}
 .wizard-preset span{opacity:.75;font-size:13px}.wizard-preset small{opacity:.55;font-size:12px;word-break:break-all}
 .wizard-steps{margin:0;padding-left:20px;line-height:1.9;opacity:.85;font-size:14px}

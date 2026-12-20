@@ -226,7 +226,7 @@ onMounted(() => {
 .code-block-window {
   overflow: hidden;
   border: 1px solid rgba(24, 24, 27, 0.08);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background:
     radial-gradient(circle at top left, rgba(255, 255, 255, 0.16), transparent 28%),
     linear-gradient(180deg, #1c1e26 0%, #12141a 100%);
@@ -299,7 +299,7 @@ onMounted(() => {
   width: 6px;
   border-radius: 9999px;
   background: #7dd3fc;
-  box-shadow: 0 0 14px rgba(125, 211, 252, 0.72);
+  box-shadow: var(--shadow-2);
 }
 
 .code-block-badge,
@@ -315,7 +315,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.06);
-  color: #f4f4f5;
+  color: var(--zinc-100);
   font-size: 0.76rem;
   outline: none;
   padding: 0.38rem 0.8rem;
@@ -379,7 +379,7 @@ onMounted(() => {
   border: 0;
   background: transparent;
   color: transparent;
-  caret-color: #f8fafc;
+  caret-color: var(--slate-50);
   outline: none;
 }
 
@@ -409,7 +409,7 @@ onMounted(() => {
 .code-block-highlight :deep(.token.prolog),
 .code-block-highlight :deep(.token.doctype),
 .code-block-highlight :deep(.token.cdata) {
-  color: #6b7280;
+  color: var(--gray-500);
 }
 
 .code-block-highlight :deep(.token.punctuation) {

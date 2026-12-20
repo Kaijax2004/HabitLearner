@@ -209,7 +209,7 @@ const selectTemplate = (template) => {
 /* 模板卡片悬停效果 */
 .group:hover {
   transform: translateY(-1px);
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-base) ease;
 }
 
 /* 滚动条样式 */
@@ -219,12 +219,12 @@ const selectTemplate = (template) => {
 
 .max-h-96::-webkit-scrollbar-track {
   background: #f1f1f1;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .max-h-96::-webkit-scrollbar-thumb {
   background: #c1c1c1;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .max-h-96::-webkit-scrollbar-thumb:hover {
@@ -237,7 +237,7 @@ const selectTemplate = (template) => {
 }
 
 .dark .max-h-96::-webkit-scrollbar-thumb {
-  background: #6b7280;
+  background: var(--gray-500);
 }
 
 .dark .max-h-96::-webkit-scrollbar-thumb:hover {

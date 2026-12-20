@@ -227,12 +227,12 @@ const getBlockTypeIcon = (type) => {
 
 .max-h-64::-webkit-scrollbar-track {
   background: #f1f1f1;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .max-h-64::-webkit-scrollbar-thumb {
   background: #c1c1c1;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .max-h-64::-webkit-scrollbar-thumb:hover {
@@ -245,7 +245,7 @@ const getBlockTypeIcon = (type) => {
 }
 
 .dark .max-h-64::-webkit-scrollbar-thumb {
-  background: #6b7280;
+  background: var(--gray-500);
 }
 
 .dark .max-h-64::-webkit-scrollbar-thumb:hover {

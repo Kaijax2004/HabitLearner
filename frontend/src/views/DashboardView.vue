@@ -654,7 +654,7 @@ onMounted(async () => {
 .dashboard-error {
   overflow-wrap: anywhere;
   border: 1px solid rgba(185, 28, 28, 0.22);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(254, 242, 242, 0.84);
   color: rgb(185, 28, 28);
   font-size: 0.78rem;

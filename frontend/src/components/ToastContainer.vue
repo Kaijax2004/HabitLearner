@@ -33,7 +33,7 @@ const runToastAction = async (toast) => {
 <style scoped>
 .toast-enter-active,
 .toast-leave-active {
-  transition: all 0.22s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .toast-enter-from {
@@ -47,6 +47,6 @@ const runToastAction = async (toast) => {
 }
 
 .toast-move {
-  transition: transform 0.22s ease;
+  transition: transform var(--motion-base) ease;
 }
 </style>

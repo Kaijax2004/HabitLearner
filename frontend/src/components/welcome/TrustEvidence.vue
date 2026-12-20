@@ -58,11 +58,11 @@ const items = [
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
   font-size: 19px;
   letter-spacing: -.01em;
-  color: var(--w-ink, #18181b);
+  color: var(--w-ink, var(--ink));
 }
 .te-body {
   margin: 0;
-  color: var(--w-muted, #5f5a52);
+  color: var(--w-muted, var(--ink-soft));
   line-height: 1.85;
   font-size: 14px;
 }
@@ -73,14 +73,14 @@ const items = [
   margin-top: 6px;
   font-size: 14px;
   font-weight: 700;
-  color: var(--w-ink, #18181b);
+  color: var(--w-ink, var(--ink));
   text-decoration: underline;
   text-underline-offset: 5px;
   text-decoration-color: rgba(122,95,61,.55);
-  transition: opacity 150ms ease;
+  transition: opacity var(--motion-fast) ease;
 }
 .te-link:hover { opacity: .72; }
-.te-link:focus-visible { outline: 2px solid var(--w-focus, #7a5f3d); outline-offset: 2px; }
+.te-link:focus-visible { outline: 2px solid var(--w-focus, var(--copper)); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   .trust-evidence { grid-template-columns: repeat(2, minmax(0, 1fr)); }

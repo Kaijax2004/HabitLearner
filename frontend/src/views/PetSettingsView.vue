@@ -420,7 +420,7 @@ onMounted(() => {
   background:
     radial-gradient(circle at 12% 0%, rgba(199, 166, 90, 0.12), transparent 32%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(244, 244, 245, 0.82));
-  box-shadow: 0 22px 70px rgba(24, 24, 27, 0.1);
+  box-shadow: var(--shadow-3);
 }
 
 .pet-settings-hero {
@@ -521,7 +521,7 @@ onMounted(() => {
   gap: 0.38rem;
   margin-top: 1rem;
   border: 1px dashed rgba(161, 161, 170, 0.9);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.72);
   padding: 1rem;
   cursor: pointer;
@@ -552,7 +552,7 @@ onMounted(() => {
   color: rgb(39, 39, 42);
   font-size: 0.78rem;
   font-weight: 820;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, background var(--motion-base) ease;
 }
 
 .pet-upload-trigger:hover {
@@ -587,11 +587,11 @@ onMounted(() => {
 .pet-size-card {
   min-height: 5rem;
   border: 1px solid rgba(228, 228, 231, 0.92);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.72);
   padding: 1rem;
   text-align: left;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, background var(--motion-base) ease;
 }
 
 .pet-size-card:hover,
@@ -637,7 +637,7 @@ onMounted(() => {
   padding: 0 1.15rem;
   font-size: 0.86rem;
   font-weight: 800;
-  transition: transform 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+  transition: transform var(--motion-base) ease, background var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .pet-primary-button {
@@ -686,7 +686,7 @@ onMounted(() => {
   margin-top: 1.25rem;
   overflow: hidden;
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background:
     linear-gradient(90deg, rgba(24, 24, 27, 0.04) 1px, transparent 1px),
     linear-gradient(180deg, rgba(24, 24, 27, 0.04) 1px, transparent 1px),
@@ -724,7 +724,7 @@ onMounted(() => {
   min-height: 7rem;
   place-items: center;
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.7);
   padding: 0.75rem;
   text-align: center;
@@ -743,10 +743,10 @@ onMounted(() => {
   display: grid;
   gap: 0.75rem;
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.68);
   padding: 0.85rem;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 
 .pet-library-item.active {
@@ -788,7 +788,7 @@ onMounted(() => {
   background:
     radial-gradient(circle at 12% 0%, rgba(199, 166, 90, 0.1), transparent 32%),
     linear-gradient(135deg, rgba(24, 24, 27, 0.86), rgba(9, 9, 11, 0.82));
-  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .pet-settings-hero h1,

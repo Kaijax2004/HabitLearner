@@ -576,7 +576,7 @@ export default {
 .app-sidebar {
   z-index: 30;
   width: var(--app-sidebar-width);
-  transition: width 0.22s ease;
+  transition: width var(--motion-base) ease;
 }
 .app-sidebar-surface {
   border-right: 1px solid var(--workbench-border);
@@ -603,7 +603,7 @@ export default {
 }
 
 .app-content-offset {
-  transition: padding-left 0.18s ease;
+  transition: padding-left var(--motion-base) ease;
 }
 
 .app-main {
@@ -636,7 +636,7 @@ export default {
 
 .mobile-brand-mark {
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .mobile-brand-eyebrow {
@@ -675,8 +675,6 @@ export default {
     var(--workbench-surface-muted);
   color: var(--workbench-text);
   box-shadow: inset 0 1px 0 var(--workbench-glass-highlight);
-  backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.62)) saturate(150%);
-  -webkit-backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.62)) saturate(150%);
   transition: transform var(--workbench-motion-duration) var(--workbench-ease), background var(--workbench-motion-duration) var(--workbench-ease), border-color var(--workbench-motion-duration) var(--workbench-ease);
 }
 
@@ -699,7 +697,7 @@ export default {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.22rem;
   border: 1px solid var(--workbench-border);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background:
     linear-gradient(145deg, color-mix(in srgb, var(--workbench-glass-highlight) 52%, transparent), transparent 52%),
     color-mix(in srgb, var(--workbench-surface) 90%, transparent);
@@ -720,7 +718,7 @@ export default {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--workbench-text-muted);
   transition: transform var(--workbench-motion-duration) var(--workbench-ease), background var(--workbench-motion-duration) var(--workbench-ease), color var(--workbench-motion-duration) var(--workbench-ease);
@@ -744,7 +742,6 @@ export default {
   align-items: flex-end;
   padding: 0.75rem;
   background: rgba(24, 24, 27, 0.26);
-  backdrop-filter: blur(10px);
 }
 
 .mobile-workspace-drawer {
@@ -858,12 +855,12 @@ export default {
 
 .mobile-workspace-enter-active,
 .mobile-workspace-leave-active {
-  transition: opacity 220ms var(--workbench-ease);
+  transition: opacity var(--motion-base) var(--workbench-ease);
 }
 
 .mobile-workspace-enter-active .mobile-workspace-drawer,
 .mobile-workspace-leave-active .mobile-workspace-drawer {
-  transition: transform 260ms var(--workbench-ease), opacity 220ms var(--workbench-ease);
+  transition: transform var(--motion-base) var(--workbench-ease), opacity var(--motion-base) var(--workbench-ease);
 }
 
 .mobile-workspace-enter-from,
@@ -879,14 +876,14 @@ export default {
 
 .sidebar-brand-row {
   min-height: 92px;
-  transition: padding 0.22s ease, justify-content 0.22s ease;
+  transition: padding var(--motion-base) ease, justify-content var(--motion-base) ease;
 }
 
 .sidebar-brand-copy,
 .sidebar-nav-label {
   overflow: hidden;
   white-space: nowrap;
-  transition: max-width 0.18s ease, opacity 0.16s ease, transform 0.18s ease;
+  transition: max-width var(--motion-base) ease, opacity var(--motion-fast) ease, transform var(--motion-base) ease;
 }
 
 .sidebar-brand-copy {
@@ -912,7 +909,7 @@ export default {
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.24em;
-  transition: max-height 0.16s ease, opacity 0.16s ease, transform 0.16s ease;
+  transition: max-height var(--motion-fast) ease, opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
 .sidebar-logo,
@@ -928,7 +925,7 @@ export default {
   height: 100% !important;
   max-width: 100% !important;
   max-height: 100% !important;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .sidebar-nav-child {
@@ -995,7 +992,7 @@ export default {
   background: var(--workbench-surface-muted);
   color: var(--workbench-text-muted);
   box-shadow: inset 0 1px 0 var(--workbench-glass-highlight);
-  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+  transition: background var(--motion-base) ease, color var(--motion-base) ease, transform var(--motion-base) ease, border-color var(--motion-base) ease;
 }
 
 .sidebar-collapse-button:hover,
@@ -1016,7 +1013,7 @@ export default {
 .is-sidebar-collapsed .sidebar-logo {
   height: 48px;
   width: 48px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .is-sidebar-collapsed .sidebar-brand-copy,
@@ -1043,7 +1040,7 @@ export default {
   top: 70px;
   border: 1px solid rgba(228, 228, 231, 0.9);
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 12px 24px rgba(24, 24, 27, 0.1);
+  box-shadow: var(--shadow-3);
 }
 
 .is-sidebar-collapsed .sidebar-nav {
@@ -1074,7 +1071,7 @@ export default {
 .dark .is-sidebar-collapsed .sidebar-collapse-button {
   border-color: rgba(63, 63, 70, 0.9);
   background: rgba(9, 9, 11, 0.92);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-3);
 }
 
 @media (min-width: 1024px) {
@@ -1097,7 +1094,7 @@ export default {
 
 @media (max-width: 380px) {
   .mobile-bottom-nav-inner {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 0.28rem;
   }
 

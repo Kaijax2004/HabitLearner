@@ -237,8 +237,6 @@ const actions = [
   padding: 0.32rem 0.58rem;
   font-size: 0.68rem;
   font-weight: 820;
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
 }
 
 .first-step-actions {
@@ -259,8 +257,6 @@ const actions = [
   padding: 0.82rem;
   text-align: left;
   box-shadow: inset 0 1px 0 var(--workbench-glass-highlight);
-  backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.65)) saturate(150%);
-  -webkit-backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.65)) saturate(150%);
   transition: transform var(--workbench-motion-duration) var(--workbench-ease), border-color var(--workbench-motion-duration) var(--workbench-ease), background var(--workbench-motion-duration) var(--workbench-ease), box-shadow var(--workbench-motion-duration) var(--workbench-ease);
 }
 
@@ -312,8 +308,6 @@ const actions = [
   padding: 0.38rem 0.65rem;
   font-size: 0.68rem;
   font-weight: 820;
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
   transition: transform var(--workbench-motion-duration) var(--workbench-ease), color var(--workbench-motion-duration) var(--workbench-ease), border-color var(--workbench-motion-duration) var(--workbench-ease);
 }
 
@@ -342,7 +336,7 @@ const actions = [
 .first-step-journey li.done { opacity: 0.72; }
 .first-step-journey-num { flex: none; display: grid; place-items: center; width: 1.55rem; height: 1.55rem;
   border-radius: 999px; border: 1px solid var(--workbench-border); font-size: 0.72rem; font-weight: 860; }
-.first-step-journey li.done .first-step-journey-num { background: #2e7d50; border-color: transparent; color: #fff; }
+.first-step-journey li.done .first-step-journey-num { background: #2e7d50; border-color: transparent; color: var(--white); }
 .first-step-journey li > div { flex: 1; min-width: 0; display: grid; gap: 0.2rem; }
 .first-step-journey strong { font-size: 0.82rem; line-height: 1.4; }
 .first-step-journey strong em { font-style: normal; margin-left: 0.45rem; font-size: 0.62rem; font-weight: 860;
@@ -367,7 +361,7 @@ const actions = [
 
 @media (max-width: 640px) {
   .first-step-guide {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 1rem;
   }
 

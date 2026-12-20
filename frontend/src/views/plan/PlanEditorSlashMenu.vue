@@ -77,14 +77,14 @@ watch(() => [props.commandMenu.highlight, props.commandMenu.show], async () => {
 .slash-panel {
   position: fixed; z-index: 1201; width: 324px; max-height: min(440px, 70vh);
   display: flex; flex-direction: column;
-  border: 1px solid rgba(228,228,231,.95); border-radius: 12px;
+  border: 1px solid rgba(228,228,231,.95); border-radius: var(--radius-md);
   background: rgba(255,255,255,.98); padding: 6px;
-  box-shadow: 0 16px 48px rgba(15,23,42,.16);
+  box-shadow: var(--shadow-3);
 }
 .dark .slash-panel { border-color: rgb(39 39 42); background: rgba(9,9,11,.98); }
 .slash-search-wrap { padding: 4px 4px 8px; }
 .slash-search {
-  width: 100%; border: 1px solid rgba(228,228,231,.95); border-radius: 8px;
+  width: 100%; border: 1px solid rgba(228,228,231,.95); border-radius: var(--radius-sm);
   background: transparent; color: inherit; padding: 8px 10px; font-size: 14px; outline: none;
 }
 .dark .slash-search { border-color: rgb(63 63 70); }
@@ -92,13 +92,13 @@ watch(() => [props.commandMenu.highlight, props.commandMenu.show], async () => {
 .slash-group-label { padding: 10px 10px 4px; font-size: 11px; font-weight: 600; color: var(--workbench-text-muted); }
 .slash-item {
   display: flex; width: 100%; align-items: center; gap: 10px; border: 0;
-  border-radius: 8px; background: transparent; padding: 6px 8px; text-align: left; cursor: pointer;
+  border-radius: var(--radius-sm); background: transparent; padding: 6px 8px; text-align: left; cursor: pointer;
 }
 .slash-item:hover, .slash-item-active { background: rgba(244,244,245,1); }
 .dark .slash-item:hover, .dark .slash-item-active { background: rgb(39 39 42); }
 .slash-item-icon {
   display: inline-flex; width: 40px; height: 40px; flex-shrink: 0; align-items: center; justify-content: center;
-  border: 1px solid rgba(228,228,231,.95); border-radius: 8px; background: white;
+  border: 1px solid rgba(228,228,231,.95); border-radius: var(--radius-sm); background: white;
   font-size: 11px; font-weight: 700; color: rgb(63 63 70);
 }
 .dark .slash-item-icon { border-color: rgb(63 63 70); background: rgb(24 24 27); color: rgb(212 212 216); }
@@ -111,10 +111,10 @@ watch(() => [props.commandMenu.highlight, props.commandMenu.show], async () => {
 .dark .slash-footer { border-color: rgb(39 39 42); }
 
 /* Notion slash 菜单 */
-.slash-panel{border-radius:8px;box-shadow:rgba(15,15,15,.05) 0 0 0 1px,rgba(15,15,15,.1) 0 3px 6px,rgba(15,15,15,.2) 0 9px 24px;border-color:var(--notion-border)}
-.slash-item{border-radius:6px;padding:5px 8px}
+.slash-panel{border-radius:var(--radius-sm);box-shadow: var(--shadow-3);border-color:var(--notion-border)}
+.slash-item{border-radius:var(--radius-sm);padding:5px 8px}
 .slash-item:hover,.slash-item-active{background:var(--notion-hover)}
-.slash-item-icon{width:44px;height:44px;border-radius:6px;border-color:var(--notion-border)}
+.slash-item-icon{width:44px;height:44px;border-radius:var(--radius-sm);border-color:var(--notion-border)}
 .slash-search{border-radius:6px}
 .slash-search:focus{border-color:rgba(35,131,226,.6);box-shadow:0 0 0 2px rgba(35,131,226,.25)}
 

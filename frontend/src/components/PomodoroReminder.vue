@@ -437,21 +437,21 @@ watch(timeLeft, (newTime) => {
   position: relative;
   width: 100%;
   max-width: 500px;
-  border-radius: 32px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  box-shadow: 0 32px 64px -12px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-3);
   transform: scale(1);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 
 .pomodoro-reminder--light {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  border: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, var(--white) 0%, var(--slate-50) 100%);
+  border: 1px solid var(--slate-200);
 }
 
 .pomodoro-reminder--dark {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  border: 1px solid #334155;
+  background: linear-gradient(135deg, var(--slate-800) 0%, var(--slate-900) 100%);
+  border: 1px solid var(--slate-700);
 }
 
 /* 粒子效果 */
@@ -498,7 +498,7 @@ watch(timeLeft, (newTime) => {
   gap: 16px;
   margin-bottom: 32px;
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(0, 122, 255, 0.05);
 }
 
@@ -513,7 +513,7 @@ watch(timeLeft, (newTime) => {
 .icon-container {
   width: 60px;
   height: 60px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -524,7 +524,7 @@ watch(timeLeft, (newTime) => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .icon-text {
@@ -541,21 +541,21 @@ watch(timeLeft, (newTime) => {
   font-size: 16px;
   font-weight: 600;
   margin: 0 0 4px 0;
-  color: #1e293b;
+  color: var(--slate-800);
 }
 
 .pomodoro-reminder--dark .habit-name {
-  color: #f1f5f9;
+  color: var(--slate-100);
 }
 
 .habit-category {
   font-size: 14px;
-  color: #64748b;
+  color: var(--slate-500);
   margin: 0;
 }
 
 .pomodoro-reminder--dark .habit-category {
-  color: #94a3b8;
+  color: var(--slate-400);
 }
 
 /* 番茄钟计时器 */
@@ -596,23 +596,23 @@ watch(timeLeft, (newTime) => {
 .time-text {
   font-size: 32px;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--slate-800);
   margin-bottom: 4px;
   font-variant-numeric: tabular-nums;
 }
 
 .pomodoro-reminder--dark .time-text {
-  color: #f1f5f9;
+  color: var(--slate-100);
 }
 
 .time-label {
   font-size: 14px;
-  color: #64748b;
+  color: var(--slate-500);
   font-weight: 500;
 }
 
 .pomodoro-reminder--dark .time-label {
-  color: #94a3b8;
+  color: var(--slate-400);
 }
 
 /* 控制按钮 */
@@ -628,12 +628,12 @@ watch(timeLeft, (newTime) => {
   align-items: center;
   gap: 8px;
   padding: 16px 24px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   border: none;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all var(--motion-slow) ease;
   position: relative;
   overflow: hidden;
 }
@@ -647,7 +647,7 @@ watch(timeLeft, (newTime) => {
   bottom: 0;
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity var(--motion-slow) ease;
 }
 
 .control-btn:hover::before {
@@ -657,32 +657,32 @@ watch(timeLeft, (newTime) => {
 .control-btn--primary {
   background: var(--workbench-accent);
   color: white;
-  box-shadow: 0 8px 24px rgba(0, 122, 255, 0.3);
+  box-shadow: var(--shadow-2);
 }
 
 .control-btn--primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(0, 122, 255, 0.4);
+  box-shadow: var(--shadow-3);
 }
 
 .control-btn--paused {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.3);
+  background: #d97706;
+  box-shadow: var(--shadow-3);
 }
 
 .control-btn--paused:hover {
-  box-shadow: 0 12px 32px rgba(245, 158, 11, 0.4);
+  box-shadow: var(--shadow-3);
 }
 
 .control-btn--secondary {
-  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+  background: #4b5563;
   color: white;
-  box-shadow: 0 8px 24px rgba(107, 114, 128, 0.3);
+  box-shadow: var(--shadow-3);
 }
 
 .control-btn--secondary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(107, 114, 128, 0.4);
+  box-shadow: var(--shadow-3);
 }
 
 .btn-icon {
@@ -692,12 +692,12 @@ watch(timeLeft, (newTime) => {
 
 /* 完成按钮 */
 .completion-section {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--slate-200);
   padding-top: 24px;
 }
 
 .pomodoro-reminder--dark .completion-section {
-  border-top-color: #334155;
+  border-top-color: var(--slate-700);
 }
 
 .complete-btn {
@@ -705,21 +705,21 @@ watch(timeLeft, (newTime) => {
   align-items: center;
   gap: 8px;
   padding: 16px 32px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   border: none;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s ease;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  transition: all var(--motion-slow) ease;
+  background: #059669;
   color: white;
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3);
+  box-shadow: var(--shadow-3);
   margin: 0 auto;
 }
 
 .complete-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(16, 185, 129, 0.4);
+  box-shadow: var(--shadow-3);
 }
 
 /* 关闭按钮 */
@@ -729,31 +729,31 @@ watch(timeLeft, (newTime) => {
   right: 20px;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: none;
   background: rgba(0, 0, 0, 0.1);
-  color: #64748b;
+  color: var(--slate-500);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
   z-index: 3;
 }
 
 .pomodoro-reminder--dark .pomodoro-reminder__close {
   background: rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
+  color: var(--slate-400);
 }
 
 .pomodoro-reminder__close:hover {
   background: rgba(0, 0, 0, 0.2);
-  color: #1e293b;
+  color: var(--slate-800);
 }
 
 .pomodoro-reminder--dark .pomodoro-reminder__close:hover {
   background: rgba(255, 255, 255, 0.2);
-  color: #f1f5f9;
+  color: var(--slate-100);
 }
 
 .close-icon {
@@ -764,7 +764,7 @@ watch(timeLeft, (newTime) => {
 /* 动画 */
 .pomodoro-reminder-enter-active,
 .pomodoro-reminder-leave-active {
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.5s var(--ease-out);
 }
 
 .pomodoro-reminder-enter-from {

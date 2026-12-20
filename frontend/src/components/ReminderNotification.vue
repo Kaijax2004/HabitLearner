@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
   position: relative;
   width: min(100%, 440px);
   overflow: hidden;
-  border-radius: 32px;
+  border-radius: var(--radius-xl);
   padding: 28px;
 }
 
@@ -261,7 +261,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(255, 255, 255, 0.4);
   background: rgba(255, 255, 255, 0.45);
   color: #3f3f46;
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .reminder-close:hover {
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
 
 .reminder-fade-enter-active,
 .reminder-fade-leave-active {
-  transition: opacity 0.24s ease, transform 0.24s ease;
+  transition: opacity var(--motion-base) ease, transform var(--motion-base) ease;
 }
 
 .reminder-fade-enter-from,
@@ -311,7 +311,7 @@ onBeforeUnmount(() => {
 @media (max-width: 640px) {
   .reminder-modal {
     padding: 24px 18px 18px;
-    border-radius: 24px;
+    border-radius: var(--radius-xl);
   }
 }
 </style>

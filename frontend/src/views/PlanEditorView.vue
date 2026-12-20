@@ -4819,7 +4819,7 @@ onBeforeUnmount(() => {
   gap: 1rem;
   min-width: 0;
   border: 1px solid rgba(228, 228, 231, 0.86);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.66);
   padding: 1rem;
 }
@@ -4864,13 +4864,13 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.5rem;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: rgb(82 82 91);
   padding: 0.52rem 0.45rem;
   text-align: left;
   font-size: 0.75rem;
-  transition: background 150ms ease, color 150ms ease;
+  transition: background var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 
 .plan-outline-item:hover {
@@ -4939,12 +4939,12 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 0.8rem;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: rgb(39 39 42);
   padding: 0.7rem 0.5rem;
   text-align: left;
-  transition: background 150ms ease;
+  transition: background var(--motion-fast) ease;
 }
 
 .plan-inspector-action:hover {
@@ -5023,9 +5023,9 @@ onBeforeUnmount(() => {
 
 .plan-editor-surface {
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 32px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--shadow-3);
   padding: clamp(1.25rem, 2.5vw, 2rem) clamp(1.25rem, 2.5vw, 2rem) 3rem;
 }
 
@@ -5044,7 +5044,7 @@ onBeforeUnmount(() => {
   min-height: 360px;
   align-content: center;
   padding: 3rem clamp(1rem, 5vw, 5rem);
-  color: var(--workbench-text-muted, #71717a);
+  color: var(--workbench-text-muted, var(--zinc-500));
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -5094,7 +5094,7 @@ onBeforeUnmount(() => {
 .dark .plan-editor-surface {
   border-color: rgba(39, 39, 42, 0.9);
   background: rgba(9, 9, 11, 0.92);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-3);
 }
 
 .plan-title-input {
@@ -5123,7 +5123,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   border: 1px solid rgba(228, 228, 231, 0.9);
   background: rgba(250, 250, 250, 0.85);
   padding: 0.85rem 0.95rem;
@@ -5173,7 +5173,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 2.55rem;
   border: 1px solid rgba(228, 228, 231, 0.92) !important;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.72) !important;
   padding: 0 0.9rem !important;
 }
@@ -5302,20 +5302,20 @@ onBeforeUnmount(() => {
     max-height: calc(100dvh - 6.5rem);
     overflow-y: auto;
     border: 1px solid rgba(228, 228, 231, 0.9);
-    border-radius: 24px;
+    border-radius: var(--radius-xl);
     background: rgba(255, 255, 255, 0.97);
-    box-shadow: 0 30px 80px rgba(15, 23, 42, 0.18);
+    box-shadow: var(--shadow-3);
     padding: 0.75rem;
     opacity: 0;
     visibility: hidden;
     transform: translateX(calc(-100% - 1rem));
-    transition: transform 220ms ease, opacity 220ms ease, visibility 220ms;
+    transition: transform var(--motion-base) ease, opacity var(--motion-base) ease, visibility var(--motion-base);
   }
 
   .dark .plan-editor-left-rail {
     border-color: rgba(63, 63, 70, 0.9);
     background: rgba(18, 18, 20, 0.97);
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--shadow-3);
   }
 
   .plan-editor-left-rail.is-drawer-open {
@@ -5349,7 +5349,7 @@ onBeforeUnmount(() => {
     flex: 0 0 auto;
     place-items: center;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--workbench-text-muted);
     cursor: pointer;
@@ -5398,7 +5398,7 @@ onBeforeUnmount(() => {
   align-items: start;
   gap: 0.5rem;
   padding: 0.15rem 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .plan-row::before,
@@ -5468,13 +5468,12 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(244, 244, 245, 0.86);
   color: rgb(82 82 91);
   opacity: 1;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
-  backdrop-filter: blur(14px);
-  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  box-shadow: var(--shadow-2);
+  transition: opacity var(--motion-fast) ease, background-color var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 
 .plan-row-handle {
@@ -5483,8 +5482,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(228, 228, 231, 0.9);
   background: rgba(255, 255, 255, 0.96);
   color: rgb(39 39 42);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
-  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-3);
 }
 
 .plan-row-handle span {
@@ -5498,7 +5496,7 @@ onBeforeUnmount(() => {
   border-color: rgba(63, 63, 70, 0.92);
   background: rgba(24, 24, 27, 0.98);
   color: white;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+  box-shadow: var(--shadow-3);
 }
 
 .plan-row-select span {
@@ -5567,7 +5565,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(228, 228, 231, 0.9);
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-3);
   backdrop-filter: blur(20px);
   padding: 0.35rem;
 }
@@ -5579,7 +5577,7 @@ onBeforeUnmount(() => {
 .dark .inline-ai-toolbar {
   border-color: rgba(63, 63, 70, 0.92);
   background: rgba(9, 9, 11, 0.82);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
+  box-shadow: var(--shadow-3);
 }
 
 .inline-ai-toolbar::-webkit-scrollbar {
@@ -5602,7 +5600,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 9999px;
   font-size: 0.78rem;
-  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, opacity var(--motion-fast) ease;
 }
 
 .inline-ai-toolbar-primary,
@@ -5626,7 +5624,7 @@ onBeforeUnmount(() => {
   border-color: rgba(24, 24, 27, 0.08);
   background: rgba(24, 24, 27, 0.92);
   color: white;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  box-shadow: var(--shadow-3);
 }
 
 .inline-ai-toolbar-primary:hover,
@@ -5656,7 +5654,7 @@ onBeforeUnmount(() => {
   border-color: rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.96);
   color: rgb(9 9 11);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .inline-ai-toolbar-primary {
@@ -5704,7 +5702,7 @@ onBeforeUnmount(() => {
   width: 100%;
   border: 0;
   background: transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0.65rem 0.8rem;
   text-align: left;
   font-size: 0.9rem;
@@ -5736,17 +5734,17 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 1201;
   width: 320px;
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   border: 1px solid rgba(228, 228, 231, 0.95);
   background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--shadow-3);
   padding: 0.65rem;
 }
 
 .dark .slash-panel {
   border-color: rgba(39, 39, 42, 0.95);
   background: rgba(9, 9, 11, 0.98);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-3);
 }
 
 .slash-header {
@@ -5761,7 +5759,7 @@ onBeforeUnmount(() => {
 .slash-search {
   width: 100%;
   border: 1px solid rgba(228, 228, 231, 0.95);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   padding: 0.7rem 0.85rem;
   font-size: 0.9rem;
@@ -5798,7 +5796,7 @@ onBeforeUnmount(() => {
   padding: 0.38rem 0.72rem;
   font-size: 0.74rem;
   color: rgb(82 82 91);
-  transition: all 0.18s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .slash-category-chip:hover,
@@ -5859,7 +5857,7 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
   border: 0;
   background: transparent;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 0.7rem 0.75rem;
   text-align: left;
 }
@@ -5880,7 +5878,7 @@ onBeforeUnmount(() => {
   width: 34px;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(244, 244, 245, 1);
   font-size: 0.8rem;
   font-weight: 700;
@@ -5983,7 +5981,7 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
   font-weight: 600;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) ease, background var(--motion-base) ease;
 }
 
 .unscheduled-filter-field input:focus,
@@ -6011,9 +6009,9 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .plan-editor-surface {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 1rem 0.7rem 2.5rem;
-    box-shadow: 0 14px 42px rgba(24, 24, 27, 0.06);
+    box-shadow: var(--shadow-3);
   }
 
   .plan-row {
@@ -6038,7 +6036,7 @@ onBeforeUnmount(() => {
   }
 
   .plan-empty-state {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 3.25rem 1rem;
   }
 
@@ -6088,20 +6086,20 @@ onBeforeUnmount(() => {
 
 /* Notion 页面对标：无卡片边框/白底/760列/16px1.5正文/灰hover */
 .plan-editor-surface{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:24px 24px 30vh!important}
-.plan-editor-rail{border:0!important;border-radius:6px!important;background:transparent!important;padding:8px!important}
-.plan-outline-item{border-radius:6px;padding:4px 8px;font-size:14px}
+.plan-editor-rail{border:0!important;border-radius:var(--radius-sm)!important;background:transparent!important;padding:8px!important}
+.plan-outline-item{border-radius:var(--radius-sm);padding:4px 8px;font-size:14px}
 .plan-outline-item:hover{background:var(--notion-hover)}
 .plan-document{max-width:760px;margin-inline:auto;font-size:16px;line-height:1.5;color:var(--notion-text)}
 .plan-empty-state{color:var(--notion-faint);font-size:16px}
-.plan-row{border-radius:4px;padding:1px 0}
+.plan-row{border-radius:var(--radius-sm);padding:1px 0}
 .plan-row-active{background:transparent!important}
 .plan-row-selected{background:rgba(35,131,226,.14)!important;box-shadow:none!important}
 .dark .plan-row-selected{background:rgba(35,131,226,.28)!important}
-.inline-ai-toolbar{border-radius:8px!important;background:var(--workbench-surface)!important;box-shadow:var(--shadow-3)!important;border:1px solid var(--notion-border)}
+.inline-ai-toolbar{border-radius:var(--radius-sm)!important;background:var(--workbench-surface)!important;box-shadow:var(--shadow-3)!important;border:1px solid var(--notion-border)}
 .inline-ai-toolbar-btn,.inline-ai-toolbar-primary,.inline-ai-chip,.inline-ai-close{border-radius:6px!important}
-.row-menu-item,.export-menu-item{border-radius:6px;padding:6px 8px;font-size:14px}
+.row-menu-item,.export-menu-item{border-radius:var(--radius-sm);padding:6px 8px;font-size:14px}
 .row-menu-item:hover,.export-menu-item:hover{background:var(--notion-hover)!important}
-.slash-panel{border-radius:8px!important;box-shadow:var(--shadow-3)!important}
+.slash-panel{border-radius:var(--radius-sm)!important;box-shadow:var(--shadow-3)!important}
 .plan-new-line{color:var(--notion-faint);font-size:16px;padding:3px 0 3px 64px}
 .plan-new-line:hover{color:var(--notion-muted)}
 @media(max-width:640px){.plan-editor-surface{padding:16px 16px 30vh!important}.plan-new-line{padding-left:0}}

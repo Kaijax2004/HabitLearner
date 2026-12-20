@@ -177,8 +177,8 @@ const onDrop = (event) => {
   display: grid;
   grid-template-columns: 3rem minmax(0, 1fr);
   min-width: 0;
-  border-radius: 12px;
-  transition: background 150ms ease, box-shadow 150ms ease;
+  border-radius: var(--radius-md);
+  transition: background var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
 
@@ -222,7 +222,7 @@ const onDrop = (event) => {
   color: var(--workbench-text-muted);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 150ms ease, background 150ms ease;
+  transition: opacity var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 
 .plan-row:hover .plan-row-select,
@@ -270,7 +270,7 @@ const onDrop = (event) => {
 }
 
 .plan-row-select-active {
-  color: #18181b;
+  color: var(--ink);
 }
 
 .dark .plan-row-select-active {
@@ -294,7 +294,7 @@ const onDrop = (event) => {
   left: 0.35rem;
   height: 2px;
   border-radius: 999px;
-  background: #18181b;
+  background: var(--ink);
   content: '';
 }
 
@@ -341,7 +341,7 @@ const onDrop = (event) => {
 .plan-row{border-radius:4px}
 .plan-row-selected{background:rgba(35,131,226,.14)!important;box-shadow:none!important}
 .dark .plan-row-selected{background:rgba(35,131,226,.28)!important}
-.plan-row-select,.plan-row-handle{width:24px;height:24px;border-radius:6px;color:var(--notion-faint)}
+.plan-row-select,.plan-row-handle{width:24px;height:24px;border-radius:var(--radius-sm);color:var(--notion-faint)}
 .plan-row-select:hover,.plan-row-handle:hover{background:var(--notion-hover)!important;color:var(--notion-muted)}
 .plan-row-drop-before::before,.plan-row-drop-after::after{background:var(--notion-blue)!important;height:3px;left:48px}
 .plan-row-drop-merge{background:rgba(35,131,226,.14)!important;box-shadow:inset 0 0 0 2px rgba(35,131,226,.5)!important}

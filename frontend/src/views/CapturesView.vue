@@ -965,7 +965,7 @@ onMounted(async () => {
   padding: 0 1rem;
   font-size: 0.8125rem;
   font-weight: 700;
-  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+  transition: transform var(--motion-base) ease, background var(--motion-base) ease, border-color var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .capture-primary-button {
@@ -1058,23 +1058,23 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 1rem;
   border: 1px solid rgba(24, 24, 27, 0.12);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.92);
   padding: 1rem;
 }
 
 .capture-card {
   border: 1px solid rgba(212, 212, 216, 0.86);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.82);
   padding: 1rem;
-  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color var(--motion-base) ease, background var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 
 .capture-card.is-selected {
   border-color: rgb(24, 24, 27);
   background: white;
-  box-shadow: 0 16px 36px rgba(24, 24, 27, 0.08);
+  box-shadow: var(--shadow-3);
 }
 
 .capture-check {
@@ -1124,7 +1124,7 @@ onMounted(async () => {
 
 .capture-conversion-panel {
   border: 1px solid rgba(212, 212, 216, 0.9);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background:
     radial-gradient(circle at top right, rgba(24, 24, 27, 0.06), transparent 36%),
     rgba(255, 255, 255, 0.78);
@@ -1174,7 +1174,7 @@ onMounted(async () => {
 .dark .capture-card.is-selected {
   border-color: white;
   background: rgba(39, 39, 42, 0.82);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .capture-check span {
@@ -1210,8 +1210,8 @@ onMounted(async () => {
     flex-direction: column;
   }
 }
-.voice-wave{display:flex;align-items:center;gap:3px;height:56px;padding:6px 12px;margin-bottom:8px;border-radius:12px;background:rgba(120,113,100,.10)}
+.voice-wave{display:flex;align-items:center;gap:3px;height:56px;padding:6px 12px;margin-bottom:8px;border-radius:var(--radius-md);background:rgba(120,113,100,.10)}
 .voice-wave i{width:4px;border-radius:2px;background:#e5484d;opacity:.92;transition:height .07s linear}
 .voice-wave span{margin-left:8px;font-size:12px;opacity:.65;white-space:nowrap}
-.capture-voice-button{padding:10px;border-radius:12px;border:1px dashed rgba(120,113,100,.5);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px}
+.capture-voice-button{padding:10px;border-radius:var(--radius-md);border:1px dashed rgba(120,113,100,.5);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px}
 </style>

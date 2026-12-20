@@ -161,9 +161,9 @@ const run = () => {
   position: relative;
   margin: 0.85rem 0 0.6rem;
   border: 1px solid rgba(212, 212, 216, 0.95);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 16px 40px rgba(24, 24, 27, 0.08);
+  box-shadow: var(--shadow-3);
   padding: 0.9rem;
   padding-bottom: 4.15rem;
 }
@@ -297,7 +297,7 @@ const run = () => {
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.96);
   padding: 0.25rem 0.35rem 0.25rem 0.6rem;
-  box-shadow: 0 10px 24px rgba(24, 24, 27, 0.1);
+  box-shadow: var(--shadow-3);
   backdrop-filter: blur(12px);
 }
 
@@ -328,7 +328,7 @@ const run = () => {
 .dark .ai-composer-model-switch {
   border-color: rgba(63, 63, 70, 0.95);
   background: rgba(24, 24, 27, 0.96);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .ai-composer-model-switch select {
@@ -390,7 +390,7 @@ const run = () => {
   overflow: auto;
   margin: 0.65rem 0 0;
   white-space: pre-wrap;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgb(250 250 250);
   color: rgb(39 39 42);
   font: inherit;
@@ -413,7 +413,7 @@ const run = () => {
 .ai-composer-block-item {
   display: flex;
   gap: 0.55rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgb(250 250 250);
   padding: 0.55rem 0.7rem;
   color: rgb(63 63 70);
@@ -463,8 +463,8 @@ const run = () => {
   color: rgb(244 244 245);
 }
 .ai-composer-diff{display:flex;flex-direction:column;gap:6px;white-space:pre-wrap;word-break:break-word}
-.ai-diff-del{color:#b91c1c;background:rgba(239,68,68,.12);text-decoration:line-through;border-radius:6px;padding:6px 8px}
-.ai-diff-ins{color:inherit;background:rgba(34,197,94,.14);text-decoration:none;border-radius:6px;padding:6px 8px}
+.ai-diff-del{color:#b91c1c;background:rgba(239,68,68,.12);text-decoration:line-through;border-radius:var(--radius-sm);padding:6px 8px}
+.ai-diff-ins{color:inherit;background:rgba(34,197,94,.14);text-decoration:none;border-radius:var(--radius-sm);padding:6px 8px}
 .ai-stream-caret{animation:ai-caret-blink 1s steps(1) infinite}
 @keyframes ai-caret-blink{50%{opacity:0}}
 </style>

@@ -116,18 +116,18 @@ const handlePreviewKeydown = (event) => {
   width: 100%;
   min-height: 2.9rem;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--workbench-text, #18181b);
+  color: var(--workbench-text, var(--ink));
   padding: 0.62rem 0.75rem;
   text-align: left;
-  transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  transition: background-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
 .lazy-rich-preview:hover,
 .lazy-rich-preview:focus-visible {
   background: rgba(250, 250, 250, 0.72);
-  box-shadow: 0 8px 24px rgba(24, 24, 27, 0.04);
+  box-shadow: var(--shadow-3);
   outline: none;
 }
 

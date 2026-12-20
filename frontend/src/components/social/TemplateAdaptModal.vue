@@ -135,10 +135,10 @@ onMounted(load)
 .adapt-close { background: none; border: 0; cursor: pointer; color: inherit; font-size: 1rem; height: fit-content; }
 .adapt-controls { display: flex; gap: 1rem; flex-wrap: wrap; align-items: end; }
 .adapt-controls label { display: grid; gap: 0.3rem; font-size: 0.88rem; }
-.adapt-controls input, .adapt-controls select { padding: 0.5rem 0.7rem; border-radius: 10px; border: 1px solid var(--workbench-border, #ddd6c4); background: transparent; color: inherit; }
-.adapt-chip { font-size: 0.78rem; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--workbench-border, #ddd6c4); }
+.adapt-controls input, .adapt-controls select { padding: 0.5rem 0.7rem; border-radius: var(--radius-md); border: 1px solid var(--workbench-border, var(--sand)); background: transparent; color: inherit; }
+.adapt-chip { font-size: 0.78rem; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--workbench-border, var(--sand)); }
 .adapt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
-.adapt-item { border: 1px solid var(--workbench-border, #e5e0d5); border-radius: 14px; padding: 0.8rem 0.9rem; }
+.adapt-item { border: 1px solid var(--workbench-border, var(--paper-line)); border-radius: var(--radius-md); padding: 0.8rem 0.9rem; }
 .adapt-item.is-conflict { border-color: #dc2626; }
 .adapt-item.is-merge { opacity: 0.75; }
 .adapt-item label { display: flex; gap: 0.7rem; align-items: flex-start; cursor: pointer; }

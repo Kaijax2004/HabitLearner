@@ -112,7 +112,7 @@ defineEmits(['close-unscheduled', 'update-search', 'update-type', 'schedule', 'c
 .unscheduled-filter-field {
   display: grid;
   gap: 0.4rem;
-  color: #71717a;
+  color: var(--zinc-500);
   font-size: 0.68rem;
   font-weight: 700;
 }
@@ -122,9 +122,9 @@ defineEmits(['close-unscheduled', 'update-search', 'update-type', 'schedule', 'c
 .schedule-input {
   width: 100%;
   border: 1px solid #e4e4e7;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: white;
-  color: #18181b;
+  color: var(--ink);
   padding: 0.7rem 0.8rem;
   font-size: 0.8rem;
   outline: none;
@@ -134,7 +134,7 @@ defineEmits(['close-unscheduled', 'update-search', 'update-type', 'schedule', 'c
 .dark .unscheduled-filter-field select,
 .dark .schedule-input {
   border-color: #3f3f46;
-  background: #18181b;
-  color: #f4f4f5;
+  background: var(--ink);
+  color: var(--zinc-100);
 }
 </style>

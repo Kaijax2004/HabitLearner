@@ -189,14 +189,14 @@ export default {
 
 .onboarding-container {
   background: white;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 30px;
   max-width: 500px;
   width: 100%;
   max-height: 80vh;
   overflow: hidden;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-  transition: transform 0.3s ease;
+  box-shadow: var(--shadow-3);
+  transition: transform var(--motion-slow) ease;
 }
 
 .slide-in {
@@ -241,7 +241,7 @@ export default {
   color: #666;
   padding: 5px;
   border-radius: 50%;
-  transition: all 0.2s;
+  transition: all var(--motion-base);
 }
 
 .close-btn:hover {
@@ -256,7 +256,7 @@ export default {
 }
 
 .slide {
-  animation: fadeIn 0.3s ease;
+  animation: fadeIn var(--motion-slow) ease;
 }
 
 @keyframes fadeIn {
@@ -312,12 +312,12 @@ export default {
   border-radius: 50%;
   background-color: #e0e0e0;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--motion-base);
 }
 
 .dot.active {
   width: 24px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background-color: #4CAF50;
 }
 
@@ -331,11 +331,11 @@ export default {
   flex: 1;
   padding: 12px 20px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 16px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--motion-base);
 }
 
 .prev-btn {

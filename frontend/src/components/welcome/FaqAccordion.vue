@@ -64,7 +64,7 @@ const toggle = (i) => {
   cursor: pointer;
   font: inherit;
   text-align: left;
-  color: var(--w-ink, #18181b);
+  color: var(--w-ink, var(--ink));
 }
 .faq-question {
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
@@ -80,16 +80,16 @@ const toggle = (i) => {
   height: 32px;
   border-radius: 999px;
   border: 1px solid var(--w-line, rgba(24,24,27,.12));
-  color: var(--w-muted, #5f5a52);
-  transition: transform 240ms cubic-bezier(.16,1,.3,1), color 150ms ease, border-color 150ms ease;
+  color: var(--w-muted, var(--ink-soft));
+  transition: transform var(--motion-base) var(--ease-out), color var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
-.faq-chevron.open { transform: rotate(180deg); color: var(--w-gold, #7a5f3d); }
-.faq-button:hover .faq-chevron { border-color: var(--w-gold, #7a5f3d); }
-.faq-button:focus-visible { outline: 2px solid var(--w-focus, #7a5f3d); outline-offset: 2px; }
+.faq-chevron.open { transform: rotate(180deg); color: var(--w-gold, var(--copper)); }
+.faq-button:hover .faq-chevron { border-color: var(--w-gold, var(--copper)); }
+.faq-button:focus-visible { outline: 2px solid var(--w-focus, var(--copper)); outline-offset: 2px; }
 .faq-collapse {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 240ms cubic-bezier(.16,1,.3,1);
+  transition: grid-template-rows var(--motion-base) var(--ease-out);
 }
 .faq-collapse.open { grid-template-rows: 1fr; }
 .faq-collapse-inner { overflow: hidden; min-height: 0; }
@@ -97,7 +97,7 @@ const toggle = (i) => {
   margin: 0;
   padding: 0 44px 22px 4px;
   max-width: 52em;
-  color: var(--w-muted, #5f5a52);
+  color: var(--w-muted, var(--ink-soft));
   line-height: 1.85;
   font-size: 15px;
 }

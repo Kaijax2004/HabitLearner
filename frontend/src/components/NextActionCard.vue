@@ -52,7 +52,7 @@ const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 .next-action { display: flex; align-items: center; justify-content: space-between; gap: 14px;
   flex-wrap: wrap; border: 1px solid rgb(var(--workbench-accent-rgb, 122 95 61) / .35);
   background: rgb(var(--workbench-accent-rgb, 122 95 61) / .08);
-  border-radius: 16px; padding: 14px 16px; color: var(--workbench-text, inherit); }
+  border-radius: var(--radius-lg); padding: 14px 16px; color: var(--workbench-text, inherit); }
 .next-action-copy { min-width: 0; display: grid; gap: 2px; }
 .next-action-eyebrow { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .14em;
   text-transform: uppercase; color: var(--workbench-text-muted, #5c5952); }
@@ -60,7 +60,7 @@ const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 .next-action-desc { margin: 0; font-size: 13px; line-height: 1.65; color: var(--workbench-text-muted, #5c5952); }
 .next-action-btn { flex: none; display: inline-flex; align-items: center; min-height: 44px;
   padding: 10px 18px; border-radius: 999px; border: none; cursor: pointer;
-  background: var(--workbench-text, #18181b); color: var(--workbench-page, #faf7f1);
+  background: var(--workbench-text, var(--ink)); color: var(--workbench-page, var(--paper));
   font-weight: 700; font-size: 14px; text-decoration: none; }
 .next-action-btn:hover { opacity: .92; }
 </style>

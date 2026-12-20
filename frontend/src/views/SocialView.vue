@@ -1705,8 +1705,6 @@ onBeforeUnmount(stopPresencePolling)
     linear-gradient(145deg, color-mix(in srgb, var(--workbench-glass-highlight) 52%, transparent), transparent 48%),
     var(--workbench-surface);
   box-shadow: inset 0 1px 0 var(--workbench-glass-highlight), 0 16px 48px var(--workbench-glass-shadow);
-  backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
-  -webkit-backdrop-filter: blur(var(--workbench-backdrop-blur)) saturate(170%);
   padding: clamp(1.2rem, 3vw, 2.1rem);
 }
 .social-hero h1 { margin: 0.6rem 0 0; font-size: clamp(1.7rem, 3.6vw, 2.7rem); font-weight: 860; letter-spacing: -0.06em; line-height: 1.05; }
@@ -1723,8 +1721,6 @@ onBeforeUnmount(stopPresencePolling)
   border: 1px solid var(--workbench-border); border-radius: calc(var(--workbench-radius) * 1.02);
   background: linear-gradient(145deg, color-mix(in srgb, var(--workbench-glass-highlight) 50%, transparent), transparent 50%), var(--workbench-surface);
   box-shadow: inset 0 1px 0 var(--workbench-glass-highlight), 0 12px 34px color-mix(in srgb, var(--workbench-glass-shadow) 70%, transparent);
-  backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.8)) saturate(165%);
-  -webkit-backdrop-filter: blur(calc(var(--workbench-backdrop-blur) * 0.8)) saturate(165%);
   padding: clamp(1rem, 2vw, 1.4rem);
   display: grid; gap: 0.9rem; align-content: start;
 }
@@ -1750,7 +1746,7 @@ onBeforeUnmount(stopPresencePolling)
 .social-form label { display: grid; gap: 0.35rem; font-size: 0.82rem; font-weight: 760; color: var(--workbench-text); }
 .social-form input, .social-form select, .social-form textarea, .social-select,
 .social-comment-form input, .social-comment-form select, .social-visibility-card select {
-  border: 1px solid var(--workbench-border); border-radius: 12px;
+  border: 1px solid var(--workbench-border); border-radius: var(--radius-md);
   background: var(--workbench-surface-muted); color: var(--workbench-text);
   padding: 0.6rem 0.75rem; font-size: 0.88rem; font-weight: 500; width: 100%;
 }
@@ -1771,7 +1767,7 @@ onBeforeUnmount(stopPresencePolling)
 .social-link-btn:disabled { opacity: 0.5; cursor: not-allowed; text-decoration: none; }
 .social-link-btn.is-danger { color: hsl(var(--destructive)); }
 .social-code {
-  border: 1px dashed rgb(var(--workbench-accent-rgb) / 0.55); border-radius: 10px;
+  border: 1px dashed rgb(var(--workbench-accent-rgb) / 0.55); border-radius: var(--radius-md);
   background: rgb(var(--workbench-accent-rgb) / 0.1); color: var(--workbench-text);
   padding: 0.4rem 0.7rem; font-size: 1rem; font-weight: 860; letter-spacing: 0.14em;
 }
@@ -1830,7 +1826,7 @@ onBeforeUnmount(stopPresencePolling)
 .social-result-card header strong, .social-visibility-card header strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .social-habit-icon {
   display: grid; place-items: center; width: 2.2rem; height: 2.2rem; flex-shrink: 0;
-  border-radius: 12px; background: rgb(var(--workbench-accent-rgb) / 0.13);
+  border-radius: var(--radius-md); background: rgb(var(--workbench-accent-rgb) / 0.13);
   color: rgb(var(--workbench-accent-rgb)); font-size: 1.05rem;
 }
 .social-progress { height: 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--workbench-border) 70%, transparent); overflow: hidden; }
@@ -1842,7 +1838,7 @@ onBeforeUnmount(stopPresencePolling)
 .social-self-note { margin: 0; font-size: 0.86rem; line-height: 1.7; color: var(--workbench-text); }
 .social-self-note span {
   display: inline-block; margin-right: 0.45rem; border: 1px dashed var(--workbench-border);
-  border-radius: 6px; padding: 0 0.35rem; font-size: 0.7rem; font-weight: 780; color: var(--workbench-text-muted);
+  border-radius: var(--radius-sm); padding: 0 0.35rem; font-size: 0.7rem; font-weight: 780; color: var(--workbench-text-muted);
 }
 .social-continuity { display: flex; align-items: center; gap: 0.8rem; color: var(--workbench-text-muted); font-size: 0.8rem; font-weight: 720; }
 .social-dots { display: inline-flex; gap: 0.3rem; }
@@ -1850,7 +1846,7 @@ onBeforeUnmount(stopPresencePolling)
 .social-dots i.is-done { background: rgb(var(--workbench-accent-rgb)); border-color: transparent; }
 .social-room-link {
   display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%;
-  border: 1px solid var(--workbench-border); border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--workbench-border); border-radius: var(--radius-md); cursor: pointer;
   background: var(--workbench-surface-muted); color: var(--workbench-text);
   padding: 0.7rem 0.9rem; font-size: 0.9rem; text-align: left;
 }
@@ -1873,7 +1869,7 @@ onBeforeUnmount(stopPresencePolling)
 .social-comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.65rem; }
 .social-comment-list li {
   display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start;
-  border: 1px solid var(--workbench-border); border-radius: 12px; padding: 0.75rem 0.9rem;
+  border: 1px solid var(--workbench-border); border-radius: var(--radius-md); padding: 0.75rem 0.9rem;
   background: color-mix(in srgb, var(--workbench-surface) 65%, transparent);
 }
 .social-comment-list li.is-pinned { border-color: rgb(var(--workbench-accent-rgb) / 0.55); }
@@ -1911,7 +1907,7 @@ onBeforeUnmount(stopPresencePolling)
 .social-notify-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 .social-notify-list li {
   display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start;
-  border: 1px solid var(--workbench-border); border-radius: 12px; padding: 0.75rem 0.9rem;
+  border: 1px solid var(--workbench-border); border-radius: var(--radius-md); padding: 0.75rem 0.9rem;
   background: var(--workbench-surface-muted); font-size: 0.88rem;
 }
 .social-notify-list li.is-unread { border-color: rgb(var(--workbench-accent-rgb) / 0.55); }
@@ -1923,7 +1919,7 @@ onBeforeUnmount(stopPresencePolling)
   .social-hero { flex-direction: column; }
 }
 @media (max-width: 640px) {
-  .social-hero, .social-panel { border-radius: 16px; padding: 1rem; }
+  .social-hero, .social-panel { border-radius: var(--radius-lg); padding: 1rem; }
   .social-comment-form { flex-wrap: wrap; }
   .social-comment-form input { flex: 1 1 100%; order: 3; }
   .social-person-list li { flex-wrap: wrap; }

@@ -161,9 +161,8 @@ onBeforeUnmount(() => {
   color: rgb(24, 24, 27);
   font-size: 0.8125rem;
   font-weight: 800;
-  box-shadow: 0 16px 40px rgba(24, 24, 27, 0.1);
-  backdrop-filter: blur(18px);
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  box-shadow: var(--shadow-3);
+  transition: transform var(--motion-base) ease, border-color var(--motion-base) ease;
 }
 
 .quick-capture-trigger:hover {
@@ -195,7 +194,7 @@ onBeforeUnmount(() => {
   border-radius: 2rem;
   background: rgba(255, 255, 255, 0.94);
   padding: 1.5rem;
-  box-shadow: 0 30px 90px rgba(24, 24, 27, 0.18);
+  box-shadow: var(--shadow-3);
 }
 
 .quick-capture-field,

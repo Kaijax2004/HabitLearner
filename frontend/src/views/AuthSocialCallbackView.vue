@@ -214,7 +214,7 @@ onMounted(async () => {
   padding: 2rem;
   background:
     radial-gradient(circle at 30% 15%, rgba(216, 197, 161, 0.22), transparent 32%),
-    linear-gradient(135deg, #f7f2ea, #fbf8f3);
+    linear-gradient(135deg, var(--paper-warm), #fbf8f3);
 }
 
 .social-callback-card {
@@ -224,8 +224,7 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.72);
   padding: 2.25rem;
   text-align: center;
-  box-shadow: 0 28px 60px rgba(24, 24, 27, 0.08);
-  backdrop-filter: blur(22px);
+  box-shadow: var(--shadow-3);
 }
 
 .social-callback-logo {
@@ -297,8 +296,8 @@ h1 {
 .social-code-row button {
   border: 1px solid rgba(24, 24, 27, 0.12);
   border-radius: 1rem;
-  background: #18181b;
-  color: #fff;
+  background: var(--ink);
+  color: var(--white);
   padding: 0 1rem;
   font-weight: 700;
 }
@@ -317,8 +316,8 @@ h1 {
   margin-top: 1rem;
   border: 0;
   border-radius: 999px;
-  background: #18181b;
-  color: #fff;
+  background: var(--ink);
+  color: var(--white);
   padding: 0.82rem 1.3rem;
   font-weight: 700;
 }

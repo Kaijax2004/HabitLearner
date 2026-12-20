@@ -249,28 +249,28 @@ defineExpose({ load})
 
 <style scoped>
 .weekly-card-wrap { display: grid; gap: 16px; max-width: 560px;}
-.weekly-card { border-radius: 28px; padding: 30px; color: #18181b;
+.weekly-card { border-radius: var(--radius-xl); padding: 30px; color: var(--ink);
 background: linear-gradient(150deg, #fbf7ef, #f1e8d8); border: 1px solid rgba(24,24,27,.12);
-box-shadow: 0 24px 48px rgba(24,24,27,.10);}
+box-shadow: var(--shadow-3);}
 .weekly-card header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start;}
-.wc-brand { margin: 0; font-size: 12px; font-weight: 700; letter-spacing:.18em; color: #5f5a52;}
+.wc-brand { margin: 0; font-size: 12px; font-weight: 700; letter-spacing:.18em; color: var(--ink-soft);}
 .weekly-card h3 { margin: 10px 0 6px; font-size: 32px;
 font-family: "Iowan Old Style", "Noto Serif SC", "Songti SC", serif;}
-.wc-range { margin: 0; color: #5f5a52; font-size: 14px;}
+.wc-range { margin: 0; color: var(--ink-soft); font-size: 14px;}
 .wc-badge { font-size: 12px; border: 1px solid rgba(24,24,27,.18); border-radius: 999px; padding: 4px 12px; white-space: nowrap;}
-.wc-state { color: #5f5a52; padding: 32px 0;}
+.wc-state { color: var(--ink-soft); padding: 32px 0;}
 .wc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px;}
-.wc-stat { background: rgba(255,255,255,.72); border-radius: 18px; padding: 16px 18px; display: grid; gap: 4px;}
+.wc-stat { background: rgba(255,255,255,.72); border-radius: var(--radius-lg); padding: 16px 18px; display: grid; gap: 4px;}
 .wc-stat strong { font-size: 24px;}
-.wc-stat span { font-size: 13px; color: #5f5a52;}
+.wc-stat span { font-size: 13px; color: var(--ink-soft);}
 .wc-top { margin: 18px 0 0; font-weight: 600; line-height: 1.7;}
-.wc-slogan { margin: 22px 0 0; color: #5f5a52;
+.wc-slogan { margin: 22px 0 0; color: var(--ink-soft);
 font-family: "Iowan Old Style", "Noto Serif SC", "Songti SC", serif; font-size: 17px;}
 .wc-error { margin: 0; color: #b23a30; font-size: 14px;}
 .wc-actions { display: flex; gap: 10px; flex-wrap: wrap;}
 .wc-btn { min-height: 44px; padding: 10px 20px; border-radius: 999px; cursor: pointer;
 border: 1px solid rgba(127,127,127,.45); background: transparent; color: inherit; font-weight: 700; font-size: 14px;}
-.wc-btn-dark { background: #18181b; color: #faf7f1; border-color: transparent;}
+.wc-btn-dark { background: var(--ink); color: var(--paper); border-color: transparent;}
 .wc-btn:disabled { opacity:.5; cursor: default;}
 .wc-canvas { display: none;}
 @media (max-width: 480px) {.wc-grid { grid-template-columns: 1fr 1fr;}.weekly-card { padding: 22px;}}

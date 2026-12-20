@@ -190,13 +190,13 @@ nextTick(() => {
 <style scoped>
 .rich-text-shell {
   position: relative;
-  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+  transition: background-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
 .rich-text-shell:hover,
 .rich-text-shell.focused {
   background: rgba(250, 250, 250, 0.7);
-  box-shadow: 0 8px 24px rgba(24, 24, 27, 0.04);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .rich-text-shell:hover,
@@ -252,7 +252,7 @@ nextTick(() => {
   border-radius: 0.75rem;
   background: white;
   padding: 0.25rem;
-  box-shadow: 0 12px 28px rgba(24, 24, 27, 0.12);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .rich-text-toolbar {

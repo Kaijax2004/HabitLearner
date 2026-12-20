@@ -331,7 +331,7 @@ onMounted(loadPage)
   height: 2.4rem;
   place-items: center;
   border: 1px solid var(--workbench-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   color: var(--workbench-text-muted);
 }
 .workspace-page-title {
@@ -433,7 +433,7 @@ onMounted(loadPage)
 .workspace-page-add-block {
   width: 100%;
   border: 1px dashed var(--workbench-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--workbench-text-muted);
   padding: 0.8rem;
@@ -449,7 +449,7 @@ onMounted(loadPage)
   width: min(100%, 52rem);
   margin: 1rem auto 0;
   border: 1px solid var(--workbench-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--workbench-surface-muted);
   padding: 1rem;
   display: grid;
@@ -459,7 +459,7 @@ onMounted(loadPage)
 }
 .manual-card-form input, .manual-card-form textarea {
   border: 1px solid var(--workbench-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--workbench-text);
   padding: 0.6rem 0.8rem;
@@ -490,7 +490,7 @@ onMounted(loadPage)
   border-radius: 999px;
   background: var(--workbench-surface-muted);
   padding: 0.6rem 1.1rem;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-3);
   z-index: 60;
   max-width: calc(100vw - 2rem);
 }

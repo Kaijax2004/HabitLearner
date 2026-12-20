@@ -589,7 +589,7 @@ onMounted(loadOverview)
   padding: 0 1.1rem;
   font-size: 0.875rem;
   font-weight: 700;
-  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+  transition: transform var(--motion-base) ease, background var(--motion-base) ease, border-color var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .insights-range-button,
@@ -619,7 +619,7 @@ onMounted(loadOverview)
   border-radius: 1.5rem;
   background: rgba(255, 255, 255, 0.96);
   padding: 1rem;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-3);
   backdrop-filter: blur(18px);
 }
 
@@ -645,7 +645,7 @@ onMounted(loadOverview)
 .insights-task-row,
 .insights-dimension-card {
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.78);
   padding: 1rem;
 }
@@ -659,7 +659,7 @@ onMounted(loadOverview)
 
 .insights-empty {
   border: 1px dashed rgba(212, 212, 216, 0.95);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 1rem;
   color: rgb(113, 113, 122);
   font-size: 0.875rem;

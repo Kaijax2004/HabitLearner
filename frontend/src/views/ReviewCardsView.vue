@@ -289,7 +289,7 @@ onMounted(() => { load(); loadAll() })
 .review-card {
   margin-top: 0.75rem;
   border: 1px solid var(--workbench-border);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--workbench-surface-muted);
   padding: clamp(1.25rem, 4vw, 2.5rem);
   display: grid;
@@ -374,7 +374,7 @@ onMounted(() => { load(); loadAll() })
 .review-form {
   margin-top: 1.25rem;
   border: 1px solid var(--workbench-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--workbench-surface-muted);
   padding: 1rem;
   display: grid;
@@ -383,7 +383,7 @@ onMounted(() => { load(); loadAll() })
 .review-form input, .review-form textarea,
 .review-manage-row input, .review-manage-row textarea {
   border: 1px solid var(--workbench-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--workbench-text);
   padding: 0.6rem 0.8rem;

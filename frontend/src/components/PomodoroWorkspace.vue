@@ -1350,7 +1350,7 @@ onBeforeUnmount(() => {
   padding: 0.68rem 0.92rem;
   color: rgb(24, 24, 27);
   outline: none;
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .dark .input-token {
@@ -1369,7 +1369,7 @@ onBeforeUnmount(() => {
 
 .input-token--preview {
   padding: 0.5rem 0.75rem;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   font-size: 0.8125rem;
 }
 
@@ -1383,7 +1383,7 @@ onBeforeUnmount(() => {
   padding: 0.58rem 0.9rem;
   font-size: 0.875rem;
   color: rgb(39, 39, 42);
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .dark .toggle-chip {
@@ -1440,7 +1440,7 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
   font-weight: 600;
   color: rgb(39, 39, 42);
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .control-button:hover {
@@ -1507,7 +1507,7 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
   font-weight: 600;
   color: white;
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .focus-action:hover {
@@ -1536,7 +1536,7 @@ onBeforeUnmount(() => {
 
 .workspace-fade-enter-active,
 .workspace-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .workspace-fade-enter-from,

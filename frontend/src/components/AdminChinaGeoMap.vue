@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(254, 226, 226, 0.88);
   padding: 14px 16px;
   color: rgb(185, 28, 28);

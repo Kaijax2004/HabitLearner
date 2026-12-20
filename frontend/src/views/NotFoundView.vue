@@ -27,15 +27,15 @@ const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 <style scoped>
 .not-found {
---nf-bg: #f7f2ea; --nf-ink: #18181b; --nf-muted: #5f5a52; --nf-line: rgba(24,24,27,.16);
---nf-dark: #18181b; --nf-on-dark: #faf7f1;
+--nf-bg: var(--paper-warm); --nf-ink: var(--ink); --nf-muted: var(--ink-soft); --nf-line: rgba(24,24,27,.16);
+--nf-dark: var(--ink); --nf-on-dark: var(--paper);
 min-height: 100vh; display: grid; place-content: center; justify-items: center; text-align: center;
 gap: 6px; padding: 48px 24px; background: var(--nf-bg); color: var(--nf-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 :global(.dark).not-found {
---nf-bg: #0c0c0e; --nf-ink: #fafafa; --nf-muted: #b8b4ac; --nf-line: rgba(255,255,255,.2);
---nf-dark: #fafafa; --nf-on-dark: #18181b;
+--nf-bg: #0c0c0e; --nf-ink: var(--paper-white); --nf-muted: #b8b4ac; --nf-line: rgba(255,255,255,.2);
+--nf-dark: var(--paper-white); --nf-on-dark: var(--ink);
 }
 .nf-code { font-family: "JetBrains Mono", Consolas, monospace; font-size: 15px; letter-spacing:.4em;
 color: var(--nf-muted); margin: 0;}

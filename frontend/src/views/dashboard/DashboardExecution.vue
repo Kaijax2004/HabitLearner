@@ -104,7 +104,7 @@ defineEmits(['refresh', 'change-status', 'open-plan', 'open-focus', 'open-review
   border: 1px solid var(--workbench-border);
   border-radius: var(--workbench-radius);
   background: var(--workbench-surface);
-  box-shadow: 0 18px 44px rgba(24, 24, 27, 0.045);
+  box-shadow: var(--shadow-3);
 }
 
 .dashboard-section-heading,
@@ -215,7 +215,7 @@ defineEmits(['refresh', 'change-status', 'open-plan', 'open-focus', 'open-review
   align-items: center;
   justify-content: center;
   border: 1px solid var(--workbench-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--workbench-surface);
   color: var(--workbench-text-muted);
   padding: 0.55rem 0.85rem;

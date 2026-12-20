@@ -71,7 +71,7 @@ const flatPages = computed(() => {
 .plan-page-tree-add:hover,
 .plan-page-tree-child:hover {
   background: rgba(228, 228, 231, 0.72);
-  color: #18181b;
+  color: var(--ink);
 }
 
 .plan-page-tree-list {
@@ -86,7 +86,7 @@ const flatPages = computed(() => {
   gap: 0.45rem;
   width: 100%;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: #52525b;
   padding-top: 0.45rem;
@@ -111,7 +111,7 @@ const flatPages = computed(() => {
 .plan-page-tree-item:hover,
 .plan-page-tree-item.is-active {
   background: rgba(228, 228, 231, 0.68);
-  color: #18181b;
+  color: var(--ink);
 }
 
 .plan-page-tree-icon {

@@ -40,10 +40,7 @@
   right: -50px;
   width: 200px;
   height: 200px;
-  background: linear-gradient(135deg, 
-    rgba(59, 130, 246, 0.1) 0%, 
-    rgba(147, 51, 234, 0.1) 50%, 
-    rgba(236, 72, 153, 0.1) 100%);
+  background: radial-gradient(circle, rgb(var(--workbench-accent-rgb) / 0.12) 0%, transparent 70%);
   border-radius: 50%;
   filter: blur(40px);
   animation: float 6s ease-in-out infinite;
@@ -60,7 +57,7 @@
   position: absolute;
   width: var(--size);
   height: var(--size);
-  background: linear-gradient(45deg, #3b82f6, #8b5cf6);
+  background: var(--workbench-accent);
   border-radius: 50%;
   opacity: var(--opacity);
   animation: floatParticle var(--duration) ease-in-out infinite;

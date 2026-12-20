@@ -122,12 +122,12 @@ defineEmits(['open-unscheduled', 'open-ai'])
   justify-content: space-between;
   gap: 0.8rem;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: rgb(39 39 42);
   padding: 0.7rem 0.5rem;
   text-align: left;
-  transition: background 150ms ease;
+  transition: background var(--motion-fast) ease;
 }
 
 .plan-inspector-action:hover {

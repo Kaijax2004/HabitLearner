@@ -276,12 +276,12 @@ watch(() => props.show, (show) => {
 /* 搜索框动画 */
 .relative input:focus {
   transform: scale(1.02);
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-base) ease;
 }
 
 /* 搜索结果悬停效果 */
 .space-y-2 > div:hover {
   transform: translateY(-1px);
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-base) ease;
 }
 </style>

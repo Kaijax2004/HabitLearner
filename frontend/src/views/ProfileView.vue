@@ -2848,11 +2848,11 @@ onBeforeUnmount(() => {
   position: relative;
   overflow: hidden;
   border: 1px solid rgba(228, 228, 231, 0.9);
-  border-radius: 32px;
+  border-radius: var(--radius-xl);
   background:
     radial-gradient(circle at 88% 12%, rgba(217, 202, 166, 0.22), transparent 28%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(244, 244, 245, 0.84));
-  box-shadow: 0 20px 60px rgba(24, 24, 27, 0.08);
+  box-shadow: var(--shadow-3);
   padding: 26px;
 }
 
@@ -2861,7 +2861,7 @@ onBeforeUnmount(() => {
   background:
     radial-gradient(circle at 88% 12%, rgba(160, 125, 52, 0.18), transparent 28%),
     linear-gradient(135deg, rgba(24, 24, 27, 0.98), rgba(9, 9, 11, 0.96));
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+  box-shadow: var(--shadow-3);
 }
 
 .profile-hero-glow {
@@ -2905,9 +2905,9 @@ onBeforeUnmount(() => {
   overflow: hidden;
   padding: 5px;
   border: 1px solid rgba(24, 24, 27, 0.12);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgb(24, 24, 27);
-  box-shadow: 0 12px 24px rgba(24, 24, 27, 0.12);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .profile-logo-mark {
@@ -2919,7 +2919,7 @@ onBeforeUnmount(() => {
 .profile-logo-mark :deep(svg) {
   width: 100% !important;
   height: 100% !important;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .profile-kicker {
@@ -2969,9 +2969,9 @@ onBeforeUnmount(() => {
   justify-content: center;
   overflow: hidden;
   border: 1px solid rgba(24, 24, 27, 0.16);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(228, 228, 231, 0.72);
-  box-shadow: 0 12px 30px rgba(24, 24, 27, 0.1);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .profile-avatar-ring {
@@ -3080,18 +3080,18 @@ onBeforeUnmount(() => {
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0 16px;
   font-size: 13px;
   font-weight: 650;
-  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform var(--motion-base) ease, background-color var(--motion-base) ease, border-color var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 
 .profile-primary-action {
   border: 1px solid rgb(24, 24, 27);
   background: rgb(24, 24, 27);
   color: white;
-  box-shadow: 0 10px 22px rgba(24, 24, 27, 0.16);
+  box-shadow: var(--shadow-3);
 }
 
 .profile-primary-action:hover {
@@ -3157,7 +3157,7 @@ onBeforeUnmount(() => {
 .profile-metric-card {
   min-width: 0;
   border: 1px solid rgba(228, 228, 231, 0.92);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.78);
   padding: 17px 18px;
 }
@@ -3258,7 +3258,7 @@ onBeforeUnmount(() => {
   gap: 14px;
   margin-top: 18px;
   border: 1px solid rgba(228, 228, 231, 0.82);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.72);
   padding: 18px;
 }
@@ -3294,7 +3294,7 @@ onBeforeUnmount(() => {
   padding: 0 14px;
   font-size: 13px;
   font-weight: 800;
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  transition: transform var(--motion-base) ease, opacity var(--motion-base) ease;
 }
 
 .profile-danger-button:hover:not(:disabled) {
@@ -3328,7 +3328,7 @@ onBeforeUnmount(() => {
 .profile-linked-social {
   margin-top: 18px;
   border: 1px solid rgba(228, 228, 231, 0.82);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(250, 250, 250, 0.72);
   padding: 18px;
 }
@@ -3369,7 +3369,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   align-items: center;
   border: 1px solid rgba(228, 228, 231, 0.82);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.82);
   padding: 13px 14px;
   text-align: left;
@@ -3403,7 +3403,7 @@ onBeforeUnmount(() => {
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   object-fit: cover;
 }
 
@@ -3478,7 +3478,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 16px;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.76);
   padding: 13px 14px;
 }
@@ -3520,7 +3520,7 @@ onBeforeUnmount(() => {
 .profile-ai-status-grid > div {
   min-width: 0;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.72);
   padding: 13px 14px;
 }
@@ -3548,7 +3548,7 @@ onBeforeUnmount(() => {
 .profile-muted-box {
   margin: 0;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.72);
   color: rgb(82, 82, 91);
   font-size: 12px;
@@ -3565,7 +3565,7 @@ onBeforeUnmount(() => {
 .profile-ai-card {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, rgba(244, 244, 245, 0.82), rgba(255, 255, 255, 0.42));
   padding: 2px;
 }
@@ -3609,7 +3609,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 17px;
   text-align: left;
-  transition: background-color 0.2s ease, transform 0.2s ease;
+  transition: background-color var(--motion-base) ease, transform var(--motion-base) ease;
 }
 
 .profile-tool-button:hover {
@@ -3627,7 +3627,7 @@ onBeforeUnmount(() => {
   height: 42px;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .profile-bottom-actions {
@@ -3677,7 +3677,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 20px;
   border: 1px solid rgba(228, 228, 231, 0.88);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: linear-gradient(135deg, rgba(250, 250, 250, 0.96), rgba(244, 244, 245, 0.64));
   padding: 28px;
 }
@@ -3724,7 +3724,7 @@ onBeforeUnmount(() => {
 .ai-provider-panel {
   min-width: 0;
   border: 1px solid rgba(228, 228, 231, 0.88);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.58);
   padding: 28px;
 }
@@ -3762,7 +3762,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 14px;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.58);
   padding: 18px;
 }
@@ -3861,7 +3861,7 @@ onBeforeUnmount(() => {
 .ai-model-count-card {
   min-height: 88px;
   border: 1px solid rgba(228, 228, 231, 0.78);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.72);
   padding: 14px 16px;
 }
@@ -3915,7 +3915,7 @@ onBeforeUnmount(() => {
 
 .ai-provider-risk-note {
   border: 1px solid rgba(245, 158, 11, 0.25);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(254, 243, 199, 0.58);
   color: rgb(146, 64, 14);
   font-size: 12px;
@@ -3941,7 +3941,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 14px;
   border: 1px solid rgba(228, 228, 231, 0.82);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.72);
   padding: 17px;
 }
@@ -4002,7 +4002,7 @@ onBeforeUnmount(() => {
 .ai-provider-empty {
   margin-top: 18px;
   border: 1px dashed rgba(161, 161, 170, 0.52);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(250, 250, 250, 0.5);
   padding: 26px 20px;
   text-align: center;
@@ -4029,10 +4029,10 @@ onBeforeUnmount(() => {
   width: min(100%, 720px);
   max-height: calc(100vh - 32px);
   overflow-y: auto;
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   border: 1px solid rgba(228, 228, 231, 0.9);
   background: rgba(255, 255, 255, 0.97);
-  box-shadow: 0 28px 80px rgba(15, 23, 42, 0.24);
+  box-shadow: var(--shadow-3);
 }
 
 .dark .modal-card {
@@ -4073,15 +4073,15 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(228, 228, 231, 0.92);
-  border-radius: 32px;
+  border-radius: var(--radius-xl);
   background: rgba(255, 255, 255, 0.97);
-  box-shadow: 0 32px 90px rgba(15, 23, 42, 0.24);
+  box-shadow: var(--shadow-3);
 }
 
 :global(.dark .profile-settings-modal) {
   border-color: rgba(63, 63, 70, 0.95);
   background: rgba(9, 9, 11, 0.98);
-  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--shadow-3);
 }
 
 :global(.profile-settings-body) {
@@ -4097,7 +4097,6 @@ onBeforeUnmount(() => {
   border-top: 1px solid rgba(228, 228, 231, 0.9);
   background: rgba(255, 255, 255, 0.9);
   padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
-  backdrop-filter: blur(16px);
 }
 
 :global(.dark .profile-settings-footer) {
@@ -4109,7 +4108,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   border: 1px solid rgba(228, 228, 231, 0.8);
   background: rgba(250, 250, 250, 0.8);
   padding: 14px 16px;
@@ -4132,7 +4131,7 @@ onBeforeUnmount(() => {
   padding: 10px 14px;
   font-size: 12px;
   font-weight: 600;
-  color: #fff;
+  color: var(--white);
   cursor: pointer;
 }
 
@@ -4192,7 +4191,7 @@ onBeforeUnmount(() => {
   padding: 8px 16px;
   font-size: 13px;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .day-chip-active {
@@ -4312,7 +4311,7 @@ onBeforeUnmount(() => {
   border-radius: calc(var(--workbench-radius) * 0.8);
   background: var(--workbench-surface);
   padding: 14px;
-  transition: transform 180ms var(--workbench-ease), border-color 180ms var(--workbench-ease);
+  transition: transform var(--motion-base) var(--workbench-ease), border-color var(--motion-base) var(--workbench-ease);
 }
 
 .notification-sound-row:hover {
@@ -4394,7 +4393,7 @@ onBeforeUnmount(() => {
   }
 
   .profile-hero-panel {
-    border-radius: 24px;
+    border-radius: var(--radius-xl);
   }
 
   .profile-hero-content,
@@ -4428,7 +4427,7 @@ onBeforeUnmount(() => {
     width: 72px;
     height: 72px;
     flex-basis: 72px;
-    border-radius: 20px;
+    border-radius: var(--radius-lg);
   }
 
   .profile-metric-card strong {
@@ -4460,7 +4459,7 @@ onBeforeUnmount(() => {
 
   .profile-identity-card {
     width: 100%;
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 14px;
   }
 
@@ -4469,20 +4468,20 @@ onBeforeUnmount(() => {
   }
 
   .profile-metric-card {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 14px 15px;
   }
 
   .profile-tool-button {
     min-height: 76px;
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 15px;
   }
 
   .profile-tool-icon {
     width: 38px;
     height: 38px;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
   }
 
   .profile-action-row > *,
@@ -4533,7 +4532,7 @@ onBeforeUnmount(() => {
 
   .modal-card {
     max-height: min(92dvh, 860px);
-    border-radius: 24px 24px 18px 18px;
+    border-radius: var(--radius-xl) var(--radius-xl) var(--radius-lg) var(--radius-lg);
   }
 
   .modal-footer {
@@ -4549,7 +4548,7 @@ onBeforeUnmount(() => {
   :global(.profile-settings-modal) {
     width: 100%;
     max-height: calc(100dvh - 16px);
-    border-radius: 26px 26px 18px 18px;
+    border-radius: var(--radius-xl) var(--radius-xl) var(--radius-lg) var(--radius-lg);
   }
 
   :global(.profile-settings-body) {

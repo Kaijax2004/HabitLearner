@@ -72,7 +72,7 @@ defineEmits(['open-plan', 'open-captures', 'open-review'])
   border: 1px solid var(--workbench-border);
   border-radius: var(--workbench-radius);
   background: var(--workbench-surface);
-  box-shadow: 0 18px 44px rgba(24, 24, 27, 0.045);
+  box-shadow: var(--shadow-3);
 }
 
 .dashboard-section-heading {
@@ -149,7 +149,7 @@ defineEmits(['open-plan', 'open-captures', 'open-review'])
   background: var(--workbench-surface-muted);
   padding: 0.85rem;
   text-align: left;
-  transition: transform 160ms ease, border-color 160ms ease;
+  transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 
 .dashboard-loop-entry:hover {
