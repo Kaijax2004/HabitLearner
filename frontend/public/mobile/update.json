@@ -1,13 +1,13 @@
 {
-  "version": "0.10.23",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.23.apk",
+  "version": "0.10.24",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.24.apk",
   "apkUrls": [
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.23.apk",
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.23.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.23.apk"
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.24.apk",
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.24.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.24.apk"
   ],
-  "notes": "更新模式改为下载新版安装包覆盖安装",
+  "notes": "快捷登录闭环：授权后自动回 App；设置新增第三方绑定/解绑；微信扫码形态",
   "force": false,
-  "sha256": "dab491220de16c0e3986de175fd7fcc4e5ea85548bef9f56432c7a7ce78aa820",
-  "size": 6609763
+  "sha256": "791fbe2b5ab58abfb98dc71f4a173411c641ae26a05a6563dc35dd16684fcaf6",
+  "size": 6609532
 }
