@@ -1,13 +1,13 @@
 {
-  "version": "0.10.33",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.33.apk",
+  "version": "0.10.34",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.34.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.33.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.33.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.33.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.34.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.34.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.34.apk"
   ],
-  "notes": "通知强引导检测修复",
+  "notes": "强引导一屏显示按钮固定底部，锁屏设置自动识别推进",
   "force": false,
-  "sha256": "6e4222679017930d272217518898003a38bf76815cae4619a617fc317c1d6299",
-  "size": 6585102
+  "sha256": "0618afa9b81abcb4cd7cf3252877cc5b4d0a107ebcfd68cb62b64dbf12933186",
+  "size": 6369609
 }
