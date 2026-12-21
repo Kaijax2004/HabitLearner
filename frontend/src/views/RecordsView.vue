@@ -122,6 +122,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import ListSkeleton from '@/components/ListSkeleton.vue'
 import { useToast } from '@/composables/useToast'
+import { PAGE_TYPE_OPTIONS } from '@/utils/pageTypes.js'
 import {
   convertRecord,
   createRecord,
@@ -136,11 +137,7 @@ const route = useRoute()
 const router = useRouter()
 const { success, error } = useToast()
 
-const typeOptions = [
-  { label: '计划', value: 'plan' },
-  { label: '笔记', value: 'note' },
-  { label: '备忘', value: 'memo' }
-]
+const typeOptions = PAGE_TYPE_OPTIONS
 
 const activeType = ref(
   typeOptions.some((option) => option.value === route.query.type) ? route.query.type : 'plan'

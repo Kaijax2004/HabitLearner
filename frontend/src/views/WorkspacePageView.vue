@@ -6,8 +6,13 @@
         <header class="workspace-page-header">
           <div class="workspace-page-icon">{{ page.icon || typeIcon }}</div>
           <input v-model="pageTitle" class="workspace-page-title" placeholder="无标题" @blur="savePage" @keydown.enter.prevent="savePage" />
-          <span class="workspace-page-save">{{ saveState }}</span>
+          <EditorSaveStatus :status="saveStatus" :text="saveState" />
         </header>
+
+        <div v-if="conflict && !conflict.show" class="save-conflict-banner">
+          <span>有保存冲突待处理，你这边的修改还没同步。</span>
+          <button type="button" @click="conflict.show = true">处理冲突</button>
+        </div>
 
         <div class="record-toolbar">
           <span class="record-type-badge">{{ typeLabel }}</span>
@@ -109,6 +114,20 @@
           @reject="formatPreview.show = false"
         />
 
+        <SaveConflictDialog
+          :show="Boolean(conflict?.show)"
+          :busy="Boolean(conflict?.busy)"
+          :server-title="conflict?.kind === 'page' ? (conflict.server?.title || '') : ''"
+          :server-text="conflict?.kind === 'block' ? blockTextOf(conflict.server) : ''"
+          :server-updated-at="conflict?.server?.updatedAt || ''"
+          :mine-title="conflict?.kind === 'page' ? (conflict.mineTitle || '') : ''"
+          :mine-text="conflict?.kind === 'block' ? blockTextOf({ content: conflict.mineContent }) : ''"
+          @keep-mine="resolveConflict('keep-mine')"
+          @use-server="resolveConflict('use-server')"
+          @merge="resolveConflict('merge')"
+          @close="conflict.show = false"
+        />
+
         <div v-if="selectedText" class="selection-bar">
           <span class="selection-preview">{{ selectedText.slice(0, 40) }}…</span>
           <button v-if="canReviewCards" type="button" :disabled="busy" @click="openManualCard(selectedText)">手动建复习卡</button>
@@ -123,12 +142,28 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import RichTextBlock from '@/views/plan/blocks/RichTextBlock.vue'
 import AutoFormatPreview from '@/components/AutoFormatPreview.vue'
 import ListSkeleton from '@/components/ListSkeleton.vue'
+import EditorSaveStatus from '@/components/editor/EditorSaveStatus.vue'
+import SaveConflictDialog from '@/components/SaveConflictDialog.vue'
+import {
+  blockTextOf,
+  conflictServerOf,
+  isOfflineFailure,
+  mergeBlockContent,
+  saveStatusText
+} from '@/utils/saveConflict.js'
+import {
+  clearStashedConflict,
+  flushOfflineQueue,
+  queueOffline,
+  readStashedConflicts
+} from '@/composables/useOfflineQueue.js'
+import { PAGE_TYPE_OPTIONS, canReviewCardsFor, pageTypeIcon, pageTypeLabel } from '@/utils/pageTypes.js'
 import {
   NON_FORMATABLE_TYPES,
   PAGE_TYPE_LABEL,
@@ -166,23 +201,28 @@ const blocks = ref([])
 const children = ref([])
 const pageTitle = ref('')
 const loading = ref(true)
-const saveState = ref('已保存')
+// 保存状态机（双端同文案）：saved 已保存 HH:mm / saving 保存中… /
+// offline 离线，联网自动同步 / conflict 有冲突，待选择 / error 保存失败
+const saveStatus = ref('saved')
+const lastSavedAt = ref(null)
+const saveState = computed(() => saveStatusText(saveStatus.value, lastSavedAt.value))
+const conflict = ref(null) // {show,busy,kind:'block'|'page',blockId,mineContent,mineTitle,server}
+const markSaved = () => {
+  lastSavedAt.value = new Date()
+  if (!conflict.value) saveStatus.value = 'saved'
+}
 const busyAction = ref('')
 const selectedText = ref('')
 
 const busy = computed(() => Boolean(busyAction.value))
-const typeOptions = [
-  { label: '计划', value: 'plan' },
-  { label: '笔记', value: 'note' },
-  { label: '备忘', value: 'memo' }
-]
-const typeLabelOf = (type) => typeOptions.find((option) => option.value === type)?.label || '计划'
+const typeOptions = PAGE_TYPE_OPTIONS
+const typeLabelOf = (type) => pageTypeLabel(type)
 const typeLabel = computed(() => typeLabelOf(page.value?.page_type))
-const typeIcon = computed(() => ({ plan: '计', note: '记', memo: '备' }[page.value?.page_type] || 'P'))
+const typeIcon = computed(() => pageTypeIcon(page.value?.page_type))
 const pageTitleLabel = computed(() => (route.path.startsWith('/records') ? '记录' : '工作台页面'))
 const convertOptions = computed(() => typeOptions.filter((option) => option.value !== (page.value?.page_type || 'plan')))
 // 复习卡只从笔记/备忘生成，计划页不放入口
-const canReviewCards = computed(() => ['note', 'memo'].includes(page.value?.page_type))
+const canReviewCards = computed(() => canReviewCardsFor(page.value?.page_type))
 const showManualCard = ref(false)
 const manualCard = ref({ title: '', question: '', answer: '' })
 
@@ -200,30 +240,197 @@ const loadPage = async () => {
     blocks.value = editorResponse.data?.blocks || []
     children.value = recordResponse?.success ? (recordResponse.data.children || []) : []
     pageTitle.value = page.value?.title || ''
+    lastSavedAt.value = page.value?.updatedAt || page.value?.updated_at || null
+    saveStatus.value = conflict.value ? 'conflict' : 'saved'
+    openStashedConflict()
   } else {
     page.value = null
   }
   loading.value = false
 }
 
-const savePage = async () => {
-  if (!page.value) return
-  saveState.value = '保存中'
-  const response = await updateEditorPage(page.value.id, { title: pageTitle.value })
-  saveState.value = response.success ? '已保存' : '保存失败'
-  if (response.success) page.value = { ...page.value, ...response.data }
+// 离线补发撞 409 留档的冲突：打开本页时弹三选，离线版不丢
+const openStashedConflict = () => {
+  if (conflict.value || !page.value) return
+  const stashed = readStashedConflicts().find((item) => (
+    item.dedupeKey === `editor-page-${page.value.id}`
+    || blocks.value.some((block) => item.dedupeKey === `editor-block-${block.id}`)
+  ))
+  if (!stashed) return
+  if (stashed.dedupeKey.startsWith('editor-page-')) {
+    conflict.value = {
+      show: true, busy: false, kind: 'page',
+      mineTitle: stashed.body?.title || '', server: stashed.server
+    }
+  } else {
+    conflict.value = {
+      show: true, busy: false, kind: 'block',
+      blockId: Number(stashed.dedupeKey.replace('editor-block-', '')),
+      mineContent: stashed.body?.content || {}, server: stashed.server
+    }
+  }
+  saveStatus.value = 'conflict'
 }
 
-const updateBlock = async (block, content) => {
+const openConflict = (next) => {
+  conflict.value = { show: true, busy: false, ...next }
+  saveStatus.value = 'conflict'
+}
+
+let titleSaveInFlight = false
+const savePage = async (overrides = {}) => {
+  if (!page.value || titleSaveInFlight) return
+  const title = overrides.title ?? pageTitle.value
+  if (!overrides.force && title === page.value.title) return
+  const baseUpdatedAt = overrides.baseUpdatedAt ?? page.value.updatedAt ?? page.value.updated_at
+  const body = { title, ...(baseUpdatedAt ? { baseUpdatedAt } : {}) }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    queueOffline({ method: 'PUT', path: `/editor/pages/${page.value.id}`, body, dedupeKey: `editor-page-${page.value.id}` })
+    saveStatus.value = 'offline'
+    return { queued: true }
+  }
+  titleSaveInFlight = true
+  saveStatus.value = 'saving'
+  const response = await updateEditorPage(page.value.id, body)
+  titleSaveInFlight = false
+  const server = conflictServerOf(response)
+  if (server) {
+    openConflict({ kind: 'page', mineTitle: title, server })
+    return response
+  }
+  if (isOfflineFailure(response)) {
+    queueOffline({ method: 'PUT', path: `/editor/pages/${page.value.id}`, body, dedupeKey: `editor-page-${page.value.id}` })
+    saveStatus.value = 'offline'
+    return { ...response, queued: true }
+  }
+  if (response.success) {
+    page.value = { ...page.value, ...response.data }
+    markSaved()
+  } else {
+    saveStatus.value = 'error'
+  }
+  return response
+}
+
+// 块保存：带 expectedVersion 基线；同块防抖+串行，避免自己连打自冲突
+const blockSaveStates = new Map()
+const saveBlockNow = async (block, content, expectedVersion) => {
+  const body = {
+    content,
+    ...(Number.isFinite(Number(expectedVersion)) ? { expectedVersion: Number(expectedVersion) } : {})
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    queueOffline({ method: 'PUT', path: `/editor/blocks/${block.id}`, body, dedupeKey: `editor-block-${block.id}` })
+    saveStatus.value = 'offline'
+    return { queued: true }
+  }
+  saveStatus.value = 'saving'
+  const response = await updateEditorBlock(block.id, body)
+  const server = conflictServerOf(response)
+  if (server) {
+    openConflict({ kind: 'block', blockId: block.id, mineContent: content, server })
+    return response
+  }
+  if (isOfflineFailure(response)) {
+    queueOffline({ method: 'PUT', path: `/editor/blocks/${block.id}`, body, dedupeKey: `editor-block-${block.id}` })
+    saveStatus.value = 'offline'
+    return response
+  }
+  if (response.success && response.data) {
+    block.version = response.data.version
+    block.updatedAt = response.data.updatedAt
+    markSaved()
+  } else {
+    saveStatus.value = 'error'
+  }
+  return response
+}
+
+const queueBlockSave = (block, delay = 600) => {
+  let state = blockSaveStates.get(block.id)
+  if (!state) { state = { timer: null, inFlight: false, dirty: false }; blockSaveStates.set(block.id, state) }
+  state.dirty = true
+  if (saveStatus.value === 'saved') saveStatus.value = 'unsaved'
+  if (state.timer) window.clearTimeout(state.timer)
+  state.timer = window.setTimeout(async () => {
+    state.timer = null
+    if (state.inFlight) return
+    // 冲突未处理时暂停该块保存，我的最新版留在本地不覆盖对方
+    if (conflict.value?.kind === 'block' && String(conflict.value.blockId) === String(block.id)) return
+    state.inFlight = true
+    state.dirty = false
+    await saveBlockNow(block, block.content, block.version)
+    state.inFlight = false
+    if (state.dirty) queueBlockSave(block, 0)
+  }, delay)
+}
+
+const updateBlock = (block, content) => {
   block.content = content
-  saveState.value = '保存中'
-  const response = await updateEditorBlock(block.id, { content })
-  saveState.value = response.success ? '已保存' : '保存失败'
+  // 冲突处理中继续编辑：更新「我的版」，选完再同步
+  if (conflict.value?.kind === 'block' && String(conflict.value.blockId) === String(block.id)) {
+    conflict.value.mineContent = content
+    return
+  }
+  queueBlockSave(block)
 }
 
-const toggleTodo = async (block, done) => {
+const toggleTodo = (block, done) => {
   block.content = { ...(block.content || {}), done }
-  await updateEditorBlock(block.id, { content: block.content })
+  queueBlockSave(block, 0)
+}
+
+// 冲突三选：keep-mine 带对方基线重发 / use-server 采用对方 / merge 按块合并
+const resolveConflict = async (choice) => {
+  const current = conflict.value
+  if (!current || current.busy) return
+  current.busy = true
+  try {
+    if (current.kind === 'page') {
+      if (choice === 'use-server') {
+        page.value = { ...page.value, ...current.server }
+        pageTitle.value = current.server?.title || ''
+      } else {
+        // 标题只有一处，合并即保留我的标题（对方其余字段已在 server 里，不回写覆盖）
+        const response = await savePage({ title: current.mineTitle, baseUpdatedAt: current.server?.updatedAt, force: true })
+        if (!response?.success && !response?.queued) return // 又冲突/失败：保留弹窗
+      }
+      clearStashedConflict(`editor-page-${page.value.id}`)
+    } else {
+      const block = blocks.value.find((item) => String(item.id) === String(current.blockId))
+      if (choice === 'use-server') {
+        if (block && current.server) {
+          block.type = current.server.type || block.type
+          block.content = current.server.content || {}
+          block.version = current.server.version
+          block.updatedAt = current.server.updatedAt
+        }
+      } else {
+        const content = choice === 'merge'
+          ? mergeBlockContent(current.mineContent, current.server?.content)
+          : current.mineContent
+        if (block) block.content = content
+        const response = await saveBlockNow(block || { id: current.blockId }, content, current.server?.version)
+        if (!response?.success && !response?.queued) return // 又冲突/失败：保留弹窗状态
+      }
+      clearStashedConflict(`editor-block-${current.blockId}`)
+    }
+    conflict.value = null
+    if (saveStatus.value !== 'offline') markSaved()
+  } finally {
+    if (conflict.value) conflict.value.busy = false
+  }
+}
+
+const handleOnline = async () => {
+  await flushOfflineQueue()
+  window.setTimeout(() => {
+    openStashedConflict()
+    if (!conflict.value && saveStatus.value === 'offline') markSaved()
+  }, 600)
+}
+const handleOffline = () => {
+  if (saveStatus.value !== 'conflict') saveStatus.value = 'offline'
 }
 
 const createBlock = async (position) => {
@@ -353,9 +560,9 @@ const applyFormatPlans = async (plans) => {
   for (const plan of [...plans].sort((a, b) => b.index - a.index)) {
     const original = blocks.value[plan.index]
     const [first, ...rest] = plan.blocks
-    const updated = await updateEditorBlock(original.id, { type: first.type, content: first.content })
+    const updated = await updateEditorBlock(original.id, { type: first.type, content: first.content, expectedVersion: original.version })
     if (!updated.success) { error('排版替换失败', { description: updated.error || '请稍后重试' }); return }
-    const inserted = [{ ...original, type: first.type, content: first.content }]
+    const inserted = [{ ...original, type: first.type, content: first.content, version: updated.data?.version ?? original.version, updatedAt: updated.data?.updatedAt }]
     for (const item of rest) {
       const created = await createEditorBlock(page.value.id, { type: item.type, content: item.content, position: plan.index + inserted.length + 1 })
       if (created.success && created.data) inserted.push(created.data)
@@ -364,7 +571,7 @@ const applyFormatPlans = async (plans) => {
   }
   blocks.value = next
   await reorderEditorBlocks(page.value.id, next.map((b) => b.id))
-  saveState.value = '已保存'
+  markSaved()
   success('已自动排版', {
     duration: 8000,
     actionLabel: '撤销',
@@ -373,7 +580,10 @@ const applyFormatPlans = async (plans) => {
       for (const b of blocks.value) {
         if (!keepIds.has(String(b.id))) await deleteEditorBlock(b.id)
       }
-      for (const b of snapshot) await updateEditorBlock(b.id, { type: b.type, content: b.content })
+      for (const b of snapshot) {
+        const restored = await updateEditorBlock(b.id, { type: b.type, content: b.content })
+        if (restored.success && restored.data) { b.version = restored.data.version; b.updatedAt = restored.data.updatedAt }
+      }
       blocks.value = snapshot
       await reorderEditorBlocks(page.value.id, snapshot.map((b) => b.id))
       success('已撤销排版，原文回来')
@@ -461,7 +671,16 @@ const openChild = (child) => {
 const goBack = () => navigateBack(router, route, page.value?.page_type ? `/records?type=${page.value.page_type}` : '/records')
 
 watch(() => route.params.id, loadPage)
-onMounted(loadPage)
+onMounted(() => {
+  loadPage()
+  window.addEventListener('online', handleOnline)
+  window.addEventListener('offline', handleOffline)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('online', handleOnline)
+  window.removeEventListener('offline', handleOffline)
+  blockSaveStates.forEach((state) => { if (state.timer) window.clearTimeout(state.timer) })
+})
 </script>
 
 <style scoped>
@@ -497,9 +716,24 @@ onMounted(loadPage)
   letter-spacing: -0.06em;
   outline: none;
 }
-.workspace-page-save {
-  color: var(--workbench-text-muted);
-  font-size: 0.72rem;
+.save-conflict-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+  border: 1px solid #f59e0b;
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.9rem;
+  font-size: 0.86rem;
+  color: var(--workbench-text);
+}
+.save-conflict-banner button {
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
 }
 .record-toolbar {
   display: flex;

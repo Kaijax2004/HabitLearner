@@ -88,6 +88,10 @@
           @delete="deleteCurrentPlan"
           @title-enter="blocks.length ? focusBlockById(blocks[0].id, 0) : createFirstBlock()"
         />
+        <div v-if="currentSaveConflict && !currentSaveConflict.show" class="save-conflict-banner">
+          <span>有保存冲突待处理，你这边的修改还没同步。</span>
+          <button type="button" @click="currentSaveConflict.show = true">处理冲突</button>
+        </div>
         <div v-if="isLoading" class="plan-editor-loading" aria-live="polite">
           <div class="plan-loading-title"></div>
           <div class="plan-loading-line w-11/12"></div>
@@ -382,6 +386,19 @@
     />
 
 
+    <SaveConflictDialog
+      :show="Boolean(currentSaveConflict?.show)"
+      :busy="Boolean(currentSaveConflict?.busy)"
+      :server-title="currentSaveConflict?.kind === 'plan' ? (currentSaveConflict.server?.title || '') : ''"
+      :server-text="currentSaveConflict?.kind === 'block' ? blockTextOf(currentSaveConflict.server) : ''"
+      :server-updated-at="currentSaveConflict?.server?.updatedAt || ''"
+      :mine-title="currentSaveConflict?.kind === 'plan' ? title : ''"
+      :mine-text="currentSaveConflict?.kind === 'block' ? blockTextOf({ content: currentSaveConflict.minePayload?.content }) : ''"
+      @keep-mine="resolveSaveConflict('keep-mine')"
+      @use-server="resolveSaveConflict('use-server')"
+      @merge="resolveSaveConflict('merge')"
+      @close="currentSaveConflict.show = false"
+    />
   </AppLayout>
 </template>
 
@@ -401,6 +418,20 @@ import PlanEditorSchedulePanel from '@/views/plan/PlanEditorSchedulePanel.vue'
 import PlanEditorAiComposer from '@/views/plan/PlanEditorAiComposer.vue'
 import PlanEditorAiPanel from '@/views/plan/PlanEditorAiPanel.vue'
 import AutoFormatPreview from '@/components/AutoFormatPreview.vue'
+import SaveConflictDialog from '@/components/SaveConflictDialog.vue'
+import {
+  blockTextOf,
+  conflictServerOf,
+  isOfflineFailure,
+  mergeBlockContent,
+  saveStatusText as formatSaveStatusText
+} from '@/utils/saveConflict.js'
+import {
+  clearStashedConflict,
+  flushOfflineQueue,
+  queueOffline,
+  readStashedConflicts
+} from '@/composables/useOfflineQueue.js'
 import {
   NON_FORMATABLE_TYPES,
   autoBlockText,
@@ -496,6 +527,11 @@ const hoveredBlockId = ref(null)
 const selectedBlockIds = ref(new Set())
 const blockSelection = ref({ active: false, anchorIndex: -1, lastIndex: -1, mode: 'replace' })
 const saveStatus = ref('saved')
+const lastSavedAt = ref(null)
+const planBaselineUpdatedAt = ref(null)
+const saveConflicts = ref([]) // [{show,busy,kind:'block'|'plan',blockId,minePayload,server}]
+const currentSaveConflict = computed(() => saveConflicts.value[0] || null)
+const offlineQueuedCount = ref(0)
 const pendingBlockIds = ref(new Set())
 const planMetaDirty = ref(false)
 let planMetaSaveTimer = null
@@ -1767,19 +1803,26 @@ const isCustomPlanType = computed(() => planType.value === 'custom')
 
 const documentWordCount = computed(() => blocks.value.reduce((sum, block) => sum + getBlockTextContent(block).replace(/\s/g, '').length, 0))
 
-const saveStatusText = computed(() => ({
-  saved: '已保存',
-  saving: '保存中',
-  unsaved: '未保存',
-  error: '保存失败'
-}[saveStatus.value] || '已保存'))
+// 双端同文案：已保存 HH:mm / 保存中… / 离线，联网自动同步
+const effectiveSaveStatus = computed(() => {
+  if (currentSaveConflict.value) return 'conflict'
+  if (offlineQueuedCount.value > 0 && saveStatus.value !== 'saving') return 'offline'
+  return saveStatus.value
+})
+const saveStatusText = computed(() => formatSaveStatusText(effectiveSaveStatus.value, lastSavedAt.value))
 
 const saveDotClass = computed(() => ({
   saved: 'bg-zinc-950 dark:bg-white',
   saving: 'bg-zinc-400',
   unsaved: 'bg-amber-500',
+  offline: 'bg-amber-500',
+  conflict: 'bg-red-500',
   error: 'bg-red-500'
-}[saveStatus.value] || 'bg-zinc-500'))
+}[effectiveSaveStatus.value] || 'bg-zinc-500'))
+
+watch(saveStatus, (value, previous) => {
+  if (value === 'saved' && previous && previous !== 'saved') lastSavedAt.value = new Date()
+})
 
 const hasUnsavedChanges = computed(() => saveStatus.value !== 'saved' || pendingBlockIds.value.size > 0 || planMetaDirty.value)
 
@@ -2006,6 +2049,8 @@ const planMetaSnapshot = () => JSON.stringify({
 })
 
 const refreshSaveStatus = () => {
+  if (currentSaveConflict.value) { saveStatus.value = 'conflict'; return }
+  if (offlineQueuedCount.value > 0) { saveStatus.value = 'offline'; return }
   saveStatus.value = (pendingBlockIds.value.size || planMetaDirty.value) ? 'unsaved' : 'saved'
 }
 
@@ -2027,6 +2072,7 @@ const flushPlanMetaSave = async () => {
   const saved = await syncPlan()
   planMetaSaveInFlight = false
   if (!saved) {
+    if (currentSaveConflict.value) { saveStatus.value = 'conflict'; return false }
     saveStatus.value = 'error'
     showError('计划信息保存失败', { description: lastPlanMetaError.value || '标题、状态或截止日期未能保存，请重试。' })
     return false
@@ -3181,25 +3227,97 @@ const clearActiveBlock = (blockId) => {
 
 const isEditorDocument = computed(() => Boolean(editorPageId.value))
 
-const updatePersistedBlock = async (block, payload) => {
-  if (!block) return { success: false, error: '块不存在' }
+// ---- 冲突不丢字：块保存带 expectedVersion、计划信息带 baseUpdatedAt ----
+// 409 时弹三选（看对方版 / 保留我的 / 合并按块取新）；离线进本机队列，
+// 联网自动同步，补发撞 409 留档后同样弹三选。
+const openSaveConflict = (next) => {
+  const key = next.kind === 'block' ? `block-${next.blockId}` : 'plan'
+  const existing = saveConflicts.value.find((item) => (
+    (item.kind === 'block' ? `block-${item.blockId}` : 'plan') === key
+  ))
+  if (existing) {
+    existing.minePayload = next.minePayload ?? existing.minePayload
+    existing.server = next.server
+    existing.show = true
+  } else {
+    saveConflicts.value = [...saveConflicts.value, { show: true, busy: false, ...next }]
+  }
+  saveStatus.value = 'conflict'
+}
 
+const dropSaveConflict = (target) => {
+  saveConflicts.value = saveConflicts.value.filter((item) => item !== target)
+  if (target.kind === 'block') clearStashedConflict(`editor-block-${target.blockId}`)
+  else clearStashedConflict(`plan-meta-${planId.value}`)
+}
+
+const openStashedSaveConflicts = () => {
+  readStashedConflicts().forEach((item) => {
+    if (item.dedupeKey === `plan-meta-${planId.value}`) {
+      openSaveConflict({ kind: 'plan', minePayload: item.body, server: item.server })
+    } else if (blocks.value.some((block) => item.dedupeKey === `editor-block-${block.id}`)) {
+      openSaveConflict({
+        kind: 'block',
+        blockId: Number(item.dedupeKey.replace('editor-block-', '')),
+        minePayload: item.body,
+        server: item.server
+      })
+    }
+  })
+}
+
+const blockSaveChains = new Map()
+const updatePersistedBlock = (block, payload) => {
+  if (!block) return Promise.resolve({ success: false, error: '块不存在' })
   if (!isEditorDocument.value) {
     return planStore.updateBlock(block.id, payload, planId.value)
   }
-
-  const nextPayload = { ...payload }
-  if (nextPayload.order !== undefined && nextPayload.position === undefined) {
-    nextPayload.position = nextPayload.order
-    delete nextPayload.order
-  }
-  const response = await updateEditorBlock(block.id, nextPayload)
-  if (response.success && response.data) {
-    Object.assign(block, response.data, {
-      order: response.data.position || block.order
-    })
-  }
-  return response
+  // 同块串行：连打时后一笔等前一笔落库并用新 version，不自冲突
+  const previous = blockSaveChains.get(String(block.id)) || Promise.resolve()
+  const run = previous.then(async () => {
+    const held = saveConflicts.value.find((item) => item.kind === 'block' && String(item.blockId) === String(block.id))
+    if (held && payload.expectedVersion === undefined) {
+      held.minePayload = { ...(held.minePayload || {}), ...payload }
+      return { success: false, code: 'SAVE_CONFLICT_HELD', error: '有冲突待处理' }
+    }
+    const nextPayload = { ...payload }
+    if (nextPayload.order !== undefined && nextPayload.position === undefined) {
+      nextPayload.position = nextPayload.order
+      delete nextPayload.order
+    }
+    if (nextPayload.expectedVersion === undefined && Number.isFinite(Number(block.version))) {
+      nextPayload.expectedVersion = Number(block.version)
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      queueOffline({ method: 'PUT', path: `/editor/blocks/${block.id}`, body: nextPayload, dedupeKey: `editor-block-${block.id}` })
+      offlineQueuedCount.value += 1
+      saveStatus.value = 'offline'
+      return { success: false, queued: true, code: 0, error: '离线，联网自动同步' }
+    }
+    const response = await updateEditorBlock(block.id, nextPayload)
+    const server = conflictServerOf(response)
+    if (server) {
+      openSaveConflict({ kind: 'block', blockId: block.id, minePayload: nextPayload, server })
+      return response
+    }
+    if (isOfflineFailure(response)) {
+      queueOffline({ method: 'PUT', path: `/editor/blocks/${block.id}`, body: nextPayload, dedupeKey: `editor-block-${block.id}` })
+      offlineQueuedCount.value += 1
+      saveStatus.value = 'offline'
+      return { ...response, queued: true }
+    }
+    if (response.success && response.data) {
+      // 只同步版本元数据，不用旧响应覆盖正在输入的正文
+      block.version = response.data.version
+      block.updatedAt = response.data.updatedAt
+      block.position = response.data.position ?? block.position
+      block.order = response.data.position || block.order
+      if (nextPayload.type !== undefined) block.type = response.data.type || block.type
+    }
+    return response
+  })
+  blockSaveChains.set(String(block.id), run.catch(() => {}))
+  return run
 }
 
 const createPersistedBlock = async (type, content, index) => {
@@ -3242,16 +3360,127 @@ const syncPlan = async () => {
     saveStatus.value = 'error'
     return false
   }
-  const res = await planStore.updatePlan(planId.value, {
+  const payload = {
     title: title.value.trim() || '无标题',
     status: status.value,
     priority: priority.value,
     type: planType.value,
     custom_type_name: planType.value === 'custom' ? customTypeName.value.trim() : null,
-    due_date: dueDate.value || null
-  })
+    due_date: dueDate.value || null,
+    ...(planBaselineUpdatedAt.value ? { baseUpdatedAt: planBaselineUpdatedAt.value } : {})
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    queueOffline({ method: 'PUT', path: `/plans/${planId.value}`, body: payload, dedupeKey: `plan-meta-${planId.value}` })
+    offlineQueuedCount.value += 1
+    saveStatus.value = 'offline'
+    lastPlanMetaError.value = ''
+    return true // 已进离线队列，联网自动同步
+  }
+  const res = await planStore.updatePlan(planId.value, payload)
+  const server = conflictServerOf(res)
+  if (server) {
+    openSaveConflict({ kind: 'plan', minePayload: payload, server })
+    lastPlanMetaError.value = ''
+    return false
+  }
+  if (isOfflineFailure(res)) {
+    queueOffline({ method: 'PUT', path: `/plans/${planId.value}`, body: payload, dedupeKey: `plan-meta-${planId.value}` })
+    offlineQueuedCount.value += 1
+    saveStatus.value = 'offline'
+    lastPlanMetaError.value = ''
+    return true
+  }
+  if (res.success && res.data?.updatedAt) planBaselineUpdatedAt.value = res.data.updatedAt
   lastPlanMetaError.value = res.success ? '' : (res.error || '')
   return !!res.success
+}
+
+const applyServerPlanMeta = (server, { keepMineTitle = false } = {}) => {
+  if (!server) return
+  if (!keepMineTitle) title.value = server.title || title.value
+  status.value = normalizePlanForEditor(server).status
+  priority.value = server.priority || priority.value
+  planType.value = normalizePlanForEditor(server).type
+  customTypeName.value = String(server.custom_type_name || '').trim()
+  dueDate.value = String(server.due_date || '').slice(0, 10)
+  planBaselineUpdatedAt.value = server.updatedAt || planBaselineUpdatedAt.value
+}
+
+// 冲突三选：keep-mine 带对方基线重发 / use-server 采用对方 /
+// merge 块按行合并、计划保留我的标题其余取对方
+const resolveSaveConflict = async (choice) => {
+  const current = currentSaveConflict.value
+  if (!current || current.busy) return
+  current.busy = true
+  try {
+    if (current.kind === 'plan') {
+      if (choice === 'use-server') {
+        applyServerPlanMeta(current.server)
+        planMetaDirty.value = false
+        dropSaveConflict(current)
+      } else if (choice === 'merge') {
+        applyServerPlanMeta(current.server, { keepMineTitle: true })
+        dropSaveConflict(current)
+        planMetaDirty.value = true
+        await flushPlanMetaSave()
+      } else {
+        planBaselineUpdatedAt.value = current.server?.updatedAt || planBaselineUpdatedAt.value
+        dropSaveConflict(current)
+        planMetaDirty.value = true
+        await flushPlanMetaSave()
+      }
+    } else {
+      const block = blocks.value.find((item) => String(item.id) === String(current.blockId))
+      if (choice === 'use-server') {
+        if (block && current.server) {
+          block.type = current.server.type || block.type
+          block.content = current.server.content || {}
+          block.version = current.server.version
+          block.updatedAt = current.server.updatedAt
+          block.__pendingPayload = null
+          pendingBlockIds.value.delete(block.id)
+        }
+        dropSaveConflict(current)
+      } else {
+        const minePayload = current.minePayload || {}
+        const content = choice === 'merge'
+          ? mergeBlockContent(minePayload.content, current.server?.content)
+          : minePayload.content
+        if (block) block.content = content
+        dropSaveConflict(current)
+        const response = await updatePersistedBlock(block || { id: current.blockId }, {
+          ...minePayload,
+          content,
+          expectedVersion: current.server?.version
+        })
+        if (response.success && block) {
+          block.__pendingPayload = null
+          pendingBlockIds.value.delete(block.id)
+        }
+      }
+    }
+    refreshSaveStatus()
+    if (saveStatus.value === 'saved') lastSavedAt.value = new Date()
+  } finally {
+    if (currentSaveConflict.value) currentSaveConflict.value.busy = false
+  }
+}
+
+const handleSaveOnline = async () => {
+  await flushOfflineQueue()
+  window.setTimeout(() => {
+    openStashedSaveConflicts()
+    if (!currentSaveConflict.value) {
+      offlineQueuedCount.value = 0
+      refreshSaveStatus()
+      if (saveStatus.value === 'saved') lastSavedAt.value = new Date()
+    }
+  }, 600)
+}
+const handleSaveOffline = () => {
+  if (!currentSaveConflict.value && (pendingBlockIds.value.size || planMetaDirty.value)) {
+    saveStatus.value = 'offline'
+  }
 }
 
 const persistCurrentOrder = async () => {
@@ -3393,6 +3622,8 @@ const loadPlan = async () => {
     if (bootstrapResponse.success && bootstrapResponse.data?.page) {
       const bootstrap = bootstrapResponse.data
       const plan = normalizePlanForEditor(bootstrap.plan || {})
+      planBaselineUpdatedAt.value = plan.updatedAt || bootstrap.page?.updatedAt || null
+      lastSavedAt.value = plan.updatedAt || bootstrap.page?.updatedAt || null
       title.value = plan.title || ''
       status.value = plan.status || 'not_started'
       priority.value = plan.priority || 'medium'
@@ -3431,6 +3662,8 @@ const loadPlan = async () => {
         return
       }
 
+      planBaselineUpdatedAt.value = plan.updatedAt || null
+      lastSavedAt.value = plan.updatedAt || null
       title.value = plan.title || ''
       status.value = plan.status || 'not_started'
       priority.value = plan.priority || 'medium'
@@ -3458,6 +3691,7 @@ const loadPlan = async () => {
     planMetaDirty.value = false
     if (planMetaSaveTimer) { window.clearTimeout(planMetaSaveTimer); planMetaSaveTimer = null }
     saveStatus.value = 'saved'
+    openStashedSaveConflicts()
     editorHistory.reset(getEditorHistorySnapshot())
     runWhenIdle(() => {
       if (currentLoadSeq !== planLoadSeq) return
@@ -3492,6 +3726,7 @@ const savePendingBlocks = async () => {
     clearBlockSaveTimer(block)
     const payload = block.__pendingPayload || { content: block.content }
     const res = await updatePersistedBlock(block, payload)
+    if (res.queued || res.code === 'SAVE_CONFLICT_HELD' || conflictServerOf(res)) return true
     if (!res.success) throw new Error(res.error || '保存失败')
     block.__pendingPayload = null
     pendingBlockIds.value.delete(blockId)
@@ -3514,8 +3749,10 @@ const saveEverything = async () => {
   const blocksSaved = await savePendingBlocks()
   const planSaved = planMetaDirty.value ? await flushPlanMetaSave() : await syncPlan()
   const orderSaved = await persistCurrentOrder()
-  saveStatus.value = blocksSaved && planSaved && orderSaved ? 'saved' : 'error'
-  return blocksSaved && planSaved && orderSaved
+  if (currentSaveConflict.value) saveStatus.value = 'conflict'
+  else if (offlineQueuedCount.value > 0) saveStatus.value = 'offline'
+  else saveStatus.value = blocksSaved && planSaved && orderSaved ? 'saved' : 'error'
+  return blocksSaved && planSaved && orderSaved && !currentSaveConflict.value
 }
 
 let historyRecordTimer = null
@@ -3545,9 +3782,13 @@ const updateBlockContent = (block, value, extraPayload = {}) => {
       const payload = block.__pendingPayload || { content: block.content }
       const res = await updatePersistedBlock(block, payload)
       if (res.success) {
-        block.__pendingPayload = null
-        pendingBlockIds.value.delete(block.id)
-        saveStatus.value = (pendingBlockIds.value.size || planMetaDirty.value) ? 'unsaved' : 'saved'
+        if (block.__pendingPayload === payload) block.__pendingPayload = null
+        if (!block.__pendingPayload) pendingBlockIds.value.delete(block.id)
+        refreshSaveStatus()
+      } else if (res.queued) {
+        saveStatus.value = 'offline'
+      } else if (currentSaveConflict.value) {
+        saveStatus.value = 'conflict'
       } else {
         saveStatus.value = 'error'
       }
@@ -4882,6 +5123,8 @@ onMounted(() => {
   document.addEventListener('keydown', editorKeyboard.handleKeydown)
   window.addEventListener('resize', onResize)
   window.addEventListener('click', onWindowClick)
+  window.addEventListener('online', handleSaveOnline)
+  window.addEventListener('offline', handleSaveOffline)
   removeKeydownListener = () => document.removeEventListener('keydown', onKeydown)
   removeSelectionChangeListener = () => document.removeEventListener('selectionchange', onSelectionChange)
   removeMousemoveListener = () => document.removeEventListener('mousemove', onEditorMousemove)
@@ -4906,10 +5149,30 @@ onBeforeUnmount(() => {
   if (removeEditorHistoryKeydown) removeEditorHistoryKeydown()
   if (removeResizeListener) removeResizeListener()
   if (removeClickListener) removeClickListener()
+  window.removeEventListener('online', handleSaveOnline)
+  window.removeEventListener('offline', handleSaveOffline)
 })
 </script>
 
 <style scoped>
+.save-conflict-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid #f59e0b;
+  border-radius: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.86rem;
+}
+.save-conflict-banner button {
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
 .plan-editor-workbench {
   display: grid;
   grid-template-columns: minmax(170px, 0.18fr) minmax(0, 1fr) minmax(220px, 0.24fr);

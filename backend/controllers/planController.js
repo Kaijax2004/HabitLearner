@@ -10,6 +10,7 @@ const {
 } = require('../models');
 const moment = require('moment');
 const { invalidateUserCache } = require('../utils/cache');
+const { parseSaveBaseline, isStaleUpdatedAt, sendConflict } = require('../utils/saveConflict');
 
 const VALID_PLAN_STATUSES = ['not_started', 'in_progress', 'completed', 'archived'];
 const VALID_PLAN_PRIORITIES = ['low', 'medium', 'high'];
@@ -212,6 +213,29 @@ exports.updatePlan = async (req, res, next) => {
     const plan = await findUserPlan(req.params.id, req.userId);
     if (!plan) {
       return res.status(404).json({ success: false, error: '计划不存在', code: 404 });
+    }
+
+    // 冲突不丢字：带 baseUpdatedAt 且服务端计划已更新 → 409 + 对方版计划；
+    // 不带基线（旧客户端）/ force（保留我的）不检查，提交值与服务端
+    // 一致（无实际变更）不误报。
+    const baseline = parseSaveBaseline(req.body);
+    if (!baseline.force && baseline.baseUpdatedAt !== undefined
+      && isStaleUpdatedAt(baseline.baseUpdatedAt, plan.updatedAt)) {
+      const identical = (req.body.title === undefined
+          || String(req.body.title || '').trim() === plan.title)
+        && (req.body.status === undefined
+          || normalizePlanStatus(req.body.status) === plan.status)
+        && (req.body.priority === undefined || req.body.priority === plan.priority)
+        && (req.body.due_date === undefined
+          || String(req.body.due_date || '') === String(plan.due_date || '').slice(0, 10));
+      if (!identical) {
+        return sendConflict(res, {
+          code: 'PLAN_CONFLICT',
+          message: '计划信息已被其他设备修改，请选择保留哪一版',
+          server: typeof plan.toJSON === 'function' ? plan.toJSON() : plan,
+          baseUpdatedAt: baseline.baseUpdatedAt
+        });
+      }
     }
 
     if (req.body.title !== undefined) {
