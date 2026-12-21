@@ -11,9 +11,9 @@
           <span :class="['status-pill', aiProviderStatus === 'configured' ? 'success' : 'warning']">
             {{ aiProviderStatus === 'configured' ? '已配置' : '尚未配置' }}
           </span>
-          <strong>{{ aiDefaultProvider?.name || (defaultAi.configured ? '默认智能路由已就绪' : '默认智能路由待填 Key') }}</strong>
+          <strong>{{ aiRealDefaultProvider?.name || (defaultAi.configured ? '默认智能路由已就绪' : '默认智能路由待填 Key') }}</strong>
           <small>
-            {{ aiDefaultProvider ? `${getProtocolLabel(aiDefaultProvider.protocol)} · ${aiDefaultProvider.model}` : '配置默认模型引擎后，小安 才会发起推理请求。' }}
+            {{ aiRealDefaultProvider ? `${getProtocolLabel(aiRealDefaultProvider.protocol)} · ${aiRealDefaultProvider.model}` : (defaultAi.configured ? `智能路由 · ${defaultAi.model || 'xiaoan-default'}（免填 Key）` : '配置自己的供应商并设为默认，或等默认智能路由填好 Key 后即可使用。') }}
           </small>
         </div>
       </section>
@@ -242,9 +242,9 @@
             </button>
           </div>
 
-          <div v-if="aiProviders.length" class="provider-list">
+          <div v-if="displayProviders.length" class="provider-list">
             <article
-              v-for="provider in aiProviders"
+              v-for="provider in displayProviders"
               :key="provider.id"
               :class="['provider-item', { active: provider.is_default }]"
             >
@@ -252,19 +252,23 @@
                 <div class="provider-title">
                   <h3>{{ provider.name }}</h3>
                   <span v-if="provider.is_default" class="status-pill success">默认</span>
+                  <span v-if="provider.is_free || provider.is_official_default" class="status-pill success">免费</span>
                   <span :class="['status-pill', provider.status === 'active' ? 'success' : 'muted']">
                     {{ provider.status === 'active' ? '启用' : '停用' }}
                   </span>
                 </div>
+                <p v-if="provider.is_official_default">官方默认供应商 · 无需填 Key，新用户直接可用；配置自己的供应商并设为默认后自动切换。</p>
+                <template v-else>
                 <p>{{ getAccessModeLabel(provider.accessMode) }} · {{ getProtocolLabel(provider.protocol) }}</p>
                 <p class="mono-line">{{ provider.model }}</p>
                 <p class="mono-line">{{ provider.base_url }}</p>
+                </template>
                 <p v-if="provider.last_tested_at" class="test-line">
                   最近测试：{{ formatDateTime(provider.last_tested_at) }}
                   <span v-if="provider.last_error"> · {{ provider.last_error }}</span>
                 </p>
               </div>
-              <div class="provider-actions">
+              <div v-if="!provider.is_official_default" class="provider-actions">
                 <button type="button" class="ghost-button" @click="editAiProvider(provider)">编辑</button>
                 <button type="button" class="ghost-button" :disabled="isTestingAiProvider" @click="testAiProviderConfig(provider.id)">测试</button>
                 <button type="button" class="ghost-button danger" @click="disableAiProvider(provider)">停用</button>
@@ -334,9 +338,12 @@ const aiProviderForm = ref({
   routingMode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: []
 })
 
-const aiDefaultProvider = computed(() => (
+const aiRealDefaultProvider = computed(() => (
   aiProviders.value.find((provider) => provider.is_default && provider.status === 'active') || null
 ))
+const aiDefaultProvider = computed(() => aiRealDefaultProvider.value || workspaceAiStore.defaultProvider)
+// 列表始终含默认供应商：后端未返回默认项时，官方默认（免费）置顶兜底
+const displayProviders = computed(() => workspaceAiStore.providersWithDefault)
 
 const aiProviderModelOptions = computed(() => {
   const map = new Map()
@@ -450,7 +457,13 @@ const buildAiProviderDraftPayload = () => ({
     timeoutMs: Number(aiProviderForm.value.timeoutMs || 15000),
     transcribeModel: aiProviderForm.value.transcribeModel || '',
     voiceTranscribeSource: aiProviderForm.value.voiceTranscribeSource || 'self',
-    voicePolish: aiProviderForm.value.voicePolish || 'rule'
+    voicePolish: aiProviderForm.value.voicePolish || 'rule',
+    routing: {
+      mode: aiProviderForm.value.routingMode || 'manual',
+      costTier: aiProviderForm.value.costTier || 'medium',
+      reasoningEffort: aiProviderForm.value.reasoningEffort || 'auto',
+      enabledModels: Array.isArray(aiProviderForm.value.enabledModels) ? [...aiProviderForm.value.enabledModels] : []
+    }
   }
 })
 
@@ -468,6 +481,7 @@ const loadAiProviders = async () => {
     const response = await listAiProviders()
     const payload = response?.data || {}
     aiProviders.value = Array.isArray(payload.providers) ? payload.providers : []
+    workspaceAiStore.setProviders(aiProviders.value)
     aiProviderCatalog.value = payload.catalog || {}
     defaultAi.value = payload.defaultAi || payload.catalog?.defaultAi || defaultAi.value
     aiProviderStatus.value = payload.status || (aiProviders.value.some((provider) => provider.is_default) ? 'configured' : 'not_configured')

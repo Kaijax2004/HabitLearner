@@ -642,7 +642,7 @@ const createReviewCardsFromPage = async (userId, page, { text, cards, generation
       const result = await generateJson(userId, {
         purpose: 'review_cards_from_page',
         prompt: `把下面内容做成复习卡，只输出JSON {"cards":[{"title":"标题","question":"自测题","answer":"参考答案","points":["要点"]}]}，最多 5 张。标题：${page.title}\n内容：${source}`,
-        maxTokens: 1200
+        scene: 'review_cards'
       });
       aiCards = Array.isArray(result?.data?.cards) ? result.data.cards : [];
     } catch (_error) {
@@ -728,7 +728,7 @@ const summarizePage = async (userId, page, { text } = {}) => {
     const result = await generateJson(userId, {
       purpose: 'summarize_page',
       prompt: `把下面内容总结成不超过 200 字的中文摘要，只输出JSON {"summary":"摘要"}。标题：${page.title}\n内容：${source}`,
-      maxTokens: 600
+      scene: 'summarize'
     });
     summary = trimText(result?.data?.summary, 1000);
     if (summary) sourceKind = result.source || 'ai';
@@ -807,7 +807,7 @@ const splitPageTasks = async (userId, page, { text, create_plan: createPlan } = 
     const result = await generateJson(userId, {
       purpose: 'split_page_tasks',
       prompt: `把下面内容拆成可执行待办，只输出JSON {"tasks":["待办1","待办2"]}，最多 10 条，每条不超过 60 字。标题：${page.title}\n内容：${source}`,
-      maxTokens: 800
+      scene: 'split_tasks'
     });
     tasks = (Array.isArray(result?.data?.tasks) ? result.data.tasks : [])
       .map((task) => trimText(task, 120)).filter(Boolean).slice(0, 10);

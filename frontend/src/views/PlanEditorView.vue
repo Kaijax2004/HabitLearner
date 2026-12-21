@@ -2265,6 +2265,7 @@ const runAiWorkspaceChat = async () => {
   try {
     const response = await chatWithMascotAssistant({
       message: question,
+      ...workspaceAiStore.sessionOptions,
       conversationId: Number(aiConversationId.value) || null,
       providerId: workspaceAiStore.hasExplicitSelection ? workspaceAiStore.normalizedSelectedProviderId : null,
       model: aiSelectedModel.value || null,

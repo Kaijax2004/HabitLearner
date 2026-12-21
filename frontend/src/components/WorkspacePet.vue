@@ -135,8 +135,7 @@
           @focus="sendState('waiting', 900, ui.listening)"
         ></textarea>
         <div class="workspace-pet-composer-footer">
-          <button type="button" class="workspace-pet-chip" :class="{ on: sessionThinking }" @click="toggleSession('thinking')">深度思考</button>
-          <button type="button" class="workspace-pet-chip" :class="{ on: sessionWebSearch }" @click="toggleSession('webSearch')">联网搜索</button>
+          <AiSessionChips />
           <button type="button" class="workspace-pet-ghost" @click="openQuickCapture">{{ ui.capture }}</button>
           <button type="submit" class="workspace-pet-send" :disabled="!canSend">
             {{ isAsking ? ui.asking : ui.send }}
@@ -153,6 +152,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { generatePlanOutlineAI } from '@/api/plans.js'
 import { chatWithMascotAssistant, listAiProviders, listWorkspacePets, rollbackWorkspaceEvent, runMascotAssistantAction } from '@/api/workspace.js'
 import { useWorkspaceAiStore } from '@/stores/workspaceAi.js'
+import AiSessionChips from '@/components/AiSessionChips.vue'
 import {
   DEFAULT_PET_SETTINGS,
   DEFAULT_PET_STATE_MAP,
@@ -404,9 +404,6 @@ const dragMoved = ref(false)
 const position = ref(readInitialPosition())
 const messagesBody = ref(null)
 const draft = ref('')
-const sessionThinking = ref(localStorage.getItem('hl-ai-thinking') === '1')
-const sessionWebSearch = ref(localStorage.getItem('hl-ai-websearch') === '1')
-const toggleSession = (k) => { if (k === 'thinking') { sessionThinking.value = !sessionThinking.value; localStorage.setItem('hl-ai-thinking', sessionThinking.value ? '1' : '0') } else { sessionWebSearch.value = !sessionWebSearch.value; localStorage.setItem('hl-ai-websearch', sessionWebSearch.value ? '1' : '0') } }
 const isAsking = ref(false)
 const lastActions = ref([])
 const lastUndo = ref(null)
@@ -867,8 +864,8 @@ const generateOutlineForCreatedPlan = async () => {
   try {
     const response = await generatePlanOutlineAI({
       providerId: workspaceAiStore.normalizedSelectedProviderId,
-      thinking: sessionThinking.value,
-      webSearch: sessionWebSearch.value,
+      // 会话双开关随请求透传（main v1.9.30：thinking / webSearch），与聊天共用 AiSessionChips 状态
+      ...workspaceAiStore.sessionOptions,
       title: plan.title,
       prompt: `请为「${plan.title}」生成一份可执行的一周计划大纲，包含目标、每日安排、准备事项和复盘问题。`,
       status: 'not_started',
@@ -1472,9 +1469,8 @@ const submitQuestion = async () => {
     const planIdMatch = String(route.path || '').match(/^\/plan\/(\d+)/)
     const response = await chatWithMascotAssistant({
       message: question,
+      ...workspaceAiStore.sessionOptions,
       providerId: workspaceAiStore.normalizedSelectedProviderId,
-      thinking: sessionThinking.value,
-      webSearch: sessionWebSearch.value,
       context: {
         ...(planIdMatch ? { planId: Number(planIdMatch[1]) } : {}),
         route: route.path,
@@ -2053,9 +2049,10 @@ onBeforeUnmount(() => {
   color: var(--workbench-text-muted);
 }
 
-.workspace-pet-chip { border:1px solid rgba(24,24,27,.18); background:transparent; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; } .workspace-pet-chip.on { background:#18181b; color:#fff; border-color:#18181b; }
 .workspace-pet-composer-footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 0.55rem;
   margin-top: 0.52rem;

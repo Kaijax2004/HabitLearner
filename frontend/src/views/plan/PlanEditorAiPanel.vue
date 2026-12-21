@@ -140,6 +140,7 @@
                 @keydown.ctrl.enter.prevent="runAiWorkspaceChat"
               />
               <div class="ai-chat-composer-footer">
+                <AiSessionChips />
                 <span>Ctrl / Command + Enter 发送</span>
                 <button type="submit" :disabled="aiChatLoading || !aiChatDraft.trim()">↑</button>
               </div>
@@ -509,6 +510,7 @@
 </template>
 <script setup>
 import { computed, isRef } from 'vue'
+import AiSessionChips from '@/components/AiSessionChips.vue'
 
 const props = defineProps({
   state: { type: Object, default: () => ({}) },

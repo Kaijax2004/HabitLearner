@@ -5,8 +5,11 @@
     <nav class="auth-nav relative z-10 border-b border-zinc-200/80 bg-white/75 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/72">
       <div class="auth-nav-inner flex items-center justify-between px-5 sm:px-8">
         <div class="auth-nav-brand flex items-center gap-3">
-          <div class="auth-nav-mark flex h-10 w-10 items-center justify-center overflow-hidden rounded-apple-lg bg-zinc-950 text-white dark:bg-zinc-950 dark:text-white">
-            <Logo size="default" class="brand-logo brand-logo--nav" />
+          <div class="auth-logo-wrap">
+            <span class="auth-logo-ring" aria-hidden="true"><i v-for="n in 12" :key="n" :style="{ '--i': n - 1 }" /></span>
+            <div class="auth-nav-mark flex h-10 w-10 items-center justify-center overflow-hidden rounded-apple-lg bg-zinc-950 text-white dark:bg-zinc-950 dark:text-white">
+              <Logo size="default" class="brand-logo brand-logo--nav" />
+            </div>
           </div>
           <div>
             <p class="text-sm font-semibold tracking-label">习知</p>
@@ -516,10 +519,10 @@
             </div>
             <div class="auth-social-grid">
               <button
-                v-for="provider in socialProviders"
+                v-for="(provider, providerIndex) in socialProviders"
                 :key="provider.key"
                 type="button"
-                class="auth-social-button"
+                class="auth-social-button" :style="{ '--i': providerIndex }"
                 :data-provider="provider.key"
                 :title="provider.label"
                 :aria-label="provider.label"
@@ -2847,5 +2850,60 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   line-height: 1.7;
   color: rgb(113, 113, 122);
+}
+
+/* ===== 登录页动效（2026-12-21）：点阵呼吸漂移在 AmbientOrbit；此处 logo 点环脉冲 /
+   标题字距入场 / 表单 stagger 弹性入场 / 聚焦上浮 / 快捷登录逐个弹出 ===== */
+.auth-logo-wrap { position: relative; flex: none; }
+.auth-logo-ring { position: absolute; inset: -9px; pointer-events: none; }
+.auth-logo-ring i {
+  position: absolute; top: 50%; left: 50%; width: 3.5px; height: 3.5px; border-radius: 999px;
+  background: var(--a-gold);
+  transform: rotate(calc(var(--i) * 30deg)) translateY(-27px);
+  opacity: .25;
+  animation: auth-ring-pulse 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 130ms);
+}
+@keyframes auth-ring-pulse {
+  0%, 100% { opacity: .18; scale: .8; }
+  35% { opacity: .95; scale: 1.45; }
+}
+@keyframes auth-title-tracking {
+  from { opacity: 0; letter-spacing: .14em; transform: translateY(10px); }
+  to { opacity: 1; letter-spacing: -.03em; transform: none; }
+}
+.auth-brand-headline { animation: auth-title-tracking 900ms var(--ease-out) both; }
+.auth-entry-header h2 { animation: auth-title-tracking 800ms var(--ease-out) 90ms both; }
+@keyframes auth-field-in {
+  from { opacity: 0; transform: translateY(16px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+.auth-auth-form > * {
+  animation: auth-field-in 560ms cubic-bezier(.34, 1.4, .64, 1) both;
+}
+.auth-auth-form > *:nth-child(1) { animation-delay: 120ms; }
+.auth-auth-form > *:nth-child(2) { animation-delay: 200ms; }
+.auth-auth-form > *:nth-child(3) { animation-delay: 280ms; }
+.auth-auth-form > *:nth-child(4) { animation-delay: 360ms; }
+.auth-auth-form > *:nth-child(n+5) { animation-delay: 440ms; }
+.auth-input {
+  transition: transform 220ms var(--ease-out), border-color 220ms ease, box-shadow 220ms ease, background 220ms ease;
+}
+.auth-input:focus { transform: translateY(-2px); }
+.auth-auth-form > div:focus-within .field-label { color: var(--a-gold); }
+.field-label { transition: color 220ms ease; }
+@keyframes auth-social-pop {
+  from { opacity: 0; transform: translateY(12px) scale(.92); }
+  to { opacity: 1; transform: none; }
+}
+.auth-social-button {
+  animation: auth-social-pop 520ms cubic-bezier(.34, 1.56, .64, 1) both;
+  animation-delay: calc(480ms + var(--i, 0) * 90ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-logo-ring i, .auth-brand-headline, .auth-entry-header h2,
+  .auth-auth-form > *, .auth-social-button { animation: none; }
+  .auth-input, .field-label { transition: none; }
+  .auth-input:focus { transform: none; }
 }
 </style>

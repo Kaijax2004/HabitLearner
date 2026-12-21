@@ -685,7 +685,7 @@ export default {
 .mobile-bottom-nav {
   position: fixed;
   right: 0;
-  bottom: 0;
+  bottom: calc(var(--site-footer-h, 34px) + env(safe-area-inset-bottom, 0px));
   left: 0;
   z-index: 44;
   padding-bottom: max(0.55rem, env(safe-area-inset-bottom, 0px));
@@ -1088,7 +1088,7 @@ export default {
   .app-main-container {
     width: min(calc(100% - 2rem), var(--workbench-content-width));
     padding-top: 0.8rem;
-    padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(6.25rem + var(--site-footer-h, 34px) + env(safe-area-inset-bottom, 0px));
   }
 }
 

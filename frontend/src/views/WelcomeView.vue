@@ -129,10 +129,7 @@ placeholder="例如：3 个月过英语六级"
 <a href="#faq">常见问题</a>
 </nav>
 </div>
-<div class="w-footer-legal">
-<span>© {{ year }} 习知 HabitLearner · 保留所有权利</span>
-<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2025144366号-1</a>
-</div>
+<!-- 版权+备案由全站常驻 SiteFooter 承载 -->
 </footer>
 </div>
 </template>
@@ -158,7 +155,6 @@ const router = useRouter()
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const goal = ref('')
-const year = new Date().getFullYear()
 const headlinePaused = ref(false)
 if (typeof window !== 'undefined') {
   const pauseOnScroll = () => {

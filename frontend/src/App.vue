@@ -5,6 +5,7 @@
         <component :is="Component" :key="route.fullPath" />
       </Transition>
     </router-view>
+    <SiteFooter />
     <RouteLoadingIndicator />
     <ToastContainer />
     <GlobalDialogHost />
@@ -29,6 +30,7 @@ import { useAuthStore } from '@/stores/auth'
 import ToastContainer from '@/components/ToastContainer.vue'
 import GlobalDialogHost from '@/components/GlobalDialogHost.vue'
 import RouteLoadingIndicator from '@/components/RouteLoadingIndicator.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 import { useReminder } from '@/composables/useReminder'
 import OnboardingAnimation from '@/components/OnboardingAnimation.vue'
 import ReminderNotification from '@/components/ReminderNotification.vue'
@@ -113,6 +115,9 @@ onUnmounted(() => {
 </script>
 
 <style>
+:root { --site-footer-h: 34px; }
+/* 常驻底部栏预留安全距：正文滚到底不被遮挡 */
+#app { padding-bottom: calc(var(--site-footer-h) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
 .route-page-enter-active {
   transition: opacity 80ms ease;
 }

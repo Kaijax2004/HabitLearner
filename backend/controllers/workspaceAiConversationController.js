@@ -38,6 +38,19 @@ const normalizeMessageActions = (actions) => {
   return normalized.length ? normalized : undefined;
 };
 
+const normalizeRouting = (routing) => {
+  if (!routing || typeof routing !== 'object') return null;
+  const str = (v, n = 120) => (v ? String(v).slice(0, n) : null);
+  return {
+    scene: str(routing.scene, 40), mode: str(routing.mode, 40),
+    model: str(routing.model), requestedModel: str(routing.requestedModel),
+    providerName: str(routing.providerName), reason: str(routing.reason, 200),
+    fallbackFrom: str(routing.fallbackFrom, 200),
+    thinking: routing.thinking ?? null, webSearch: !!routing.webSearch,
+    retried: !!routing.retried, elapsedMs: Number(routing.elapsedMs) || null
+  };
+};
+
 const normalizeMessages = (messages) => {
   if (!Array.isArray(messages)) return [];
   return messages
@@ -48,6 +61,7 @@ const normalizeMessages = (messages) => {
       content: String(message.content || '').trim().slice(0, 12000),
       createdAt: message.createdAt || new Date().toISOString(),
       model: message.model ? String(message.model).slice(0, 120) : null,
+      routing: normalizeRouting(message.routing),
       source: message.source ? String(message.source).slice(0, 40) : null,
       actions: normalizeMessageActions(message.actions)
     }))

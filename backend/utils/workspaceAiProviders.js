@@ -8,6 +8,44 @@ const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_TIMEOUT_MS = Math.max(Number(process.env.AI_PROVIDER_TIMEOUT_MS || 15000), 8000);
 const AI_NOT_CONFIGURED_CODE = 'AI_NOT_CONFIGURED';
 
+// 温度/maxTokens/单次超时/总时限 场景表（方案§2+附录）：调用方传 scene 即可，
+// 显式 temperature/maxTokens/timeoutMs 仍可覆盖；结构化任务专用大预算，不走聊天 900 截断。
+// timeoutMs=单次尝试上限，totalTimeoutMs=含重试/降级/退避在内的整轮总时限。
+const AI_SCENES = {
+  chat:            { temperature: 0.35, maxTokens: 900,  timeoutMs: 45000, totalTimeoutMs: 60000, taskTier: 'medium' },
+  plan:            { temperature: 0.2,  maxTokens: 2200, timeoutMs: 50000, totalTimeoutMs: 90000, taskTier: 'large' },
+  structured:      { temperature: 0.25, maxTokens: 2600, timeoutMs: 50000, totalTimeoutMs: 75000, taskTier: 'medium' },
+  review_cards:    { temperature: 0.2,  maxTokens: 2400, timeoutMs: 40000, totalTimeoutMs: 60000, taskTier: 'large' },
+  rewrite:         { temperature: 0.3,  maxTokens: 2600, timeoutMs: 50000, totalTimeoutMs: 75000, taskTier: 'medium' },
+  format_blocks:   { temperature: 0.25, maxTokens: 3200, timeoutMs: 50000, totalTimeoutMs: 75000, taskTier: 'medium' },
+  summarize:       { temperature: 0.2,  maxTokens: 1200, timeoutMs: 35000, totalTimeoutMs: 50000, taskTier: 'small' },
+  split_tasks:     { temperature: 0.2,  maxTokens: 1600, timeoutMs: 35000, totalTimeoutMs: 50000, taskTier: 'small' },
+  structured_json: { temperature: 0.25, maxTokens: 2400, timeoutMs: 40000, totalTimeoutMs: 60000, taskTier: 'medium' },
+  polish:          { temperature: 0.3,  maxTokens: 800,  timeoutMs: 30000, totalTimeoutMs: 40000, taskTier: 'small' },
+  test:            { temperature: 0,    maxTokens: 1024, timeoutMs: 30000, totalTimeoutMs: 45000, taskTier: 'medium' }
+};
+const resolveAiScene = (scene, overrides = {}) => {
+  const base = AI_SCENES[scene] || AI_SCENES.chat;
+  return {
+    scene: AI_SCENES[scene] ? scene : 'chat',
+    temperature: overrides.temperature ?? base.temperature,
+    // 调用方给了更大的 maxTokens（如按文本长度估算）时取大者，场景值作下限防截断
+    maxTokens: Math.max(Number(overrides.maxTokens) || 0, base.maxTokens),
+    timeoutMs: overrides.timeoutMs ?? base.timeoutMs,
+    totalTimeoutMs: overrides.totalTimeoutMs ?? base.totalTimeoutMs,
+    taskTier: overrides.taskTier || base.taskTier
+  };
+};
+// 瞬时错误：429/5xx/超时/网络抖动 → 同候选退避重试 1 次再降级下一候选。
+// 空响应/不可读有专用兜底，不在此重试；401/402/400 等配置类错误重试无意义。
+const isTransientAiError = (error) => {
+  if (!error || ['AI_EMPTY_RESPONSE', 'AI_UNREADABLE_RESPONSE', 'AI_TOTAL_TIMEOUT', AI_NOT_CONFIGURED_CODE].includes(error.code)) return false;
+  const status = Number(error.upstreamStatus || error.statusCode || error.status || 0);
+  if (status === 429 || status >= 500) return true;
+  return /timeout|timed out|aborted|fetch failed|network|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket/i.test(String(error.upstreamMessage || error.message || ''));
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const PROVIDER_TYPES = [
   { value: 'openai_compatible', label: '官方 API', description: '使用官方 API Key，作为 小安 的模型引擎。' },
   { value: 'custom', label: '纯 API / 中转 API', description: '自定义 Base URL、模型和上游协议。' },
@@ -621,6 +659,8 @@ const attemptChatCompletion = async (requestProvider, messages, temperature, max
         statusCode: response.status
       }, requestProvider), request, requestProvider);
       err.upstreamStatus = response.status;
+      const retryAfterSec = Number(response.headers?.get?.('retry-after'));
+      if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) err.retryAfterMs = Math.min(retryAfterSec * 1000, 5000);
       throw err;
     }
     const content = readAnyProviderText(data, request);
@@ -642,7 +682,9 @@ const attemptChatCompletion = async (requestProvider, messages, temperature, max
       unreadableError.provider = sanitizeProvider(requestProvider);
       throw attachRequestDebug(unreadableError, request, requestProvider);
     }
-    return { provider: sanitizeProvider(requestProvider), content: String(content || '').trim(), raw: data };
+    // 实际模型：上游/LiteLLM 实际路由到的模型在响应体 model 字段，透传给标注层
+    const actualModel = String(data?.model || '').trim() || requestProvider.model;
+    return { provider: sanitizeProvider(requestProvider), content: String(content || '').trim(), raw: data, model: actualModel, requestedModel: requestProvider.model };
   } catch (error) {
     if (error?.statusCode) throw error;
     if (error?.name === 'AbortError') throw attachRequestDebug(mapProviderError('timeout', requestProvider), request, requestProvider);
@@ -687,10 +729,20 @@ const buildCandidates = ({ providers, explicitModel, needVision, mode, costTier,
   return out.sort((a,b) => a.score - b.score);
 };
 const requestChatCompletion = async ({
-  userId, providerId = null, model = null, messages = [], temperature = 0.35,
-  maxTokens = 1000, timeoutMs = null, taskTier = 'medium', reasoningEffort = null,
-  selectionMode = null, costTier = null, strictProvider = false, thinking = null, webSearch = null
+  userId, providerId = null, model = null, messages = [], temperature = null,
+  maxTokens = null, timeoutMs = null, taskTier = null, reasoningEffort = null,
+  selectionMode = null, costTier = null, strictProvider = false, thinking = null, webSearch = null,
+  scene = null, totalTimeoutMs = null
 }) => {
+  const startedAt = Date.now();
+  const sceneCfg = resolveAiScene(scene, { temperature, maxTokens, timeoutMs, totalTimeoutMs, taskTier });
+  temperature = sceneCfg.temperature; maxTokens = sceneCfg.maxTokens;
+  timeoutMs = sceneCfg.timeoutMs; taskTier = sceneCfg.taskTier;
+  // 整轮总时限：候选×重试×退避共享同一 deadline，最坏时长有界（附录 P0）
+  const deadlineMs = Math.max(Number(process.env.AI_TOTAL_TIMEOUT_MS) || sceneCfg.totalTimeoutMs, 1000);
+  const remainingMs = () => deadlineMs - (Date.now() - startedAt);
+  const attemptTimeout = () => Math.min(timeoutMs || DEFAULT_TIMEOUT_MS, Math.max(remainingMs(), 0));
+  const attempts = [];
   let providers = userId ? await loadByokProviders(userId, strictProvider ? providerId : null) : [];
   if (providerId && !strictProvider) providers.sort((a,b) => (String(b.id)===String(providerId)) - (String(a.id)===String(providerId)));
   const explicit = !!strictProvider;
@@ -710,31 +762,55 @@ const requestChatCompletion = async ({
     const cand = candidates[i];
     const requestProvider = { ...cand.provider, model: cand.model };
     const budget = effectiveMaxTokens(cand.model, effort === 'high' ? Math.max(maxTokens, 2048) : maxTokens);
-    try {
+    // 单候选一次完整尝试（含空响应关思考重试、Responses→Chat 协议降级），每次子尝试都受总时限约束
+    const attemptCandidate = async () => {
       let result;
       try {
         try {
-          result = await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs, effort, { thinking, webSearch });
+          result = await attemptChatCompletion(requestProvider, messages, temperature, budget, attemptTimeout(), effort, { thinking, webSearch });
         } catch (emptyError) {
           if (emptyError?.code !== 'AI_EMPTY_RESPONSE' || !(emptyError.diagnosis?.truncated || emptyError.diagnosis?.hasReasoningOnly)) throw emptyError;
           // 推理截断兜底：关思考 + 抬预算同候选重试一次
-          result = await attemptChatCompletion(requestProvider, messages, temperature, Math.max(budget * 2, 4096), timeoutMs, 'low');
+          result = await attemptChatCompletion(requestProvider, messages, temperature, Math.max(budget * 2, 4096), attemptTimeout(), 'low');
         }
       } catch (error) {
         if (requestProvider.protocol !== 'openai_responses' || !shouldFallbackToChat(error)) throw error;
         const fallbackProvider = { ...requestProvider, protocol: 'openai_chat', config: { ...(requestProvider.config || {}), endpointPath: CHAT_ENDPOINT_SUFFIX, responsePath: 'choices.0.message.content' } };
-        result = await attemptChatCompletion(fallbackProvider, messages, temperature, budget, timeoutMs, effort, { thinking, webSearch });
+        result = await attemptChatCompletion(fallbackProvider, messages, temperature, budget, attemptTimeout(), effort, { thinking, webSearch });
         const hint = `检测到模型「${cand.model}」经 Responses API 无可用返回，已自动改用 Chat Completions 并成功。请到 AI 设置把「上游协议」改为 Chat Completions 后保存。`;
         result = { ...result, protocolFallback: { from: 'openai_responses', to: 'openai_chat', hint }, warning: hint };
       }
-      return { ...result,
-        routing: { mode: cand.provider.internal ? 'default-litellm' : mode, costTier: tier, reasoningEffort: effort, thinking: thinking ?? null, webSearch: !!webSearch, taskTier, needVision, model: cand.model, providerName: cand.provider.name, reason: cand.provider.internal ? '默认 LiteLLM 智能路由（多免费 Key）' : mode === 'auto' ? `自动${tier === 'low' ? '省钱' : tier === 'high' ? '质量' : '均衡'}档选模型` : '手动选定模型', fallbackFrom: i ? String(lastError?.message || '上一候选失败') : null } };
-    } catch (error) {
-      lastError = error;
-      const status = Number(lastError.statusCode || lastError.upstreamStatus || 0);
-      if (status === 401 && mode === 'manual' && !cand.provider.internal) throw lastError;
-      if (i === candidates.length - 1) throw lastError;
+      return result;
+    };
+    let retried = false;
+    for (;;) {
+      if (remainingMs() < 3000) {
+        const err = new Error(`小安 模型引擎整轮请求超过总时限（${Math.round(deadlineMs / 1000)} 秒），请稍后重试。`);
+        err.statusCode = 504; err.code = 'AI_TOTAL_TIMEOUT'; err.attempts = attempts;
+        throw err;
+      }
+      try {
+        const result = await attemptCandidate();
+        const actualModel = result.model || cand.model;
+        attempts.push({ model: actualModel, requestedModel: cand.model, providerName: cand.provider.name, ok: true, retried });
+        return { ...result, model: actualModel, requestedModel: cand.model,
+          routing: { scene: sceneCfg.scene, mode: cand.provider.internal ? 'default-litellm' : mode, costTier: tier, reasoningEffort: effort, thinking: thinking ?? null, webSearch: !!webSearch, taskTier, needVision, model: actualModel, requestedModel: cand.model, providerName: cand.provider.name, reason: cand.provider.internal ? '默认 LiteLLM 智能路由（多免费 Key）' : mode === 'auto' ? `自动${tier === 'low' ? '省钱' : tier === 'high' ? '质量' : '均衡'}档选模型` : '手动选定模型', fallbackFrom: i ? String(lastError?.message || '上一候选失败') : null, retried, attempts, elapsedMs: Date.now() - startedAt, deadlineMs } };
+      } catch (error) {
+        attempts.push({ model: cand.model, providerName: cand.provider.name, ok: false, retried, status: Number(error.upstreamStatus || error.statusCode || 0) || null, code: error.code || null });
+        // 瞬时错误（429/5xx/超时/网络）：同候选退避重试 1 次，再降级下一候选
+        if (!retried && isTransientAiError(error) && remainingMs() > 4000) {
+          retried = true;
+          const backoffMs = Math.min(error.retryAfterMs || (600 + Math.random() * 600), Math.max(remainingMs() - 3000, 0));
+          if (backoffMs > 0) await sleep(backoffMs);
+          continue;
+        }
+        lastError = error;
+        const status = Number(lastError.statusCode || lastError.upstreamStatus || 0);
+        if (status === 401 && mode === 'manual' && !cand.provider.internal) { lastError.attempts = attempts; throw lastError; }
+        break;
+      }
     }
+    if (i === candidates.length - 1) { if (lastError) lastError.attempts = attempts; throw lastError; }
   }
   throw lastError || createAiNotConfiguredError();
 };
@@ -932,7 +1008,10 @@ module.exports = {
   normalizeProviderDraft,
   upsertProvider,
   classifyModel,
+  AI_SCENES,
+  resolveAiScene,
+  isTransientAiError,
   defaultAiStatus,
   defaultAiProvider,
-  _internals: { readAnyProviderText, normalizeModelList, isReasoningModel, effectiveMaxTokens, diagnoseEmptyResponse, buildEmptyResponseHint, shouldFallbackToChat }
+  _internals: { readAnyProviderText, normalizeModelList, isReasoningModel, effectiveMaxTokens, diagnoseEmptyResponse, buildEmptyResponseHint, shouldFallbackToChat, resolveAiScene, isTransientAiError }
 };

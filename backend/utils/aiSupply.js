@@ -72,7 +72,9 @@ const hashKey = (s) => crypto.createHash('sha256').update(String(s)).digest('hex
 
 // 生成类统一入口：缓存 → 供给判定 → 攒批/封顶 → 调用 → 写缓存/扣额度
 // 返回 { data, source: 'cache'|'byok'|'managed'|'rule', degraded?: string }，data 为解析后的 JSON 或 null（调用方规则兜底）
-async function generateJson(userId, { purpose, prompt, maxTokens = 800, cacheTtlDays = 7, force = false } = {}) {
+const SCENE_BY_PURPOSE = [/review/, 'review_cards', /summar/, 'summarize', /split/, 'split_tasks'];
+async function generateJson(userId, { purpose, prompt, maxTokens = null, scene = null, cacheTtlDays = 7, force = false } = {}) {
+  if (!scene) { scene = 'structured_json'; for (let i = 0; i < SCENE_BY_PURPOSE.length; i += 2) if (SCENE_BY_PURPOSE[i].test(purpose || '')) { scene = SCENE_BY_PURPOSE[i + 1]; break; } }
   const quota = await getQuota(userId);
   const cacheKey = hashKey(`${purpose}:${prompt}`);
   if (quota.cache_enabled) {
@@ -89,7 +91,7 @@ async function generateJson(userId, { purpose, prompt, maxTokens = 800, cacheTtl
 
   try {
     // 托管层暂与 BYOK 共用同一调用通道（平台 key 接入点预留：MANAGED_AI_* 环境变量，见 resolveSupply 说明）
-    const r = await requestChatCompletion({ userId, messages: [{ role: 'user', content: prompt }], temperature: 0.3, maxTokens, timeoutMs: 25000, taskTier: purpose && /plan|review|template/.test(purpose) ? 'large' : 'small' });
+    const r = await requestChatCompletion({ userId, messages: [{ role: 'user', content: prompt }], scene, maxTokens });
     const text = r.content || r.text || r.reply || '';
     const m = String(text).match(/\{[\s\S]*\}/);
     const data = m ? JSON.parse(m[0]) : null;
@@ -103,7 +105,7 @@ async function generateJson(userId, { purpose, prompt, maxTokens = 800, cacheTtl
         expires_at: new Date(Date.now() + cacheTtlDays * 86400000)
       }).catch(() => {});
     }
-    return { data, source: supply.mode, supply };
+    return { data, source: supply.mode, supply, model: r.model || null, routing: r.routing || null };
   } catch (e) {
     return { data: null, source: 'rule', supply, degraded: `已配置的 AI（${supply.label}）生成失败（${e.code || e.message || 'unknown'}），已降级规则层` };
   }

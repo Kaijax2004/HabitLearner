@@ -49,8 +49,12 @@ function draw(now) {
       const lit = Math.max(0, wave - 0.72) / 0.28
       const alpha = 0.06 + lit * 0.22
       const r = 1.1 + lit * 1.1
+      // 点阵呼吸漂移：整阵缓慢胀缩 + 逐点相位漂移（reduced-motion 时 t=0 静止）
+      const breathe = 1 + Math.sin(t * 0.45) * 0.012
+      const dx = (x - width / 2) * (breathe - 1) + Math.sin(t * 0.6 + (x + y) * 0.01) * 1.6
+      const dy = (y - height / 2) * (breathe - 1) + Math.cos(t * 0.5 + x * 0.008) * 1.6
       ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2)
       ctx.fillStyle = `rgba(${lit > 0.05 ? dotBase : inkBase},${alpha.toFixed(3)})`
       ctx.fill()
     }
@@ -72,11 +76,16 @@ function draw(now) {
     ctx.lineWidth = 1.2
     ctx.stroke()
   }
-  const satAngle = t * 0.14 + 0.6
-  ctx.beginPath()
-  ctx.arc(Math.cos(satAngle) * rx, Math.sin(satAngle) * ry, 3, 0, Math.PI * 2)
-  ctx.fillStyle = `rgba(${dotBase},0.75)`
-  ctx.fill()
+  // 双卫星：主卫星带拖尾，副卫星反向慢行
+  for (const [speed, phase, size, alpha] of [[0.14, 0.6, 3, 0.75], [-0.09, 2.8, 2.2, 0.55]]) {
+    for (let trail = 5; trail >= 0; trail -= 1) {
+      const a = t * speed + phase - Math.sign(speed) * trail * 0.045
+      ctx.beginPath()
+      ctx.arc(Math.cos(a) * rx, Math.sin(a) * ry, Math.max(0.6, size - trail * 0.42), 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(${dotBase},${(alpha * (1 - trail / 6.5)).toFixed(3)})`
+      ctx.fill()
+    }
+  }
   ctx.restore()
 
   ctx.beginPath()

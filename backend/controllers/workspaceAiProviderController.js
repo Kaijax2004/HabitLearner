@@ -144,8 +144,7 @@ const testProvider = async (req, res) => {
         { role: 'system', content: '你是 HabitLearner 的 HabitLearner 模型引擎连通性测试助手。只用中文回复一句话。' },
         { role: 'user', content: '请回复：连接正常。' }
       ],
-      maxTokens: 1024, // 推理模型预算下限，避免 reasoning 吃光导致空响应误报
-      temperature: 0
+      scene: 'test' // 0 / 1024，推理模型预算下限由 effectiveMaxTokens 保障
     });
 
     await WorkspaceAiProvider.update({
@@ -159,6 +158,7 @@ const testProvider = async (req, res) => {
       success: true,
       data: {
         provider: result.provider,
+        model: result.model || null,
         sample: result.content || '连接正常。', routing: result.routing || null,
         ...(result.protocolFallback ? { protocolFallback: result.protocolFallback, warning: result.warning } : {})
       },

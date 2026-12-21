@@ -1,6 +1,7 @@
 <!--
-新手引导问诊（注册后 5 屏，可跳过）
-1 目标 → 2 失控场景 → 3 可用时间 → 4 生成 7 天计划预览（已有 killer 接口）→ 5 确认落库
+新手问诊五问（注册后，可跳过）
+1 目标类型+目标 → 2 当前水平 → 3 失控场景 → 4 可用时间（按最差天）→ 5 作息时段
+→ 6 生成 7 天梯度预览（每天最小版+正常版+救援预案，AI 个性化、规则兜底）→ 7 确认落库
 
 -->
 <template>
@@ -14,14 +15,14 @@
 </header>
 
 <main class="ob-main">
-<ol class="ob-progress":aria-label="`第 ${step} 步，共 5 步`">
-<li v-for="n in 5":key="n":class="{ active: n <= step, done: n < step}">
+<ol class="ob-progress":aria-label="`第 ${step} 步，共 7 步`">
+<li v-for="n in 7":key="n":class="{ active: n <= step, done: n < step}">
 <button v-if="n < step && !confirmed" type="button" class="ob-progress-btn"
 :aria-label="`回到第 ${n} 步：${stepTitles[n - 1]}`" @click="goStep(n)" />
 </li>
 </ol>
-<p class="ob-step-label">第 {{ step}} / 5 步 · {{ stepTitles[step - 1]}} · 已完成 {{ Math.round(((step - 1) / 5) * 100)}}%
-<span v-if="step < 5">· 还剩 {{ 5 - step}} 步，约 {{ remainingMinutes}} 分钟</span>
+<p class="ob-step-label">第 {{ step}} / 7 步 · {{ stepTitles[step - 1]}} · 已完成 {{ Math.round(((step - 1) / 7) * 100)}}%
+<span v-if="step < 7">· 还剩 {{ 7 - step}} 步，约 {{ remainingMinutes}} 分钟</span>
 <span v-else>· 最后一步</span>
 </p>
 <p v-if="draftRestored && step === 1" class="ob-draft-note" role="status">已恢复你上次填到一半的问诊草稿，接着填就行；想重来就直接改下面的内容。</p>
@@ -29,7 +30,12 @@
 <!-- 1 目标 -->
 <section v-if="step === 1">
 <h1>先说一句：你想达成什么？</h1>
-<p class="ob-lead"><!-- -->不用写得完美，一句话就行。后面会用它生成未来 7 天的计划。</p>
+<p class="ob-lead"><!-- -->五问约 90 秒：先选目标类型，再用一句话说清目标。后面会按你的水平和最差那天的时间，生成未来 7 天梯度计划。</p>
+<p class="ob-field-label">目标类型</p>
+<div class="ob-chips" role="radiogroup" aria-label="目标类型">
+<button v-for="t in goalTypes" :key="t.key" type="button" class="ob-chip" role="radio"
+:aria-checked="goalType === t.key" :class="{ selected: goalType === t.key }" @click="goalType = t.key">{{ t.label}}<small class="ob-chip-hint">{{ t.hint}}</small></button>
+</div>
 <div v-for="group in goalPresetGroups":key="group.label" class="ob-preset-group">
 <p class="ob-preset-label">{{ group.label}}</p>
 <div class="ob-chips">
@@ -43,7 +49,7 @@
 placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 </label>
 <p v-if="goal.length === 1" class="ob-hint" role="status">再多写一个字就能继续了——写成「多久 + 达成什么」效果最好。</p>
-<p v-else-if="goal.length >= 2" class="ob-hint ob-hint-ok" role="status">好，这个目标够用了。点「下一步」选你最容易失控的场景。</p>
+<p v-else-if="goal.length >= 2" class="ob-hint ob-hint-ok" role="status">好，这个目标够用了。点「下一步」说说你现在的水平。</p>
 <p v-else class="ob-hint">实在没想好？<button type="button" class="ob-inline-btn" @click="fillExampleGoal">用示例目标走一遍流程</button>，生成后随时可改、可删，不会锁死你。</p>
 <ol class="ob-roadmap" aria-label="接下来会发生什么">
 <li v-for="(r, i) in roadmap":key="r.title"><span>{{ i + 1}}</span><div><strong>{{ r.title}}</strong><small>{{ r.body}}</small></div></li>
@@ -54,8 +60,23 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 </div>
 </section>
 
-<!-- 2 失控场景 -->
+<!-- 2 当前水平 -->
 <section v-else-if="step === 2">
+<h1>你现在到哪一步了？</h1>
+<p class="ob-lead"><!-- -->水平决定 7 天梯度的起点：零基础前两天只做保底量，有基础直接接近目标量。</p>
+<div class="ob-options">
+<button v-for="l in levels" :key="l.key" type="button" class="ob-option"
+:class="{ selected: level === l.key }" @click="level = l.key">
+<strong>{{ l.label}}</strong>
+<span>{{ l.hint}}</span>
+<small class="ob-option-rescue">梯度：第 1 天约 {{ Math.round(l.factors[0] * 100)}}% 量 → 第 7 天 {{ Math.round(l.factors[6] * 100)}}% 量</small>
+</button>
+</div>
+<p v-if="level" class="ob-hint ob-hint-ok" role="status">选好了。下一步选你最容易失控的场景。</p>
+</section>
+
+<!-- 3 失控场景 -->
+<section v-else-if="step === 3">
 <h1>你通常在哪一步失控？</h1>
 <p class="ob-lead"><!-- -->选最像你的一个，计划会针对它留好「救援」余地。</p>
 <div class="ob-options">
@@ -72,8 +93,8 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <p v-if="scene" class="ob-hint ob-hint-ok" role="status">选好了。下一步定每天投入多少时间，按最差的那天估。</p>
 </section>
 
-<!-- 3 可用时间 -->
-<section v-else-if="step === 3">
+<!-- 4 可用时间（按最差天） -->
+<section v-else-if="step === 4">
 <h1>每天能挤出多少时间？</h1>
 <p class="ob-lead"><!-- -->按最差的那天估，别按状态最好的那天。少而稳，比多而崩强。</p>
 <div class="ob-chips">
@@ -86,20 +107,29 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <span>自定义（10–600 分钟）</span>
 <input v-model.number="minutes" type="number" min="10" max="600" step="5" inputmode="numeric">
 </label>
-<p class="ob-field-label">主要在哪个时段推进？</p>
-<div class="ob-chips">
-<button v-for="slot in slots":key="slot.key" type="button" class="ob-chip"
-:class="{ selected: preferredSlot === slot.key}" @click="preferredSlot = slot.key">{{ slot.label}} · {{ slot.hint}}</button>
-</div>
-<p class="ob-hint">下一步会按「{{ goal || '你的目标'}} · 每天 {{ clampedMinutes}} 分钟 · {{ slotLabel}}」生成 7 天预览，先看再决定落不落库。</p>
+<p class="ob-hint">这是按最差那天估的量，7 天梯度不会超过它。下一步定作息时段。</p>
 </section>
 
-<!-- 4 生成预览 -->
-<section v-else-if="step === 4">
+<!-- 5 作息时段 -->
+<section v-else-if="step === 5">
+<h1>你的作息是哪种？</h1>
+<p class="ob-lead"><!-- -->计划会把每天那一块锚到你真正有空的时段，而不是理想时段。</p>
+<div class="ob-options">
+<button v-for="sc in schedules" :key="sc.key" type="button" class="ob-option"
+:class="{ selected: schedule === sc.key }" @click="schedule = sc.key">
+<strong>{{ sc.label}} · {{ sc.slot}} {{ sc.time}}</strong>
+<span>{{ sc.hint}}</span>
+</button>
+</div>
+<p class="ob-hint">下一步会按「{{ goalTypeLabel}} · {{ goal || '你的目标'}} · {{ levelLabel}} · 每天 {{ clampedMinutes}} 分钟（最差天）· {{ scheduleLabel}}」生成 7 天梯度预览，先看再决定落不落库。</p>
+</section>
+
+<!-- 6 生成预览 -->
+<section v-else-if="step === 6">
 <h1>你的 7 天计划长这样</h1>
 <p class="ob-lead">
 目标「{{ goal}}」· 每天 {{ clampedMinutes}} 分钟
-<template v-if="preview">· {{ previewSource === 'ai'? 'AI 生成': (previewDegraded? `模板生成（${previewDegraded}）`: '模板生成（配置 AI 后更贴合）')}}</template>
+<template v-if="preview">· {{ previewSource === 'ai' ? 'AI 在规则骨架上个性化' : (previewDegraded ? `规则生成（${previewDegraded}）` : '规则生成（配置 AI 后更贴合）')}}</template>
 </p>
 <div v-if="busy" class="ob-state" role="status" aria-live="polite">
 <p>{{ loadingText}}</p>
@@ -129,7 +159,19 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 {{ t.slot}} · {{ t.title}}（{{ t.duration}} 分钟）
 </li>
 </ul>
-<EmptyState v-else mark="时" title="这次没排时间块" description="可以返回把每天分钟数调大一点重新生成，或落库后在计划页手动排。" primary-label="返回改时间" @primary="goStep(3)" />
+<EmptyState v-else mark="时" title="这次没排时间块" description="可以返回把每天分钟数调大一点重新生成，或落库后在计划页手动排。" primary-label="返回改时间" @primary="goStep(4)" />
+</article>
+<article v-if="preview.gradientDays?.length">
+<h2>7 天梯度 <small>前 2 天保底、中间加量、末 2 天接近目标量；崩了做最小版+救援预案</small></h2>
+<ol class="ob-gradient">
+<li v-for="d in preview.gradientDays" :key="d.day">
+<strong>第 {{ d.day}} 天 · {{ d.focus}}</strong>
+<span>{{ d.slot}} {{ d.time}}</span>
+<p>正常版：{{ d.normal.title}}（{{ d.normal.minutes}} 分钟）</p>
+<p>最小版：{{ d.minimum.title}}（{{ d.minimum.minutes}} 分钟）</p>
+<p class="ob-gradient-rescue">救援预案：{{ d.rescue}}</p>
+</li>
+</ol>
 </article>
 <article v-if="preview.weeks?.length">
 <h2>第一周重点</h2>
@@ -143,20 +185,21 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <div class="ob-done-actions">
 <button type="button" class="ob-btn ob-btn-ghost":disabled="busy" @click="generatePreview">不满意，重新生成一版</button>
 <button type="button" class="ob-btn ob-btn-ghost" @click="goStep(1)">改目标</button>
-<button type="button" class="ob-btn ob-btn-ghost" @click="goStep(3)">改时间</button>
+<button type="button" class="ob-btn ob-btn-ghost" @click="goStep(4)">改时间</button>
 </div>
 </div>
 </section>
 
-<!-- 5 确认 / 完成 -->
+<!-- 7 确认 / 完成 -->
 <section v-else>
 <template v-if="!confirmed">
 <h1>确认就开跑？</h1>
 <p class="ob-lead"><!-- -->落库后今天就能在工作台看到第一块。不满意也没关系，计划随时可改，习惯可删。</p>
 <ul class="ob-summary">
-<li>目标：{{ goal}}</li>
+<li>目标：{{ goalTypeLabel}} · {{ goal}}</li>
+<li>当前水平：{{ levelLabel}}</li>
 <li>失控场景：{{ sceneTitle}}</li>
-<li>投入：每天 {{ clampedMinutes}} 分钟 · {{ slotLabel}}（一周约 {{ (clampedMinutes * 7 / 60).toFixed(1)}} 小时）</li>
+<li>投入：每天 {{ clampedMinutes}} 分钟（按最差天）· {{ scheduleLabel}}（一周约 {{ (clampedMinutes * 7 / 60).toFixed(1)}} 小时）</li>
 </ul>
 <ol class="ob-roadmap" aria-label="确认后会发生什么">
 <li v-for="(r, i) in afterConfirm":key="r.title"><span>{{ i + 1}}</span><div><strong>{{ r.title}}</strong><small>{{ r.body}}</small></div></li>
@@ -191,11 +234,11 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <footer v-if="!confirmed" class="ob-footer">
 <button v-if="step > 1" type="button" class="ob-btn ob-btn-ghost":disabled="busy" @click="step -= 1">上一步</button>
 <span class="ob-spacer" />
-<span v-if="step < 4 && !canNext" class="ob-footer-hint">{{ nextBlockedHint}}</span>
-<button v-if="step < 4" type="button" class="ob-btn ob-btn-dark":disabled="!canNext || busy" @click="next">
+<span v-if="step < 6 && !canNext" class="ob-footer-hint">{{ nextBlockedHint}}</span>
+<button v-if="step < 6" type="button" class="ob-btn ob-btn-dark":disabled="!canNext || busy" @click="next">
 {{ nextLabel}}
 </button>
-<button v-else-if="step === 4" type="button" class="ob-btn ob-btn-dark":disabled="!preview || busy" @click="step = 5">
+<button v-else-if="step === 6" type="button" class="ob-btn ob-btn-dark":disabled="!preview || busy" @click="step = 5">
 就按这个来
 </button>
 <button v-else type="button" class="ob-btn ob-btn-dark":disabled="!preview || busy" @click="confirmPlan">
@@ -214,16 +257,22 @@ import DemoDataButton from '@/components/DemoDataButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { goalPlanPreview, goalPlanConfirm} from '@/api/workbench.js'
 import { markOnboardingComplete} from '@/api/index.js'
+import { GOAL_TYPES, LEVELS, SCHEDULES, buildRulePlan } from '@/utils/onboardingPlan.js'
 
 const route = useRoute()
 const router = useRouter()
 
 const step = ref(1)
-const stepTitles = ['目标', '失控场景', '可用时间', '7 天计划预览', '确认落库']
+const stepTitles = ['目标类型', '当前水平', '失控场景', '可用时间', '作息时段', '7 天梯度预览', '确认落库']
 const goal = ref('')
+const goalType = ref('habit')
+const level = ref('')
 const scene = ref('')
 const minutes = ref(30)
-const preferredSlot = ref('evening')
+const schedule = ref('evening')
+const goalTypes = GOAL_TYPES
+const levels = LEVELS
+const schedules = SCHEDULES
 const preview = ref(null)
 const previewSource = ref('')
 const previewDegraded = ref('')
@@ -236,7 +285,7 @@ const loadingStage = ref(0)
 let loadingTimer = null
 const loadingTexts = ['正在把目标拆成 7 天能做完的小块…', '正在给失控场景留救援余地…', '正在排每天的时间块和复习卡…', '快好了，预览马上出来…']
 const loadingText = computed(() => loadingTexts[Math.min(loadingStage.value, loadingTexts.length - 1)])
-const remainingMinutes = computed(() => Math.max(1, 5 - step.value))
+const remainingMinutes = computed(() => Math.max(1, Math.ceil((7 - step.value) / 2)))
 
 // 预设与场景文案
 const goalPresetGroups = [
@@ -245,10 +294,8 @@ const goalPresetGroups = [
 { label: '技能工作', items: ['学会前端开发', '每天读书 30 分钟', '写完毕业论文初稿']}
 ]
 const roadmap = [
-{ title: '说一句目标', body: '就是这一步，一句话即可'},
-{ title: '选失控场景', body: '计划会针对它留救援余地'},
-{ title: '定每天时间', body: '按最差的那天估，少而稳'},
-{ title: '看 7 天预览', body: '习惯 + 时间块 + 复习卡，先看再定'},
+{ title: '五问问诊', body: '目标类型、水平、失控场景、最差天时间、作息，约 90 秒'},
+{ title: '看 7 天梯度', body: '每天最小版 + 正常版 + 救援预案，先看再定'},
 { title: '确认落库', body: '今天就能在工作台开始第一块'}
 ]
 const afterConfirm = [
@@ -272,11 +319,6 @@ const scenes = [
 { key: 'perfect', title: '计划太满，执行不了', body: '排的时候很燃，做的时候崩盘', rescue: '每天只排保底量，状态好再加，不预支明天'}
 ]
 const minutePresets = [15, 30, 60, 90]
-const slots = [
-{ key: 'morning', label: '早上', hint: '起床后先做'},
-{ key: 'noon', label: '午间', hint: '午休挤一点'},
-{ key: 'evening', label: '晚上', hint: '睡前收尾'}
-]
 const minuteHint = computed(() => {
 const m = clampedMinutes.value
 if (m <= 15) return '保底档：再忙也能做完，适合先把习惯立住。'
@@ -284,28 +326,47 @@ if (m <= 30) return '新手推荐档：一个番茄钟左右，坚持一周就�
 if (m <= 60) return '进阶档：适合有明确考试/截止日期时。'
 return '冲刺档：确认这是最差那天也能做到的量，再继续。'
 })
-const nextLabel = computed(() => ['下一步：选失控场景', '下一步：定每天时间', '生成我的 7 天预览'][step.value - 1] || '下一步')
+const nextLabel = computed(() => ['下一步：当前水平', '下一步：失控场景', '下一步：可用时间', '下一步：作息时段', '生成我的 7 天梯度'][step.value - 1] || '下一步')
 const nextBlockedHint = computed(() => {
-if (step.value === 1) return '先选一个示例目标，或自己写至少 2 个字'
-if (step.value === 2) return '选一个最像你的，或点「先不选」'
+if (step.value === 1) return '先选目标类型，再选示例或自己写至少 2 个字'
+if (step.value === 2) return '选最接近你现状的水平'
+if (step.value === 3) return '选一个最像你的，或点「先不选」'
 return ''
 })
 
 const clampedMinutes = computed(() => Math.min(600, Math.max(10, Number(minutes.value) || 30)))
 const sceneTitle = computed(() => (scene.value === 'none' ? '先不选，边用边看' : scenes.find((s) => s.key === scene.value)?.title || '未选'))
-const slotLabel = computed(() => slots.find((s) => s.key === preferredSlot.value)?.label || '')
+const goalTypeLabel = computed(() => goalTypes.find((t) => t.key === goalType.value)?.label || '')
+const levelLabel = computed(() => levels.find((l) => l.key === level.value)?.label || '未选')
+const scheduleLabel = computed(() => {
+const sc = schedules.find((item) => item.key === schedule.value)
+return sc ? `${sc.label} · ${sc.slot} ${sc.time}` : ''
+})
 const canNext = computed(() => {
-if (step.value === 1) return goal.value.trim().length >= 2
-if (step.value === 2) return Boolean(scene.value)
-if (step.value === 3) return clampedMinutes.value >= 10
+if (step.value === 1) return Boolean(goalType.value) && goal.value.trim().length >= 2
+if (step.value === 2) return Boolean(level.value)
+if (step.value === 3) return Boolean(scene.value)
+if (step.value === 4) return clampedMinutes.value >= 10
+if (step.value === 5) return Boolean(schedule.value)
 return true
 })
 
 const composedGoal = computed(() => {
-const parts = [goal.value.trim()]
-if (scene.value && scene.value!== 'none') parts.push(`（我的失控场景：${sceneTitle.value}，请留救援余地）`)
-parts.push(`（主要在${slotLabel.value}推进）`)
+const parts = [`【${goalTypeLabel.value}】${goal.value.trim()}`]
+parts.push(`（当前水平：${levelLabel.value}）`)
+if (scene.value && scene.value !== 'none') parts.push(`（我的失控场景：${sceneTitle.value}，请留救援余地）`)
+parts.push(`（可用时间按最差天估，每天 ${clampedMinutes.value} 分钟；作息：${scheduleLabel.value}）`)
+parts.push('（请生成 7 天梯度：前 2 天最小版保底、中间加量、末 2 天接近目标量，每天带最小版+正常版+救援预案）')
 return parts.join('')
+})
+
+const rulePreview = () => buildRulePlan({
+goal: goal.value.trim(),
+goalType: goalType.value,
+level: level.value || 'beginner',
+scene: scene.value || 'none',
+minutes: clampedMinutes.value,
+schedule: schedule.value
 })
 
 const unwrap = (r) => {
@@ -320,17 +381,34 @@ preview.value = null
 loadingStage.value = 0
 clearInterval(loadingTimer)
 loadingTimer = setInterval(() => { loadingStage.value += 1 }, 1600)
+const skeleton = rulePreview()
 try {
 const r = unwrap(await goalPlanPreview({
 goal: composedGoal.value,
 days: 7,
-minutesPerDay: clampedMinutes.value
+minutesPerDay: clampedMinutes.value,
+goalType: goalType.value,
+level: level.value,
+scene: scene.value,
+schedule: schedule.value,
+ruleSkeleton: skeleton.gradientDays
 }))
-preview.value = r.data.preview
+// AI 在规则骨架上个性化：梯度结构以规则为准，习惯/时间块/复习卡用 AI 版（缺失则补规则版）
+preview.value = {
+...skeleton,
+...(r.data.preview || {}),
+gradientDays: r.data.preview?.gradientDays?.length ? r.data.preview.gradientDays : skeleton.gradientDays,
+habits: r.data.preview?.habits?.length ? r.data.preview.habits : skeleton.habits,
+dailyTemplate: r.data.preview?.dailyTemplate?.length ? r.data.preview.dailyTemplate : skeleton.dailyTemplate,
+reviewCards: r.data.preview?.reviewCards?.length ? r.data.preview.reviewCards : skeleton.reviewCards
+}
 previewSource.value = r.data.source || ''
 previewDegraded.value = r.data.degraded || ''
 } catch (e) {
-error.value = `计划生成失败：${e.message} 可以重试，或先跳过问诊，之后在工作台的「一句话生成计划」里再生成。`
+// 规则兜底同结构：AI 不可用也能预览并落库，不把新手卡在生成失败
+preview.value = skeleton
+previewSource.value = 'rule'
+previewDegraded.value = `AI 暂不可用（${e.message}），已用规则引擎生成`
 } finally {
 busy.value = false
 clearInterval(loadingTimer)
@@ -351,26 +429,29 @@ confirmMessage.value = ''
 preview.value = null
 error.value = ''
 goal.value = ''
+goalType.value = 'habit'
+level.value = ''
 scene.value = ''
+schedule.value = 'evening'
 step.value = 1
 }
 
 const next = () => {
 if (!canNext.value) return
 step.value += 1
-if (step.value === 4) generatePreview()
+if (step.value === 6) generatePreview()
 }
 
 const DRAFT_KEY = 'habitlearner_onboarding_draft'
 const saveDraft = () => {
 try {
 window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
-goal: goal.value, scene: scene.value, minutes: minutes.value,
-preferredSlot: preferredSlot.value, step: Math.min(step.value, 3)
+goal: goal.value, goalType: goalType.value, level: level.value, scene: scene.value,
+minutes: minutes.value, schedule: schedule.value, step: Math.min(step.value, 5)
 }))
 } catch { /* ignore */}
 }
-watch([goal, scene, minutes, preferredSlot, step], () => { if (!confirmed.value) saveDraft() })
+watch([goal, goalType, level, scene, minutes, schedule, step], () => { if (!confirmed.value) saveDraft() })
 
 const finishOnboarding = (clearDraft = false) => {
 try {
@@ -415,10 +496,12 @@ try {
 const draft = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || 'null')
 if (draft && (draft.goal || draft.scene)) {
 goal.value = String(draft.goal || '').slice(0, 80)
+goalType.value = draft.goalType || 'habit'
+level.value = draft.level || ''
 scene.value = draft.scene || ''
 minutes.value = Number(draft.minutes) || 30
-preferredSlot.value = draft.preferredSlot || 'evening'
-step.value = Math.min(Math.max(Number(draft.step) || 1, 1), 3)
+schedule.value = draft.schedule || draft.preferredSlot || 'evening'
+step.value = Math.min(Math.max(Number(draft.step) || 1, 1), 5)
 draftRestored.value = true
 }
 } catch { /* ignore */}
@@ -537,6 +620,12 @@ border-radius: var(--radius-lg); background: var(--ob-card); padding: 18px 20px;
 .ob-next-num { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px;
 border: 1px solid var(--ob-line); font-weight: 800;}
 .ob-footer-hint { color: var(--ob-muted); font-size: 13px;}
+.ob-chip-hint { display: block; font-size: 11px; font-weight: 500; opacity: .72; margin-top: 2px;}
+.ob-gradient { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px;}
+.ob-gradient li { border: 1px dashed var(--ob-line); border-radius: var(--radius-md); padding: 12px 14px; display: grid; gap: 3px;}
+.ob-gradient li > span { color: var(--ob-muted); font-size: 12px;}
+.ob-gradient p { font-size: 13.5px;}
+.ob-gradient-rescue { color: #2e7d50 !important;}
 @media (max-width: 640px) {
 .ob-next-cards li { flex-wrap: wrap;}
 .ob-next-cards .ob-btn { width: 100%;}

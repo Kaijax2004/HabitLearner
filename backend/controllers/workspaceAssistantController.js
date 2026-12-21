@@ -31,10 +31,9 @@ const {
   buildPreview, planFlowFields, buildCitations
 } = require('../utils/aiActionProtocol');
 
-const WORKSPACE_AI_TIMEOUT_MS = Math.max(
-  Number(process.env.WORKSPACE_AI_TIMEOUT_MS || 45000),
-  15000
-);
+const WORKSPACE_AI_TIMEOUT_MS = process.env.WORKSPACE_AI_TIMEOUT_MS
+  ? Math.max(Number(process.env.WORKSPACE_AI_TIMEOUT_MS), 15000)
+  : null; // 未设环境变量时走场景表单次超时
 
 const DAY_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
@@ -501,7 +500,7 @@ const normalizeAssistantActionPlan = (parsed, context = {}, planContext = null) 
   return {
     version: 1,
     source: 'ai_structured',
-    reply: trimText(parsed?.reply || parsed?.answer || parsed?.message, 1000),
+    reply: trimText(parsed?.reply || parsed?.answer || parsed?.message, 4000),
     actions,
     rejectedCount: Math.max(0, sourceActions.length - actions.length)
   };
@@ -622,6 +621,72 @@ const findPendingFillAction = (conversation) => {
   return null;
 };
 
+// 上下文预算裁剪（方案§2）：日常 内核4k/工作台6k/历史最近8条共6k；
+// 计划/结构化任务才给满（内核9k/工作台12k/计划9k/历史12条共12k）。
+// 工作台上下文按字段瘦身而非硬截 JSON 字符串，避免截出非法 JSON。
+const CONTEXT_BUDGETS = {
+  chat: { kernel: 4000, workspace: 6000, plan: 4000, historyCount: 8, historyPerMsg: 1500, historyTotal: 6000 },
+  plan: { kernel: 9000, workspace: 12000, plan: 9000, historyCount: 12, historyPerMsg: 3000, historyTotal: 12000 },
+  structured: { kernel: 6000, workspace: 9000, plan: 9000, historyCount: 10, historyPerMsg: 2500, historyTotal: 9000 }
+};
+const STRUCTURED_INTENT_RE = /复习卡|排版|改写|润色|拆成|拆解|分类|排程|安排到|总结|摘要|大纲|填充|生成计划|做计划|救援|调整计划/;
+const pickScene = (message, confirmFill) => (
+  (isPlanOutlineIntent(message) || confirmFill) ? 'plan'
+    : STRUCTURED_INTENT_RE.test(String(message || '')) ? 'structured' : 'chat'
+);
+const budgetHistory = (messages, budget) => {
+  const all = Array.isArray(messages) ? messages : [];
+  const recent = all.slice(-budget.historyCount);
+  const kept = [];
+  let total = 0;
+  for (let i = recent.length - 1; i >= 0; i -= 1) {
+    const content = String(recent[i].content || '').slice(0, budget.historyPerMsg);
+    if (kept.length && total + content.length > budget.historyTotal) break;
+    kept.unshift({ role: recent[i].role, content });
+    total += content.length;
+  }
+  const dropped = all.length - kept.length;
+  if (dropped > 0) {
+    // 更早历史只带抽取式摘要（每条截 60 字），不整段塞入
+    const summary = all.slice(0, dropped).slice(-6)
+      .map((m) => `${m.role === 'user' ? '用户' : '小安'}：${String(m.content || '').replace(/\s+/g, ' ').slice(0, 60)}`)
+      .join('；').slice(0, 800);
+    kept.unshift({ role: 'system', content: `较早对话摘要（共 ${dropped} 条，已裁剪）：${summary}` });
+  }
+  return kept;
+};
+const trimWorkspaceContext = (context, budgetChars) => {
+  const slim = JSON.parse(JSON.stringify(context || {}));
+  const shrink = (level) => {
+    if (slim.habits?.items) slim.habits.items = slim.habits.items.slice(0, level ? 5 : 8);
+    if (slim.plans?.pendingBlocks) slim.plans.pendingBlocks = slim.plans.pendingBlocks.slice(0, level ? 4 : 8);
+    if (slim.plans?.dueSoon) slim.plans.dueSoon = slim.plans.dueSoon.slice(0, level ? 3 : 6);
+    if (slim.captures?.items) slim.captures.items = slim.captures.items.slice(0, level ? 4 : 8)
+      .map((c) => ({ ...c, content: trimText(c.content, level ? 60 : 100) }));
+    if (slim.memories) slim.memories = slim.memories.slice(0, level ? 2 : 4)
+      .map((m) => ({ ...m, content: trimText(m.content, level ? 80 : 140) }));
+    if (slim.decisions) slim.decisions = slim.decisions.slice(0, level ? 2 : 4)
+      .map((d) => ({ ...d, decision: trimText(d.decision, 100), reason: trimText(d.reason, 80) }));
+    if (level >= 2) { delete slim.memories; delete slim.decisions; if (slim.captures) slim.captures.items = []; }
+  };
+  shrink(0);
+  let json = JSON.stringify(slim);
+  if (json.length > budgetChars) { shrink(1); json = JSON.stringify(slim); }
+  if (json.length > budgetChars) { shrink(2); json = JSON.stringify(slim); }
+  return json.length > budgetChars ? JSON.stringify({ date: slim.date, habits: slim.habits, plans: { active: slim.plans?.active, schedules: slim.plans?.schedules }, focus: slim.focus, review: slim.review }) : json;
+};
+const trimPlanContext = (planContext, budgetChars) => {
+  if (!planContext) return '';
+  const blocks = (planContext.blocks || []).slice(0, budgetChars > 6000 ? 40 : 20)
+    .map((b) => ({ type: b.type, text: trimText(b.text, budgetChars > 6000 ? 500 : 250) }));
+  let json = JSON.stringify({ planId: planContext.planId, planTitle: planContext.planTitle, blocks });
+  while (json.length > budgetChars && blocks.length > 5) {
+    blocks.splice(Math.floor(blocks.length / 2));
+    json = JSON.stringify({ planId: planContext.planId, planTitle: planContext.planTitle, blocks });
+  }
+  return json;
+};
+
 exports.chat = async (req, res, next) => {
   try {
     const message = String(req.body.message || '').trim();
@@ -651,13 +716,11 @@ exports.chat = async (req, res, next) => {
     const conversation = conversationId
       ? await findConversation(conversationId, req.userId)
       : null;
-    const previousMessages = conversation && Array.isArray(conversation.messages)
-      ? conversation.messages.slice(-12).map((item) => ({
-          role: item.role,
-          content: String(item.content || '').slice(0, 6000)
-        }))
-      : [];
+    const rawHistory = conversation && Array.isArray(conversation.messages) ? conversation.messages : [];
 
+    const scene = pickScene(message, isConfirmFillIntent(message));
+    const budget = CONTEXT_BUDGETS[scene];
+    const previousMessages = budgetHistory(rawHistory, budget);
     // 确认意图直落库：用户已确认，就执行历史待确认填充卡，绝不只回「确认后填充」文本
     const confirmFill = isConfirmFillIntent(message);
     if (confirmFill) {
@@ -718,10 +781,10 @@ exports.chat = async (req, res, next) => {
             role: 'user',
             content: [
               `用户问题：${message}`,
-              `小安 内核摘要：${mentorXKernel.kernelText.slice(0, 9000)}`,
-              `真实工作台上下文：${JSON.stringify(context).slice(0, 12000)}`,
+              `小安 内核摘要：${mentorXKernel.kernelText.slice(0, budget.kernel)}`,
+              `真实工作台上下文：${trimWorkspaceContext(context, budget.workspace)}`,
               planContext
-                ? `当前计划上下文：${JSON.stringify(planContext).slice(0, 9000)}`
+                ? `当前计划上下文：${trimPlanContext(planContext, budget.plan)}`
                 : '',
               confirmFill
                 ? '用户已确认填充：必须基于对话历史立刻返回 fill_plan_outline 动作（payload.blocks 完整大纲 8-30 块），禁止只回文本、禁止再说「确认后填充」、禁止追问。系统会直接执行落库。'
@@ -729,10 +792,9 @@ exports.chat = async (req, res, next) => {
             ].filter(Boolean).join('\n\n')
           }
         ],
-        // 大纲类请求要输出结构化 blocks，900 token 容易截断 JSON 导致动作丢失
-        maxTokens: (isPlanOutlineIntent(message) || confirmFill) ? 2200 : 900,
-        temperature: 0.28,
-        timeoutMs: WORKSPACE_AI_TIMEOUT_MS, taskTier: 'medium'
+        // 场景表定温度/maxTokens/总时限：计划 0.2/2200、结构化 0.25/2600、日常 0.35/900
+        scene,
+        timeoutMs: WORKSPACE_AI_TIMEOUT_MS
       });
       const parsedEnvelope = parseAssistantJson(remote.content);
       const normalizedActionPlan = parsedEnvelope
@@ -796,7 +858,8 @@ exports.chat = async (req, res, next) => {
         ? { kind: 'plan_intake', step: 1, totalSteps: 3, title: '先补齐关键信息，再生成可填充大纲', fields: planFlowFields(message) }
         : null;
       const citations = buildCitations(context);
-      const sourceLabel = `真AI · ${remote.model || model || '已配置模型'}`;
+      const actualModel = remote.model || remote.routing?.model || model || '已配置模型';
+      const sourceLabel = `真AI · ${actualModel}${remote.routing?.fallbackFrom ? '（已降级）' : ''}${remote.routing?.webSearch ? ' · 联网' : ''}${remote.routing?.thinking ? ' · 深度思考' : ''}`;
       const assistantReply = executedAction?.message || actionPlan.reply || trimText(remote.content, 4000) || '我已经看过当前工作台，但这次没有整理出可确认动作。';
 
       await safeRecordEvent({
@@ -812,7 +875,7 @@ exports.chat = async (req, res, next) => {
         metadata: {
           source: 'assistant_chat',
           providerId: Number(remote.provider?.id || providerId) || null,
-          model: remote.model || model || null,
+          model: actualModel,
           workflowSignals: mentorXKernel.workflowSignals.map((item) => item.key),
           memorySignals: mentorXKernel.memorySignals.map((item) => item.signal),
           decisionSignals: mentorXKernel.decisionSignals.map((item) => item.id)
@@ -838,7 +901,7 @@ exports.chat = async (req, res, next) => {
           metadata: {
             source: 'assistant_chat',
             providerId: Number(remote.provider?.id || providerId) || null,
-            model: remote.model || model || null
+            model: actualModel
           }
         });
       }
@@ -858,7 +921,8 @@ exports.chat = async (req, res, next) => {
             role: 'assistant',
             content: assistantReply,
             createdAt: new Date().toISOString(),
-            model: remote.model || model,
+            model: actualModel,
+            routing: remote.routing || null,
             source: 'provider',
             // 待确认动作随对话保存，刷新/重开对话后仍可一键填充
             actions: actionPlan.actions
@@ -872,11 +936,11 @@ exports.chat = async (req, res, next) => {
           messages: nextMessages,
           context_snapshot: normalizeContext({
             ...planContext,
-            model: remote.model || model,
+            model: actualModel,
             capturedAt: new Date().toISOString()
           }),
           provider_id: Number(remote.provider?.id || providerId) || null,
-          model: remote.model || model,
+          model: actualModel,
           last_message_at: new Date()
         });
       }
@@ -905,7 +969,8 @@ exports.chat = async (req, res, next) => {
           executedAction,
           citations,
           sourceLabel,
-          model: remote.provider?.model || model,
+          model: actualModel,
+          routing: remote.routing || null,
           conversationId: conversation?.id || conversationId
         },
         message: '小安 已回复。',
@@ -937,3 +1002,4 @@ exports.chat = async (req, res, next) => {
 };
 
 module.exports.buildAssistantContext = buildAssistantContext;
+module.exports._internals = { CONTEXT_BUDGETS, pickScene, budgetHistory, trimWorkspaceContext, trimPlanContext };

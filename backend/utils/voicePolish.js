@@ -249,9 +249,9 @@ async function aiPolish(userId, text, scene = 'memo') {
       { role: 'system', content: SCENE_PROMPTS[scene] || AI_POLISH_PROMPT },
       { role: 'user', content: wrapDictation(text) }
     ],
+    scene: 'polish',
     temperature: 0.2,
-    maxTokens: Math.min(2000, Math.max(300, text.length * 2)),
-    timeoutMs: 30000
+    maxTokens: Math.min(2000, Math.max(300, text.length * 2))
   });
   const polished = String(result?.content || '').trim();
   if (!polished) throw new Error('AI 润色无返回');

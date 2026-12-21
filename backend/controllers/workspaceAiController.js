@@ -203,9 +203,8 @@ const run = async (req, res) => {
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt }
       ],
-      temperature: 0.25,
-      maxTokens: outputMode === 'blocks' ? 2600 : 2200,
-      timeoutMs: 50000, taskTier: 'medium'
+      // 结构化专用预算：排版 blocks 3200 / 改写 2600 / 总结 1200（场景表）
+      scene: outputMode === 'blocks' ? 'format_blocks' : intent === 'rewrite' ? 'rewrite' : intent === 'summarize' ? 'summarize' : 'structured'
     });
 
     const data = {
@@ -213,7 +212,8 @@ const run = async (req, res) => {
       text: outputMode === 'text' ? result.content : '',
       blocks: outputMode === 'blocks' ? normalizeBlocksResult(result.content, intent) : [],
       source: 'provider',
-      model: result.provider?.model || null,
+      model: result.model || result.provider?.model || null,
+      routing: result.routing || null,
       provider: result.provider || null
     };
 

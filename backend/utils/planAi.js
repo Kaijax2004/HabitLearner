@@ -169,9 +169,10 @@ const callProviderText = async ({
   providerId,
   systemPrompt,
   userPrompt,
-  maxTokens = 2000,
-  temperature = 0.2,
-  timeoutMs
+  maxTokens = null,
+  temperature = null,
+  timeoutMs = null,
+  scene = 'plan'
 }) => {
   if (!userId) {
     const error = new Error('缺少用户上下文，无法读取当前 小安 模型引擎配置。');
@@ -186,14 +187,16 @@ const callProviderText = async ({
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt }
     ],
+    scene,
     maxTokens,
-    temperature, taskTier: 'large',
+    temperature,
     timeoutMs
   });
 
   return {
     content: normalizeText(result.content),
-    model: result.provider?.model || null,
+    model: result.model || result.provider?.model || null,
+    routing: result.routing || null,
     provider: result.provider || null
   };
 };
@@ -211,7 +214,7 @@ const polishPlanBlock = async (payload = {}) => {
   const template = normalizePromptTemplate(payload.promptTemplate);
 
   try {
-    const { content, model, provider } = await callProviderText({
+    const { content, model, provider, routing } = await callProviderText({
       userId: payload.userId,
       providerId: payload.providerId,
       systemPrompt: '你是一位严谨的中文计划编辑助手。只输出可直接粘贴回编辑器的正文，不要输出解释。',
@@ -242,9 +245,8 @@ const polishPlanBlock = async (payload = {}) => {
         contextLines: [`计划上下文：${buildPlanContextSummary(payload)}`],
         outputLines: ['只输出正文。', '不要 Markdown 包装。', '不要列表式解释。']
       }),
-      maxTokens: 2200,
-      temperature: 0.2,
-      timeoutMs: 32000
+      scene: 'rewrite',
+      maxTokens: 2200
     });
 
     return {
@@ -252,6 +254,7 @@ const polishPlanBlock = async (payload = {}) => {
       source: getProviderSource(provider),
       status: 'ready',
       model,
+      routing: routing || null,
       provider
     };
   } catch (error) {
@@ -269,7 +272,7 @@ const generatePlanQuestions = async (payload = {}) => {
   const template = normalizePromptTemplate(payload.promptTemplate);
 
   try {
-    const { content, model, provider } = await callProviderText({
+    const { content, model, provider, routing } = await callProviderText({
       userId: payload.userId,
       providerId: payload.providerId,
       systemPrompt: '你是一位严谨的计划澄清助手。只输出可直接用于计划页的简体中文文本。',
@@ -298,9 +301,8 @@ const generatePlanQuestions = async (payload = {}) => {
         ],
         outputLines: ['严格遵守 SUMMARY / QUESTION 的行格式。', '不要输出多余标题。']
       }),
-      maxTokens: 2200,
-      temperature: 0.2,
-      timeoutMs: 32000
+      scene: 'structured',
+      maxTokens: 2200
     });
 
     const lines = content.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -325,6 +327,7 @@ const generatePlanQuestions = async (payload = {}) => {
       source: getProviderSource(provider),
       status: 'ready',
       model,
+      routing: routing || null,
       provider
     };
   } catch (error) {
@@ -342,7 +345,7 @@ const generatePlanOutline = async (payload = {}) => {
   const template = normalizePromptTemplate(payload.promptTemplate);
 
   try {
-    const { content, model, provider } = await callProviderText({
+    const { content, model, provider, routing } = await callProviderText({
       userId: payload.userId,
       providerId: payload.providerId,
       systemPrompt: '你是一位擅长生成结构化计划大纲的中文编辑助手。只输出可直接插入块编辑器的文本。',
@@ -372,9 +375,8 @@ const generatePlanOutline = async (payload = {}) => {
         ],
         outputLines: ['严格遵守行级格式。', '不要添加 Markdown 标题符号。', '不要添加列表说明。']
       }),
-      maxTokens: 2600,
-      temperature: 0.25,
-      timeoutMs: 50000, taskTier: 'large'
+      scene: 'plan',
+      maxTokens: 2600
     });
 
     const lines = content.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -428,6 +430,7 @@ const generatePlanOutline = async (payload = {}) => {
       source: getProviderSource(provider),
       status: 'ready',
       model,
+      routing: routing || null,
       provider
     };
   } catch (error) {

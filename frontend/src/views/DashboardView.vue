@@ -566,6 +566,7 @@ const generateTodayAiAdvice = async () => {
 
   try {
     const response = await chatWithMascotAssistant({
+      ...workspaceAiStore.sessionOptions,
       message: '请基于今日工作台真实数据，告诉我今天先做什么、哪里有风险、接下来 30 分钟怎么安排。请简短输出。',
       providerId: workspaceAiStore.hasExplicitSelection ? workspaceAiStore.normalizedSelectedProviderId : null
     })
