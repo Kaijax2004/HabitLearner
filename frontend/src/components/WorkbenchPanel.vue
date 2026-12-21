@@ -2,8 +2,7 @@
   <section class="workbench-panel wb-panel">
     <div class="wb-head">
       <h2>晨间工作台</h2>
-      <span v-if="growth" class="wb-pet">宠物 Lv.{{ growth.pet.level }} · 成长值 {{ growth.pet.xp }}（打卡自动喂养）</span>
-      <span v-if="supply" class="wb-supply" :title="supplyLabel">AI 供给：{{ supplyLabel }}</span>
+      <span v-if="growth" class="wb-growth-level">成长 Lv.{{ growth.growth.level }} · 成长值 {{ growth.growth.xp }}</span>
     </div>
 
     <div v-if="interventions.length" class="wb-alerts">
@@ -96,18 +95,16 @@ const router = useRouter()
 const candidates = ref([]); const selected = ref([]); const alerts = ref([])
 const growth = ref(null); const dueCards = ref([]); const revealed = ref({})
 const busy = ref(false); const msg = ref(''); const showCards = ref(false)
-const interventions = ref([]); const supply = ref(null)
+const interventions = ref([])
 const loaded = ref(false)
 const morningEmpty = ref(null); const morningNext = ref(null)
 const dueEmpty = ref(null); const dueNext = ref(null)
 const confirmNext = ref(null); const answerNext = ref(null)
-const supplyLabel = computed(() => supply.value?.label || '规则常驻')
 
 const load = async () => {
   try {
     const [m, g, d, iv] = await Promise.all([getMorning(), getGrowth(), getDueReviewCards(), getInterventions().catch(() => null)])
     interventions.value = iv?.data?.events || []
-    supply.value = iv?.data?.supply || null
     candidates.value = m.data?.candidates || []
     morningEmpty.value = m.data?.emptyState || null
     morningNext.value = m.data?.nextAction || null
@@ -169,8 +166,7 @@ onBeforeUnmount(() => {
 @media (min-width: 1024px) { .wb-panel { padding: 1.5rem; } }
 .wb-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 .wb-head h2 { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.02em; }
-.wb-pet { font-size: 0.75rem; color: var(--workbench-text-muted); }
-.wb-supply { font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem; border-radius: 999px; border: 1px solid rgb(var(--workbench-accent-rgb) / 0.3); background: rgb(var(--workbench-accent-rgb) / 0.12); color: var(--workbench-text); }
+.wb-growth-level { font-size: 0.75rem; color: var(--workbench-text-muted); }
 .wb-ghost { color: var(--workbench-text-muted); }
 .wb-alerts { margin-top: 0.75rem; display: grid; gap: 0.5rem; }
 .wb-alert { display: flex; gap: 0.625rem; align-items: center; flex-wrap: wrap; padding: 0.625rem 0.75rem; border-radius: calc(var(--workbench-radius) - 0.35rem); border: 1px solid rgb(var(--workbench-accent-rgb) / 0.28); background: rgb(var(--workbench-accent-rgb) / 0.1); font-size: 0.8125rem; line-height: 1.6; }

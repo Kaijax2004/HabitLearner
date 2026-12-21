@@ -4275,7 +4275,7 @@ const autoFormatPage = () => {
     return
   }
   showFormatPreview({
-    title: `整页 ${plans.length} 个大块拆开`, sourceLabel: '规则排版',
+    title: `整页 ${plans.length} 个大块拆开`, sourceLabel: '习知-规则',
     beforeCount: plans.length, blocks: plans.flatMap((x) => x.blocks),
     apply: () => applyFormatPlans(plans)
   })

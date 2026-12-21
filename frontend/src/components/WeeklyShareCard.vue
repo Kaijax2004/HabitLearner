@@ -93,7 +93,7 @@ completedBlocks: num(d.schedule?.completedBlocks?? d.completedBlocks),
 reviews: num(d.reviews?.count?? (typeof d.reviews === 'number'? d.reviews: undefined)?? d.reviewCount),
 cardAccuracy: d.cardAccuracy?? d.reviewCards?.accuracy?? null,
 maxStreak: num(d.habits?.maxStreak?? d.maxStreak?? d.longestStreak),
-petLevel: num(d.pet?.level?? d.petLevel, 1),
+growthLevel: num(d.growth?.level?? d.growthLevel, 1),
 topHabit: (d.habits?.perHabit?.[0]?.checkIns? d.habits.perHabit[0].name: '') || d.topHabit?.name || '',
 rangeLabel: d.period?.label || d.rangeLabel || (d.period? `${d.period.startDate} ~ ${d.period.endDate}`: '')
 })
@@ -111,7 +111,7 @@ completedBlocks: num(growth?.completedBlocks),
 reviews: num(growth?.reviews),
 cardAccuracy: growth?.cardAccuracy?? null,
 maxStreak: num(habit.longestStreak, num(growth?.maxStreak)),
-petLevel: num(growth?.pet?.level, 1),
+growthLevel: num(growth?.growth?.level, 1),
 topHabit: habit.rankedHabits?.[0]?.name || '',
 rangeLabel: overview?.period? `${overview.period.startDate} ~ ${overview.period.endDate}`: ''
 }

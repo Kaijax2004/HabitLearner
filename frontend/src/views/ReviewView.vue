@@ -106,9 +106,7 @@
               compact
               mark="复"
               :title="reviewType === 'weekly' ? '这周还没写周复盘' : '今天还没写复盘'"
-              description="不用写长：今天完成了什么、卡在哪、明天第一步是什么，三句话就够。写不出来就让 AI 先生成草稿，你改两句再保存。"
-              primary-label="AI 生成复盘草稿"
-              @primary="fillDraft"
+              description="不用写长：今天完成了什么、卡在哪、明天第一步是什么，三句话就够。"
               secondary-label="先去专注一块"
               secondary-to="/focus"
             />
@@ -132,7 +130,6 @@
 
               <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <input v-model="form.mood" :disabled="isFutureDate" class="review-input sm:min-w-[10rem] sm:flex-1" :placeholder="activeCopy.moodPlaceholder" />
-                <button class="review-primary-button shrink-0 whitespace-nowrap" type="button" :disabled="isDrafting || isFutureDate" @click="fillDraft">{{ isDrafting ? '生成中...' : 'AI 生成复盘草稿' }}</button>
                 <button class="review-primary-button shrink-0 whitespace-nowrap" type="button" :disabled="isSaving || isFutureDate" @click="saveReview">
                   {{ isSaving ? '保存中...' : activeCopy.saveLabel }}
                 </button>
@@ -189,7 +186,6 @@ import EmptyState from '@/components/EmptyState.vue'
 import NextActionCard from '@/components/NextActionCard.vue'
 import { getEveningReview, getReviewEntry, getWorkspaceToday, saveEveningReview, saveReviewEntry } from '@/api/workspace.js'
 import { createScheduleBlock, listScheduleBlocks } from '@/api/scheduleBlocks.js'
-import { getReviewDraft } from '@/api/workbench.js'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
 import { formatLocalDateKey } from '@/utils/date.js'
@@ -199,7 +195,6 @@ const today = ref(null)
 const reviewType = ref('daily')
 const reviewDate = ref(formatLocalDateKey())
 const isSaving = ref(false)
-const isDrafting = ref(false)
 const isLoadingReview = ref(false)
 const hasSavedEntry = ref(false)
 const savedNextAction = ref(null)
@@ -416,21 +411,6 @@ const scheduleNextStep = async () => {
   return 'created'
 }
 
-const fillDraft = async () => {
-  if (isFutureDate.value) { warning('不能提前写未来的复盘'); return }
-  isDrafting.value = true
-  try {
-    const r = await getReviewDraft()
-    if (!r?.success) throw new Error(r?.error || r?.message || '草稿生成失败')
-    const d = r.data?.draft || {}
-    if (d.completed) form.completed = d.completed
-    if (d.blocked) form.blocked = d.blocked
-    if (d.next_step) form.nextStep = d.next_step
-    if (d.mood) form.mood = d.mood
-    savedNextAction.value = r.data?.nextAction || null
-    success(r.message || '草稿已填入，改完再保存')
-  } catch (e) { error(e?.message || '草稿生成失败') } finally { isDrafting.value = false }
-}
 const saveReview = async () => {
   if (isFutureDate.value) { warning('不能提前写未来的复盘'); return }
   isSaving.value = true

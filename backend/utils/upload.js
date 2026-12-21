@@ -6,7 +6,7 @@ const objectStorage = require('./objectStorage');
 // 上传链路：STORAGE_DRIVER=s3 且 R2 配置齐全时走对象存储（utils/objectStorage.js），
 // 否则（或 R2 上传失败且 STORAGE_FALLBACK_LOCAL!=false 时）回退本地磁盘 uploads/。
 // 分类可见性：images/videos/audios/icons/feedback = 公开媒体桶；
-// files = 私有文档桶（返回 presigned URL）；pets 导入包需要本地文件处理，恒本地。
+// files = 私有文档桶（返回 presigned URL）。
 // 注意：R2 模式下文件先缓冲进内存再 PUT（上限即各分类 fileSize，视频/文件 100MB），
 // 并发大文件上传时注意内存；本地模式仍是 multer diskStorage 流式落盘，行为不变。
 // Keep uploads anchored to the API project by default, regardless of the
@@ -19,11 +19,9 @@ const videoDir = path.join(uploadDir, 'videos');
 const audioDir = path.join(uploadDir, 'audios');
 const fileDir = path.join(uploadDir, 'files');
 const iconDir = path.join(uploadDir, 'icons');
-const petDir = path.join(uploadDir, 'pets');
 const feedbackDir = path.join(uploadDir, 'feedback');
-const petImportDir = path.join(process.cwd(), '.pet-imports');
 
-[uploadDir, imageDir, videoDir, audioDir, fileDir, iconDir, petDir, feedbackDir, petImportDir].forEach(dir => {
+[uploadDir, imageDir, videoDir, audioDir, fileDir, iconDir, feedbackDir].forEach(dir => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -255,18 +253,6 @@ const iconUpload = multer({
   }
 });
 
-// 宠物导入包要在本地解包处理，恒本地
-const petPackUpload = multer({
-  storage: createHybridStorage({ category: 'pets', targetDir: petImportDir, localOnly: true }),
-  fileFilter: fileFilter([
-    '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.txt', '.md'
-  ]),
-  limits: {
-    fileSize: 20 * 1024 * 1024,
-    files: 20
-  }
-});
-
 const feedbackUpload = multer({
   storage: createHybridStorage({ category: 'feedback', targetDir: feedbackDir }),
   fileFilter: fileFilter(['.jpg', '.jpeg', '.png', '.gif', '.webp']),
@@ -281,7 +267,6 @@ module.exports = {
   audioUpload,
   fileUpload,
   iconUpload,
-  petPackUpload,
   feedbackUpload,
   uploadDir,
   storedFileUrl,

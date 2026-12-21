@@ -323,12 +323,12 @@ const defaultAiProvider = () => {
   const base_url = String(process.env.DEFAULT_AI_BASE_URL || '').trim().replace(/\/+$/, '');
   const apiKey = String(process.env.DEFAULT_AI_API_KEY || '').trim();
   if (!base_url || !apiKey) return null;
-  return { id: 'default-litellm', name: '默认智能路由', provider: 'custom', protocol: 'openai_chat', base_url,
+  return { id: 'default-litellm', name: '小安', provider: 'custom', protocol: 'openai_chat', base_url,
     model: process.env.DEFAULT_AI_MODEL || 'xiaoan-default', visionModel: process.env.DEFAULT_AI_VISION_MODEL || 'xiaoan-vision',
     apiKey, internal: true, is_default: false, status: 'active',
     config: normalizeConfig({ routing: { mode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: [process.env.DEFAULT_AI_MODEL || 'xiaoan-default', process.env.DEFAULT_AI_VISION_MODEL || 'xiaoan-vision'] } }, 'custom', 'openai_chat') };
 };
-const defaultAiStatus = () => { const d = defaultAiProvider(); return d ? { configured: true, name: d.name, model: d.model, visionModel: d.visionModel, mode: 'litellm-smart-routing' } : { configured: false, name: '默认智能路由', model: 'xiaoan-default', visionModel: 'xiaoan-vision', mode: 'litellm-smart-routing' }; };
+const defaultAiStatus = () => { const d = defaultAiProvider(); return d ? { configured: true, name: d.name, model: d.model, visionModel: d.visionModel, mode: 'litellm-smart-routing' } : { configured: false, name: '小安', model: 'xiaoan-default', visionModel: 'xiaoan-vision', mode: 'litellm-smart-routing' }; };
 const messagesNeedVision = (messages = []) => JSON.stringify(messages).includes('image_url') || JSON.stringify(messages).includes('"type":"image"');
 const resolveEffort = (effort, taskTier) => effort && effort !== 'auto' ? effort : taskTier === 'small' ? 'low' : taskTier === 'large' ? 'high' : 'medium';
 
@@ -794,7 +794,7 @@ const requestChatCompletion = async ({
         const actualModel = result.model || cand.model;
         attempts.push({ model: actualModel, requestedModel: cand.model, providerName: cand.provider.name, ok: true, retried });
         return { ...result, model: actualModel, requestedModel: cand.model,
-          routing: { scene: sceneCfg.scene, mode: cand.provider.internal ? 'default-litellm' : mode, costTier: tier, reasoningEffort: effort, thinking: thinking ?? null, webSearch: !!webSearch, taskTier, needVision, model: actualModel, requestedModel: cand.model, providerName: cand.provider.name, reason: cand.provider.internal ? '默认 LiteLLM 智能路由（多免费 Key）' : mode === 'auto' ? `自动${tier === 'low' ? '省钱' : tier === 'high' ? '质量' : '均衡'}档选模型` : '手动选定模型', fallbackFrom: i ? String(lastError?.message || '上一候选失败') : null, retried, attempts, elapsedMs: Date.now() - startedAt, deadlineMs } };
+          routing: { scene: sceneCfg.scene, mode: cand.provider.internal ? 'default-litellm' : mode, costTier: tier, reasoningEffort: effort, thinking: thinking ?? null, webSearch: !!webSearch, taskTier, needVision, model: actualModel, requestedModel: cand.model, providerName: cand.provider.name, reason: cand.provider.internal ? '小安智能路由 · LiteLLM（多免费渠道负载均衡）' : mode === 'auto' ? `自动${tier === 'low' ? '省钱' : tier === 'high' ? '质量' : '均衡'}档选模型` : '手动选定模型', fallbackFrom: i ? String(lastError?.message || '上一候选失败') : null, retried, attempts, elapsedMs: Date.now() - startedAt, deadlineMs } };
       } catch (error) {
         attempts.push({ model: cand.model, providerName: cand.provider.name, ok: false, retried, status: Number(error.upstreamStatus || error.statusCode || 0) || null, code: error.code || null });
         // 瞬时错误（429/5xx/超时/网络）：同候选退避重试 1 次，再降级下一候选

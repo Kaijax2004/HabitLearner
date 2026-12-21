@@ -5,15 +5,15 @@
         <div class="hero-copy">
           <p class="eyebrow">XIAOAN ENGINE</p>
           <h1>AI 供应商</h1>
-          <p>第一条是习知默认供应商（智能路由，免填 Key，开箱即用）；下面可加自己的供应商（BYOK），与默认同列表、同降级。深度思考与联网搜索不在这里锁死，去小安聊天输入框上方随开随关。</p>
+          <p>第一条是默认供应商「小安」：小安智能路由基于 LiteLLM，把多家免费渠道做负载均衡与故障降级，免填 Key、开箱即用；下面可加自己的供应商（BYOK），与小安同列表、同降级。深度思考与联网搜索不在这里锁死，会话时随开随关。</p>
         </div>
         <div class="hero-status-card">
           <span :class="['status-pill', aiProviderStatus === 'configured' ? 'success' : 'warning']">
             {{ aiProviderStatus === 'configured' ? '已配置' : '尚未配置' }}
           </span>
-          <strong>{{ aiRealDefaultProvider?.name || (defaultAi.configured ? '默认智能路由已就绪' : '默认智能路由待填 Key') }}</strong>
+          <strong>{{ aiRealDefaultProvider?.name || (defaultAi.configured ? '小安已就绪' : '小安待填 Key') }}</strong>
           <small>
-            {{ aiRealDefaultProvider ? `${getProtocolLabel(aiRealDefaultProvider.protocol)} · ${aiRealDefaultProvider.model}` : (defaultAi.configured ? `智能路由 · ${defaultAi.model || 'xiaoan-default'}（免填 Key）` : '配置自己的供应商并设为默认，或等默认智能路由填好 Key 后即可使用。') }}
+            {{ aiRealDefaultProvider ? `${getProtocolLabel(aiRealDefaultProvider.protocol)} · ${aiRealDefaultProvider.model}` : (defaultAi.configured ? `小安智能路由 · LiteLLM · ${defaultAi.model || 'xiaoan-default'}（免填 Key）` : '配置自己的供应商并设为默认，或等小安智能路由填好 Key 后即可使用。') }}
           </small>
         </div>
       </section>
@@ -25,9 +25,9 @@
           <div>
             <p class="eyebrow">首启向导 · 3 分钟配通</p>
             <h2>选一个推荐模型，填 Key，一键测试</h2>
-            <p>当前状态：<strong>规则兜底</strong>（分类/总结走本地规则）。配通后变为 <strong>真 AI</strong>，生成结果会标注来源。</p>
+            <p>智能规则常驻免配置：没配供应商时分类/总结走「习知-规则」；生成结果标注供应商名，规则生成标注「习知-规则」。</p>
           </div>
-          <span class="status-pill warning">规则兜底中</span>
+          <span class="status-pill warning">习知-规则常驻</span>
         </div>
         <div class="wizard-grid">
           <button v-for="preset in recommendedPresets" :key="preset.name" type="button" class="wizard-preset" @click="applyRecommendedPreset(preset)">
@@ -44,9 +44,9 @@
       </section>
       <section v-else class="provider-card wizard-card">
         <div class="card-head">
-          <div><p class="eyebrow">AI 来源</p><h2>真 AI 已接通</h2>
-          <p>生成类结果标注「真 AI」；供应商不可用时自动降级规则兜底并标注，不会静默冒充。</p></div>
-          <span class="status-pill success">真 AI</span>
+          <div><p class="eyebrow">AI 来源</p><h2>小安已接通</h2>
+          <p>生成类结果标注供应商名（如「小安 · 模型」）；供应商不可用时自动降级「习知-规则」并标注，不会静默冒充。</p></div>
+          <span class="status-pill success">小安</span>
         </div>
       </section>
 
@@ -54,10 +54,10 @@
         <div class="card-head">
           <div>
             <p class="eyebrow">AI Supply</p>
-            <h2>AI 常驻供给模式</h2>
-            <p>纯 BYOK：生成类功能只用你自己的供应商 Key，费用你直接付给供应商；没配 Key 时走规则兜底（会明确标注「规则兜底」，不冒充真 AI）。</p>
+            <h2>AI 常驻智能规则</h2>
+            <p>智能规则常驻、免用户配置：不配任何供应商，分类/排版/总结也能走「习知-规则」；配了小安或自己的供应商（BYOK）后生成标注供应商名，费用与额度按各供应商走。</p>
           </div>
-          <span class="status-pill success">{{ supply?.label || '规则常驻 · 零成本兜底' }}</span>
+          <span class="status-pill success">{{ supply?.label || '习知-规则 · 常驻免配置' }}</span>
         </div>
         <div v-if="supply" class="supply-grid">
           <label class="supply-item">每月上限 <input type="number" min="0" v-model.number="supplyForm.monthlyCap" class="input-apple supply-num" /> 次（已用 {{ supply.quota.usedCount }}）</label>
@@ -68,6 +68,31 @@
         </div>
         <button type="button" class="ghost-button" :disabled="supplyBusy" @click="saveSupply">保存供给设置</button>
         <span v-if="supplyMsg" class="supply-msg">{{ supplyMsg }}</span>
+      </section>
+
+      <section class="provider-card voice-card">
+        <div class="card-head">
+          <div><p class="eyebrow">Voice Model</p><h2>语音模型</h2>
+          <p>与文本供应商分开配置：默认自托管转写（SenseVoice，录音不出服务器）+ 习知-规则整理，免配置；想用自己的供应商转写/润色再在这里切。</p></div>
+          <span class="status-pill success">{{ voiceForm.voiceTranscribeSource === 'byok' ? '我的供应商' : '自托管' }}</span>
+        </div>
+        <div class="form-section">
+          <label class="field"><span>语音转写来源</span>
+            <select v-model="voiceForm.voiceTranscribeSource" class="input-apple">
+              <option value="self">自托管（默认，录音不出服务器）</option>
+              <option value="byok">我的 AI 供应商</option>
+            </select></label>
+          <label class="field"><span>语音智能整理</span>
+            <select v-model="voiceForm.voicePolish" class="input-apple">
+              <option value="rule">习知-规则精简（默认，去语气词成文）</option>
+              <option value="ai">AI 润色（用我的供应商，更精简）</option>
+              <option value="off">原文（不整理）</option>
+            </select></label>
+          <label class="field full"><span>语音转写模型（选「我的 AI 供应商」时可选）</span>
+            <input v-model.trim="voiceForm.transcribeModel" class="input-apple" placeholder="留空自动：硅基流动 SenseVoice / Groq whisper-large-v3-turbo / OpenAI whisper-1" /></label>
+        </div>
+        <button type="button" class="primary-button" :disabled="isSavingVoice" @click="saveVoiceConfig">{{ isSavingVoice ? '保存中...' : '保存语音模型' }}</button>
+        <span v-if="voiceMsg" class="supply-msg">{{ voiceMsg }}</span>
       </section>
 
       <section class="provider-grid">
@@ -148,34 +173,6 @@
               <small>{{ aiProviderModelHint }}</small>
             </label>
 
-            <label class="field">
-              <span>语音转写来源</span>
-              <select v-model="aiProviderForm.voiceTranscribeSource" class="input-apple">
-                <option value="self">自托管（默认，录音不出服务器）</option>
-                <option value="byok">我的 AI 供应商</option>
-              </select>
-              <small>默认用习知服务器自托管转写，零配置；想用自己的 AI 转写再切换。</small>
-            </label>
-
-            <label class="field">
-              <span>语音智能整理</span>
-              <select v-model="aiProviderForm.voicePolish" class="input-apple">
-                <option value="rule">规则精简（默认，去语气词成文）</option>
-                <option value="ai">AI 润色（用我的供应商，更精简）</option>
-                <option value="off">原文（不整理）</option>
-              </select>
-              <small>语音速记和私聊转文字都会按此整理，可切换看原文。</small>
-            </label>
-
-            <label class="field full">
-              <span>语音转写模型（选「我的 AI」时可选）</span>
-              <input
-                v-model.trim="aiProviderForm.transcribeModel"
-                class="input-apple"
-                placeholder="留空自动：硅基流动 SenseVoice / Groq whisper-large-v3-turbo / OpenAI whisper-1"
-              />
-              <small>转写来源选「我的 AI 供应商」时用。留空按供应商自动选择；不支持自动模型时在此填它支持的转写模型名。</small>
-            </label>
 
             <div class="model-meta">
               <div>
@@ -257,7 +254,7 @@
                     {{ provider.status === 'active' ? '启用' : '停用' }}
                   </span>
                 </div>
-                <p v-if="provider.is_official_default">官方默认供应商 · 无需填 Key，新用户直接可用；配置自己的供应商并设为默认后自动切换。</p>
+                <p v-if="provider.is_official_default">小安智能路由 · LiteLLM 多免费渠道负载均衡与故障降级，无需填 Key，新用户直接可用；配置自己的供应商并设为默认后自动切换。</p>
                 <template v-else>
                 <p>{{ getAccessModeLabel(provider.accessMode) }} · {{ getProtocolLabel(provider.protocol) }}</p>
                 <p class="mono-line">{{ provider.model }}</p>
@@ -322,6 +319,9 @@ const aiProviderStatus = ref('not_configured')
 const aiProviderModels = ref([])
 const defaultAi = ref({ configured: false, model: 'xiaoan-default', visionModel: 'xiaoan-vision' })
 const lastDebugInfo = ref('')
+const voiceForm = ref({ voiceTranscribeSource: 'self', voicePolish: 'rule', transcribeModel: '' })
+const isSavingVoice = ref(false)
+const voiceMsg = ref('')
 const aiProviderForm = ref({
   id: null,
   name: '',
@@ -455,9 +455,9 @@ const buildAiProviderDraftPayload = () => ({
   apiKey: aiProviderForm.value.apiKey || undefined,
   config: {
     timeoutMs: Number(aiProviderForm.value.timeoutMs || 15000),
-    transcribeModel: aiProviderForm.value.transcribeModel || '',
-    voiceTranscribeSource: aiProviderForm.value.voiceTranscribeSource || 'self',
-    voicePolish: aiProviderForm.value.voicePolish || 'rule',
+    transcribeModel: voiceForm.value.transcribeModel || '',
+    voiceTranscribeSource: voiceForm.value.voiceTranscribeSource || 'self',
+    voicePolish: voiceForm.value.voicePolish || 'rule',
     routing: {
       mode: aiProviderForm.value.routingMode || 'manual',
       costTier: aiProviderForm.value.costTier || 'medium',
@@ -487,6 +487,7 @@ const loadAiProviders = async () => {
     aiProviderStatus.value = payload.status || (aiProviders.value.some((provider) => provider.is_default) ? 'configured' : 'not_configured')
 
     const defaultProvider = aiProviders.value.find((provider) => provider.is_default && provider.status === 'active')
+    if (defaultProvider) voiceForm.value = { voiceTranscribeSource: defaultProvider.config?.voiceTranscribeSource === 'byok' ? 'byok' : 'self', voicePolish: ['ai', 'off'].includes(defaultProvider.config?.voicePolish) ? defaultProvider.config.voicePolish : 'rule', transcribeModel: defaultProvider.config?.transcribeModel || '' }
     if (defaultProvider?.id) workspaceAiStore.setSelectedProviderId(defaultProvider.id)
     else workspaceAiStore.clearSelectedProviderId()
   } catch (err) {
@@ -567,6 +568,23 @@ const editAiProvider = (provider) => {
     enabledModels: provider.config?.routing?.enabledModels?.length ? [...provider.config.routing.enabledModels] : (provider.model ? [provider.model] : [])
   }
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+const saveVoiceConfig = async () => {
+  const target = aiProviders.value.find((provider) => provider.is_default && provider.status === 'active' && !provider.is_official_default)
+  if (!target) { voiceMsg.value = '当前是自托管默认（免配置）；添加并设为默认的文本供应商后，语音偏好会存到该供应商。'; return }
+  isSavingVoice.value = true
+  try {
+    const response = await updateAiProvider(target.id, {
+      name: target.name, accessMode: target.accessMode, protocol: target.protocol,
+      base_url: target.base_url, model: target.model, is_default: true,
+      config: { ...(target.config || {}), ...voiceForm.value }
+    })
+    if (!response?.success) throw response
+    voiceMsg.value = '语音模型已保存'
+    await loadAiProviders()
+  } catch (err) { showError('保存语音模型失败', { description: getErrorDescription(err, '请稍后重试。') }) }
+  finally { isSavingVoice.value = false }
 }
 
 const saveAiProviderConfig = async () => {

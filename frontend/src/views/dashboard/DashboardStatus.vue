@@ -36,22 +36,6 @@
     </div>
 
 
-    <div class="dashboard-ai-entry">
-      <div>
-        <p class="workbench-eyebrow">小安建议</p>
-        <strong>问 小安：今天先做什么？</strong>
-        <span>{{ aiStatusText }}</span>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="workbench-primary" :disabled="aiLoading" @click="$emit('ask-ai')">
-          {{ aiLoading ? '生成中' : '问 小安' }}
-        </button>
-        <button v-if="aiErrorCode === 'AI_NOT_CONFIGURED'" type="button" class="workbench-secondary" @click="$emit('configure-ai')">
-          配置
-        </button>
-      </div>
-    </div>
-    <p v-if="aiReply" class="dashboard-ai-reply">{{ aiReply }}</p>
   </BaseCard>
 </template>
 
@@ -63,20 +47,14 @@ import ListSkeleton from '@/components/ListSkeleton.vue'
 const props = defineProps({
   habits: { type: Array, default: () => [] },
   habitLoading: { type: Boolean, default: false },
-  checkingId: { type: [String, Number, null], default: null },
-  aiLoading: { type: Boolean, default: false },
-  aiErrorCode: { type: String, default: '' },
-  aiStatusText: { type: String, default: '' },
-  aiReply: { type: String, default: '' }
+  checkingId: { type: [String, Number, null], default: null }
 })
 
 defineEmits([
   'manage-habits',
   'open-habit',
   'check-habit',
-  'create-habit',
-  'ask-ai',
-  'configure-ai'
+  'create-habit'
 ])
 const sortedHabits = computed(() => [...props.habits].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done))))
 const doneCount = computed(() => props.habits.filter((habit) => habit.done).length)

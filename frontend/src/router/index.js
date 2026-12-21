@@ -32,11 +32,9 @@ const routes = [
   { path: '/settings', name: 'Settings', component: () => import('@/views/ProfileView.vue'), meta: { requiresAuth: true, loadingText: '正在加载设置' } },
   { path: '/settings/appearance', name: 'AppearanceSettings', component: () => import('@/views/AppearanceSettingsView.vue'), meta: { requiresAuth: true } },
   { path: '/settings/ai', name: 'AiProviderSettings', component: () => import('@/views/AiProviderSettingsView.vue'), meta: { requiresAuth: true } },
-  { path: '/settings/pet', name: 'PetSettings', component: () => import('@/views/PetSettingsView.vue'), meta: { requiresAuth: true } },
   // 旧深链保留一版重定向
   { path: '/profile/appearance', redirect: '/settings/appearance' },
   { path: '/profile/ai-providers', redirect: '/settings/ai' },
-  { path: '/profile/pet-settings', redirect: '/settings/pet' },
   { path: '/admin/users', name: 'AdminUsers', component: () => import('@/views/AdminUsersView.vue'), meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/guide', name: 'UsageGuide', component: () => import('@/views/UsageGuideView.vue'), meta: { requiresAuth: true } },
   { path: '/feedback', name: 'Feedback', component: () => import('@/views/FeedbackView.vue'), meta: { requiresAuth: true } },

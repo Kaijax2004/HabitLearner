@@ -103,7 +103,7 @@
             <div v-if="selectedIds.length || batchClassifyItems.length || (activeStatus === 'pending' && captures.length)" class="capture-bulk-bar">
               <div>
                 <p class="text-sm font-semibold text-zinc-950 dark:text-white">{{ selectedIds.length ? `已选择 ${selectedIds.length} 条` : '整理减负' }}</p>
-                <p class="text-xs text-muted-foreground">AI 先预选目的地（真 AI 优先、规则兜底会标注），你核对后一键确认归档。</p>
+                <p class="text-xs text-muted-foreground">小安先预选目的地（生成标注供应商，规则生成标注「习知-规则」），你核对后一键确认归档。</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button v-if="activeStatus === 'pending'" class="capture-secondary-button" type="button" :disabled="isBatchClassifying" @click="batchAiClassify">{{ isBatchClassifying ? '预选中...' : (selectedIds.length ? 'AI预选目的地' : '全部 AI预选目的地') }}</button>
@@ -192,7 +192,7 @@
                     <div v-if="organizeSuggestion[capture.id] && capture.status === 'pending'" class="capture-suggestion mt-3">
                       <div class="min-w-0">
                         <p class="text-sm font-semibold text-zinc-950 dark:text-white">
-                          {{ organizeSuggestion[capture.id].source === 'ai' ? 'AI 建议' : '整理建议' }}：{{ destActionLabel[organizeSuggestion[capture.id].destination] || '归档' }}
+                          {{ organizeSuggestion[capture.id].source === 'ai' ? `${organizeSuggestion[capture.id].providerName || '小安'} 建议` : '习知-规则建议' }}：{{ destActionLabel[organizeSuggestion[capture.id].destination] || '归档' }}
                         </p>
                         <p v-if="organizeSuggestion[capture.id].reason" class="mt-1 text-xs leading-5 text-muted-foreground">{{ organizeSuggestion[capture.id].reason }}</p>
                       </div>

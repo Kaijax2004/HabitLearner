@@ -1,7 +1,7 @@
 <!--
 新手问诊五问（注册后，可跳过）
 1 目标类型+目标 → 2 当前水平 → 3 失控场景 → 4 可用时间（按最差天）→ 5 作息时段
-→ 6 生成 7 天梯度预览（每天最小版+正常版+救援预案，AI 个性化、规则兜底）→ 7 确认落库
+→ 6 生成 7 天梯度预览（每天最小版+正常版+救援预案，习知-规则）→ 7 确认落库
 
 -->
 <template>
@@ -129,7 +129,7 @@ placeholder="例如：3 个月过英语六级" @keyup.enter="canNext && next()">
 <h1>你的 7 天计划长这样</h1>
 <p class="ob-lead">
 目标「{{ goal}}」· 每天 {{ clampedMinutes}} 分钟
-<template v-if="preview">· {{ previewSource === 'ai' ? 'AI 在规则骨架上个性化' : (previewDegraded ? `规则生成（${previewDegraded}）` : '规则生成（配置 AI 后更贴合）')}}</template>
+<template v-if="preview">· {{ previewDegraded ? `习知-规则（${previewDegraded}）` : '习知-规则'}}</template>
 </p>
 <div v-if="busy" class="ob-state" role="status" aria-live="polite">
 <p>{{ loadingText}}</p>
@@ -408,7 +408,7 @@ previewDegraded.value = r.data.degraded || ''
 // 规则兜底同结构：AI 不可用也能预览并落库，不把新手卡在生成失败
 preview.value = skeleton
 previewSource.value = 'rule'
-previewDegraded.value = `AI 暂不可用（${e.message}），已用规则引擎生成`
+previewDegraded.value = `生成失败（${e.message}），已用习知-规则生成`
 } finally {
 busy.value = false
 clearInterval(loadingTimer)

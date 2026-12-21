@@ -291,12 +291,12 @@ try {
 const res = await chatWithMascotAssistant({ message: buildAutoFormatPrompt(raw, pageType)})
 const reply = String(res?.data?.reply || res?.data?.message || '').trim()
 const blocks = reply? parseAutoFormatReply(reply): []
-if (blocks.length) return { blocks: withBlockHtml(blocks), sourceLabel: '真 AI'}
+if (blocks.length) return { blocks: withBlockHtml(blocks), sourceLabel: res?.data?.sourceLabel || '小安'}
 } catch { /* AI 没给可用结构：规则兜底，不让用户白等 */}
-return { blocks: cleanAutoBlocks(autoFormatBlocks(raw, pageType)), sourceLabel: '规则兜底'}
+return { blocks: cleanAutoBlocks(autoFormatBlocks(raw, pageType)), sourceLabel: '习知-规则'}
 }
 return {
 blocks: cleanAutoBlocks(autoFormatBlocks(raw, pageType)),
-sourceLabel: active? '规则排版（内容太长）': '规则排版'
+sourceLabel: '习知-规则'
 }
 }

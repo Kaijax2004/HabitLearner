@@ -4,15 +4,13 @@ const workspaceController = require('../controllers/workspaceController');
 const workspaceOpsController = require('../controllers/workspaceOpsController');
 const workspaceAssistantController = require('../controllers/workspaceAssistantController');
 const workspaceAiProviderController = require('../controllers/workspaceAiProviderController');
-const workspacePetController = require('../controllers/workspacePetController');
-const workspacePetAssistantController = require('../controllers/workspacePetAssistantController');
+const workspaceAssistantActionController = require('../controllers/workspaceAssistantActionController');
 const workspaceAiController = require('../controllers/workspaceAiController');
 const workspaceAiConversationController = require('../controllers/workspaceAiConversationController');
 const recordsController = require('../controllers/recordsController');
 const voiceTranscribeController = require('../controllers/voiceTranscribeController');
 const p2Controller = require('../controllers/p2Controller');
 const authMiddleware = require('../middleware/auth');
-const { petPackUpload } = require('../utils/upload');
 
 router.use(authMiddleware);
 
@@ -68,7 +66,7 @@ router.get('/decisions', workspaceOpsController.listDecisions);
 router.post('/decisions', workspaceOpsController.createDecision);
 router.put('/decisions/:id', workspaceOpsController.updateDecision);
 router.post('/assistant/chat', workspaceAssistantController.chat);
-router.post('/assistant/action', workspacePetAssistantController.runAction);
+router.post('/assistant/action', workspaceAssistantActionController.runAction);
 router.get('/assistant/conversations', workspaceAiConversationController.list);
 router.get('/assistant/conversations/:id', workspaceAiConversationController.get);
 router.post('/assistant/conversations', workspaceAiConversationController.create);
@@ -83,10 +81,5 @@ router.post('/ai-providers', workspaceAiProviderController.saveProvider);
 router.put('/ai-providers/:id', workspaceAiProviderController.updateProvider);
 router.delete('/ai-providers/:id', workspaceAiProviderController.deleteProvider);
 router.post('/ai-providers/:id/test', workspaceAiProviderController.testProvider);
-router.get('/pets', workspacePetController.listPets);
-router.post('/pets/import', petPackUpload.array('files', 20), workspacePetController.importPetPack);
-router.put('/pets/settings', workspacePetController.updateSetting);
-router.post('/pets/:id/activate', workspacePetController.activatePet);
-router.delete('/pets/:id', workspacePetController.deletePet);
 
 module.exports = router;

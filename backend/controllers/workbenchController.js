@@ -1,4 +1,4 @@
-// 超级个人工作台增量：晨间三件事提议 / 收集 AI 整理 / 复习卡 / 教练主动提示 / 成长轨迹+宠物联动
+// 超级个人工作台增量：晨间三件事提议 / 收集 AI 整理 / 复习卡 / 教练主动提示 / 成长轨迹
 const { Op } = require('sequelize');
 const { Habit, HabitCheckIn, QuickCapture, ReviewEntry, ScheduleBlock, PomodoroSession, WorkspaceState, WorkspacePage, ReviewCard, InterventionEvent } = require('../models');
 const { streaksForCheckIns, checkInTotal, focusMinutesOf } = require('../utils/statsCore');
@@ -12,7 +12,7 @@ const ok = (res, data, message = '成功') => res.json({ success: true, data, me
 
 async function tryAiJson(userId, prompt, purpose = 'workbench') {
   const r = await generateJson(userId, { purpose, prompt, maxTokens: 600 });
-  return r.data;
+  return r.data ? { ...r.data, providerName: r.routing?.providerName || '小安' } : r.data;
 }
 
 // 规则分类兜底
@@ -194,7 +194,7 @@ exports.organizeCapture = async (req, res, next) => {
 };
 
 
-// 批量预选目的地：一次给多条收集出建议（AI 优先、规则兜底），前端一键确认归档。
+// 批量预选目的地：一次给多条收集出建议（小安优先、习知-规则兜底），前端一键确认归档。
 exports.batchOrganizeCaptures = async (req, res, next) => {
   try {
     const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
@@ -392,21 +392,6 @@ exports.getCoach = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 
-async function petGrowth(userId) {
-  const [state] = await WorkspaceState.findOrCreate({ where: { user_id: userId }, defaults: { summary: {} } });
-  const pet = state.summary?.petGrowth || { xp: 0, feeds: 0, lastFeedDate: null };
-  return { state, pet };
-}
-exports.feedPet = async (req, res, next) => {
-  try {
-    const { state, pet } = await petGrowth(req.userId);
-    // 固定 +10，忽略客户端传入的 xp（防刷成长值）
-    const xpGain = 10;
-    pet.xp = (pet.xp || 0) + xpGain; pet.feeds = (pet.feeds || 0) + 1; pet.lastFeedDate = dayKey();
-    state.summary = { ...(state.summary || {}), petGrowth: pet }; await state.save();
-    ok(res, { pet: { ...pet, level: Math.floor(pet.xp / 100) + 1 }, xpGain }, '宠物吃饱了，成长值+10');
-  } catch (e) { next(e); }
-};
 
 exports.getGrowth = async (req, res, next) => {
   try {
@@ -424,7 +409,6 @@ exports.getGrowth = async (req, res, next) => {
     const cards = await ReviewCard.findAll({ where: { user_id: req.userId } });
     const cardReviews = cards.reduce((s, c) => s + c.review_count, 0);
     const cardCorrect = cards.reduce((s, c) => s + c.correct_count, 0);
-    const { pet } = await petGrowth(req.userId);
     // 连续天数从真实打卡日期算：currentStreak=当前连续（断连归零），
     // maxStreak/longestStreak=历史最长连续——与洞察 longestStreak 同一口径，不再用缓存 streak 字段
     let currentStreak = 0; let longestStreak = 0;
@@ -433,15 +417,14 @@ exports.getGrowth = async (req, res, next) => {
       currentStreak = Math.max(currentStreak, st.currentStreak);
       longestStreak = Math.max(longestStreak, st.longestStreak);
     }
-    // 成长值与真实行为联动：打卡/专注/完成块都喂宠物（历史行为折算 + 主动喂养）
-    const behaviorXp = totalCheckIns * 10 + focusMinutes + completedBlocks * 15 + reviews * 5;
-    const totalXp = behaviorXp + (pet.xp || 0);
+    // 成长值由真实行为折算：打卡/专注/完成块/复盘
+    const totalXp = totalCheckIns * 10 + focusMinutes + completedBlocks * 15 + reviews * 5;
     ok(res, {
       totalCheckIns, activeDays, habitCount: habits.length,
       currentStreak, longestStreak, maxStreak: longestStreak,
       focusMinutes, completedBlocks, reviews,
       reviewCards: cards.length, cardAccuracy: cardReviews ? Math.round(cardCorrect / cardReviews * 100) : null,
-      pet: { ...pet, xp: totalXp, level: Math.floor(totalXp / 100) + 1, levelProgress: totalXp % 100 },
+      growth: { xp: totalXp, level: Math.floor(totalXp / 100) + 1, levelProgress: totalXp % 100 },
       nextAction: habits.length === 0
         ? nextAction('habit', '建第一个 2 分钟习惯', '/habit/create', '小到不可能失败的那种，比如每天复盘 3 分钟。')
         : totalCheckIns === 0

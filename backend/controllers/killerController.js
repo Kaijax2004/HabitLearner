@@ -1,8 +1,6 @@
-// 引流级功能：一句话生成计划 / 导入转日程 / 语音速记拆分 / AI 复盘草稿 / 失控救援
-// AI 有 key 走 AI，无 key 规则/模板兜底；预览与落库分离，用户确认才写库。
+// 新手问诊规则生成计划；预览与落库分离，用户确认才写库。
 const { Op } = require('sequelize');
 const { Habit, HabitCheckIn, Plan, PlanBlock, WorkspacePage, WorkspaceBlock, ScheduleBlock, QuickCapture, ReviewCard, ReviewEntry, PomodoroSession, WorkspaceState } = require('../models');
-const { generateJson } = require('../utils/aiSupply');
 const { focusMinutesOf } = require('../utils/statsCore');
 const { invalidateUserCache } = require('../utils/cache');
 const { isBacklogBlock, nextAction } = require('../utils/loopHelpers');
@@ -11,17 +9,9 @@ const { dayKey, addDays, tzHour } = require('../utils/time'); // 统一 Asia/Sha
 const ok = (res, data, message = '成功') => res.json({ success: true, data, message, code: 200 });
 const bad = (res, message) => res.status(400).json({ success: false, error: message, message, code: 400 });
 
-async function tryAiJson(userId, prompt, maxTokens = 1200) {
-  const r = await generateJson(userId, { purpose: 'killer', prompt, maxTokens });
-  return r.data;
-}
-// 带供给信息的版本：提示文案必须与 BYOK 实际配置一致（已配置但生成失败 ≠ 未配置）
-async function tryAiJsonFull(userId, prompt, maxTokens = 1200) {
-  return generateJson(userId, { purpose: 'killer', prompt, maxTokens });
-}
 
 // 每日时间块总时长不得超过用户设定 minutesPerDay：超了等比缩放，
-// 缩到 <5 分钟的尾部块直接丢弃；总时长恒 ≤ minutes（模板/AI/落库共用）。
+// 缩到 <5 分钟的尾部块直接丢弃；总时长恒 ≤ minutes（模板/落库共用）。
 function normalizeDailyTemplate(items, minutes) {
   const cap = Math.min(600, Math.max(10, Number(minutes) || 60));
   let list = (Array.isArray(items) ? items : [])
@@ -87,23 +77,10 @@ exports.goalPlanPreview = async (req, res, next) => {
     if (!goal) return bad(res, '请先写下你的目标');
     const totalDays = Math.min(365, Math.max(7, Number(req.body.days) || Number(req.body.weeks) * 7 || 90));
     const minutes = Math.min(600, Math.max(10, Number(req.body.minutesPerDay) || 60));
-    const gen = await tryAiJsonFull(req.userId,
-      `为目标生成可执行计划，只输出JSON：{"habits":[{"name":"","description":""}],"weeks":[{"week":1,"focus":"","tasks":[""]}],"milestones":[{"day":7,"title":""}],"dailyTemplate":[{"title":"","duration":20,"slot":"09:00"}],"reviewCards":[{"title":"","points":[""],"question":"","answer":""}]}。要求：habits 2个，weeks覆盖${Math.ceil(totalDays / 7)}周（可合并同类周但week递增），milestones 4个，dailyTemplate总时长不得超过${minutes}分钟，reviewCards 3张。目标：${goal}，期限${totalDays}天，每天${minutes}分钟。`);
-    const ai = gen.data;
-    const base = templatePlan(goal, totalDays, minutes);
-    const source = ai?.habits?.length ? 'ai' : 'template';
-    const preview = source === 'ai' ? { ...base, habits: ai.habits, weeks: ai.weeks?.length ? ai.weeks : base.weeks, milestones: ai.milestones?.length ? ai.milestones : base.milestones, dailyTemplate: ai.dailyTemplate?.length ? ai.dailyTemplate : base.dailyTemplate, reviewCards: ai.reviewCards?.length ? ai.reviewCards : base.reviewCards } : base;
-    // AI 给的每日块可能超用户设定总时长，落预览前统一校验/截断
+    const preview = templatePlan(goal, totalDays, minutes);
     preview.dailyTemplate = normalizeDailyTemplate(preview.dailyTemplate, minutes);
     preview.dailyTotalMinutes = dailyTotal(preview.dailyTemplate);
-    const supply = gen.supply || null;
-    const degraded = source === 'ai' ? null : (gen.degraded || null);
-    // 提示与供给模式一致：只有真未配置才说「配置 AI 后更贴合」；已配置但失败/降级要说清原因
-    const message = source === 'ai' ? 'AI 已生成计划预览'
-      : supply?.byok || supply?.byokIssue || supply?.mode === 'managed'
-        ? `已按模板生成计划预览（${degraded || 'AI 未返回可用结果，已降级模板'}）`
-        : '已按模板生成计划预览（配置 AI 后更贴合）';
-    ok(res, { preview, source, supply: supply ? { mode: supply.mode, label: supply.label, byok: supply.byok, byokIssue: supply.byokIssue } : null, degraded }, message);
+    ok(res, { preview, source: 'template', supply: null, degraded: null }, '已按规则生成计划预览');
   } catch (e) { next(e); }
 };
 
@@ -169,172 +146,3 @@ exports.goalPlanConfirm = async (req, res, next) => {
 };
 
 // ---------- 2. 截图/文件转日程（文本解析；图片需视觉模型时诚实提示） ----------
-function parseScheduleText(text) {
-  const today = dayKey();
-  const items = [];
-  const lines = String(text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  for (const line of lines.slice(0, 50)) {
-    let date = today; let rest = line;
-    const dm = line.match(/(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})日?/);
-    const md = !dm && line.match(/(\d{1,2})月(\d{1,2})日/);
-    if (dm) { date = `${dm[1]}-${String(dm[2]).padStart(2, '0')}-${String(dm[3]).padStart(2, '0')}`; rest = rest.replace(dm[0], ''); }
-    else if (md) { date = `${today.slice(0, 4)}-${String(md[1]).padStart(2, '0')}-${String(md[2]).padStart(2, '0')}`; rest = rest.replace(md[0], ''); }
-    else if (/明天/.test(line)) { date = addDays(today, 1); rest = rest.replace('明天', ''); }
-    else if (/后天/.test(line)) { date = addDays(today, 2); rest = rest.replace('后天', ''); }
-    const tm = rest.match(/(\d{1,2})[:：](\d{2})\s*[-~至到]?\s*(\d{1,2})?[:：]?(\d{2})?/);
-    let start = null; let duration = 60;
-    if (tm) {
-      start = `${String(tm[1]).padStart(2, '0')}:${tm[2]}`;
-      if (tm[3]) duration = Math.max(15, (Number(tm[3]) * 60 + Number(tm[4] || 0)) - (Number(tm[1]) * 60 + Number(tm[2])));
-      rest = rest.replace(tm[0], '');
-    } else {
-      const hm = rest.match(/(上午|下午|晚上|早上)?\s*(\d{1,2})点(半)?/);
-      if (hm) { let h = Number(hm[2]); if (/下午|晚上/.test(hm[1] || '') && h < 12) h += 12; start = `${String(h).padStart(2, '0')}:${hm[3] ? '30' : '00'}`; rest = rest.replace(hm[0], ''); }
-    }
-    const title = rest.replace(/^[\s,，、:：\-—]+|[\s,，、]+$/g, '').slice(0, 255) || line.slice(0, 255);
-    items.push({ title, date, start_time: start, duration_minutes: duration });
-  }
-  return items;
-}
-
-exports.importSchedulePreview = async (req, res, next) => {
-  try {
-    const text = String(req.body.text || '').trim();
-    if (!text) {
-      if (req.body.hasImage) return bad(res, '图片识别需要视觉模型：当前未配置可用的视觉 AI，请把截图里的文字粘贴过来，或配置支持图片的 AI 后重试');
-      return bad(res, '请粘贴课表/通知文字，或上传文本文件');
-    }
-    const ai = await tryAiJson(req.userId, `把下面文本里的日程事项提取为JSON：{"items":[{"title":"","date":"YYYY-MM-DD","start_time":"HH:MM或null","duration_minutes":60}]}。今天是${dayKey()}，相对日期换算成绝对日期。文本：\n${text.slice(0, 4000)}`);
-    const source = ai?.items?.length ? 'ai' : 'rule';
-    const items = source === 'ai' ? ai.items : parseScheduleText(text);
-    if (!items.length) return bad(res, '没识别到日程事项，换个格式试试（每行一条，带日期时间）');
-    ok(res, { items, source }, `识别到 ${items.length} 条日程，请确认`);
-  } catch (e) { next(e); }
-};
-
-exports.importScheduleConfirm = async (req, res, next) => {
-  try {
-    const items = (Array.isArray(req.body.items) ? req.body.items : []).filter(i => i?.title).slice(0, 50);
-    if (!items.length) return bad(res, '没有可导入的日程');
-    const created = [];
-    for (const i of items) {
-      created.push(await ScheduleBlock.create({ user_id: req.userId, source_type: 'manual', title: String(i.title).slice(0, 255), scheduled_date: /^\d{4}-\d{2}-\d{2}$/.test(i.date || '') ? i.date : dayKey(), start_time: /^\d{2}:\d{2}$/.test(i.start_time || '') ? i.start_time : null, duration_minutes: Math.min(600, Math.max(5, Number(i.duration_minutes) || 60)), status: 'scheduled' }));
-    }
-    ok(res, { created: created.length, ids: created.map(b => b.id) }, `已导入 ${created.length} 条日程`);
-  } catch (e) { next(e); }
-};
-
-// ---------- 3. 语音速记拆分 ----------
-exports.voicePreview = async (req, res, next) => {
-  try {
-    const transcript = String(req.body.transcript || '').trim();
-    if (!transcript) return bad(res, '没有识别到语音文字');
-    const ai = await tryAiJson(req.userId, `把语音速记拆成JSON：{"captures":["收集/想法"],"todos":[{"title":"","when":"today|tomorrow"}]}。规则：带明天/今晚等时间意图的进todos，其余进captures。文本：${transcript.slice(0, 2000)}`);
-    let source = ai ? 'ai' : 'rule';
-    let captures = ai?.captures || []; let todos = ai?.todos || [];
-    if (!ai) {
-      const parts = transcript.split(/[。；;\n]|然后|还有|另外/).map(s => s.trim()).filter(Boolean);
-      for (const part of parts) {
-        if (/明天|后天|今晚|今天|待会|记得|要做|需要/.test(part)) todos.push({ title: part.replace(/^(记得|明天记得)/, ''), when: /明天|后天/.test(part) ? 'tomorrow' : 'today' });
-        else captures.push(part);
-      }
-    }
-    ok(res, { captures, todos, source }, `拆出 ${captures.length} 条收集、${todos.length} 条待办，请确认`);
-  } catch (e) { next(e); }
-};
-
-exports.voiceConfirm = async (req, res, next) => {
-  try {
-    const captures = (Array.isArray(req.body.captures) ? req.body.captures : []).filter(Boolean).slice(0, 20);
-    const todos = (Array.isArray(req.body.todos) ? req.body.todos : []).filter(t => t?.title).slice(0, 20);
-    if (!captures.length && !todos.length) return bad(res, '没有可保存的内容');
-    const today = dayKey();
-    let capCount = 0; let todoCount = 0;
-    for (const c of captures) { await QuickCapture.create({ user_id: req.userId, type: 'idea', content: String(c).slice(0, 2000), status: 'pending', metadata: { source: 'voice' } }); capCount++; }
-    for (const t of todos) {
-      await ScheduleBlock.create({ user_id: req.userId, source_type: 'manual', title: String(t.title).slice(0, 255), scheduled_date: t.when === 'tomorrow' ? addDays(today, 1) : today, start_time: '20:00', duration_minutes: 25, status: 'scheduled' });
-      todoCount++;
-    }
-    ok(res, { captures: capCount, todos: todoCount }, `已保存 ${capCount} 条收集、${todoCount} 条待办`);
-  } catch (e) { next(e); }
-};
-
-// ---------- 4. AI 自动复盘草稿 ----------
-exports.reviewDraft = async (req, res, next) => {
-  try {
-    const today = dayKey();
-    const habits = await Habit.findAll({ where: { user_id: req.userId } });
-    const checkIns = habits.length ? await HabitCheckIn.findAll({ where: { habit_id: { [Op.in]: habits.map(h => h.id) }, date: today } }) : [];
-    const doneHabitNames = habits.filter(h => checkIns.some(c => c.habit_id === h.id)).map(h => h.name);
-    const missedHabits = habits.filter(h => !checkIns.some(c => c.habit_id === h.id)).map(h => h.name);
-    const completedBlocks = await ScheduleBlock.findAll({ where: { user_id: req.userId, scheduled_date: today, status: 'completed' } });
-    const todayBlocks = await ScheduleBlock.findAll({ where: { user_id: req.userId, scheduled_date: { [Op.lte]: today }, status: { [Op.in]: ['scheduled', 'in_progress'] } }, order: [['scheduled_date', 'ASC'], ['start_time', 'ASC']] });
-    // 未完成只算真积压（过期/今天时间窗已过）；今天还没到的安排不是「没做完」
-    const pendingBlocks = todayBlocks.filter((b) => isBacklogBlock(b, today));
-    const upcomingBlocks = todayBlocks.filter((b) => String(b.scheduled_date).slice(0, 10) === today && !isBacklogBlock(b, today));
-    const focusSessions = await PomodoroSession.findAll({ where: { user_id: req.userId, started_at: { [Op.gte]: new Date(today + 'T00:00:00+08:00') } } }).catch(() => []);
-    const facts = { doneHabits: doneHabitNames, missedHabits, completedBlocks: completedBlocks.map(b => b.title), pendingBlocks: pendingBlocks.map(b => b.title), upcomingBlocks: upcomingBlocks.map(b => b.title), focusMinutes: focusMinutesOf(focusSessions) };
-    const ai = await tryAiJson(req.userId, `根据今日真实数据写复盘草稿，只输出JSON {"completed":"","blocked":"","next_step":"","mood":""}，语气真实简短，不编造数据。数据：${JSON.stringify(facts)}`);
-    const source = ai?.completed ? 'ai' : 'rule';
-    const draft = source === 'ai' ? ai : {
-      completed: [doneHabitNames.length ? `打卡完成：${doneHabitNames.join('、')}` : '', completedBlocks.length ? `完成计划块：${completedBlocks.map(b => b.title).join('、')}` : '', facts.focusMinutes ? `专注 ${facts.focusMinutes} 分钟` : ''].filter(Boolean).join('；') || '今天还没有完成记录，先从最小版本开始。',
-      blocked: [missedHabits.length ? `未打卡：${missedHabits.join('、')}` : '', pendingBlocks.length ? `未完成安排：${pendingBlocks.map(b => b.title).join('、')}` : ''].filter(Boolean).join('；'),
-      next_step: pendingBlocks[0] ? `先推进「${pendingBlocks[0].title}」的最小版本（10分钟）` : (missedHabits[0] ? `重启习惯「${missedHabits[0]}」的2分钟版` : '保持节奏，排好明天三件事'),
-      mood: ''
-    };
-    ok(res, { draft, facts, source, nextAction: nextAction('save_review', '改两句保存复盘', '/review', '保存后「明天第一步」会自动排进明天的安排。') }, '复盘草稿已生成，改完再保存');
-  } catch (e) { next(e); }
-};
-
-// ---------- 5. 失控救援 ----------
-exports.rescuePreview = async (req, res, next) => {
-  try {
-    const today = dayKey();
-    const candidates = await ScheduleBlock.findAll({ where: { user_id: req.userId, status: { [Op.in]: ['scheduled', 'in_progress'] }, scheduled_date: { [Op.lte]: today } }, order: [['scheduled_date', 'ASC'], ['start_time', 'ASC']], limit: 100 });
-    // 只救援真积压：今天还没到的、正在专注的、未来日期的都不动（旧版把今晚的安排也顺延走）
-    const blocks = candidates.filter((b) => isBacklogBlock(b, today)).slice(0, 20);
-    if (!blocks.length) return ok(res, { proposals: [], nextAction: nextAction('focus', '状态很好，开始下一块专注', '/focus', '没有积压，按今天的安排往前走就行。') }, '今天没有积压安排，状态很好');
-    const hour = tzHour();
-    const proposals = blocks.map((b, i) => {
-      const overdue = String(b.scheduled_date).slice(0, 10) < today;
-      // 策略：前 2 条压缩成最小版今晚做，其余顺延明天；深夜全部顺延
-      if (i < 2 && hour < 21) return { blockId: b.id, title: b.title, action: 'compress', from: `${String(b.scheduled_date).slice(0, 10)} ${b.start_time || ''} ${b.duration_minutes}分钟`, to: `今天 ${Math.min(21, hour + 1 + i)}:00 · 最小版10分钟`, newDate: today, newStart: `${String(Math.min(21, hour + 1 + i)).padStart(2, '0')}:00`, newDuration: 10, reason: overdue ? '过期积压，先用最小版重启' : '压缩成最小版，做了就算数' };
-      return { blockId: b.id, title: b.title, action: 'defer', from: `${String(b.scheduled_date).slice(0, 10)} ${b.start_time || ''} ${b.duration_minutes}分钟`, to: `明天 ${b.start_time || '20:00'} · ${Math.min(b.duration_minutes, 25)}分钟`, newDate: addDays(today, 1), newStart: b.start_time || '20:00', newDuration: Math.min(b.duration_minutes, 25), reason: '今天负荷已满，顺延并封顶25分钟' };
-    });
-    ok(res, { proposals, nextAction: nextAction('rescue_confirm', '确认救援方案', '/dashboard', '确认后积压会压缩成最小版或顺延到明天，不会动你未来的安排。') }, `发现 ${proposals.length} 条积压，已生成救援方案`);
-  } catch (e) { next(e); }
-};
-
-exports.rescueConfirm = async (req, res, next) => {
-  try {
-    const proposals = (Array.isArray(req.body.proposals) ? req.body.proposals : []).filter(p => p?.blockId).slice(0, 20);
-    if (!proposals.length) return bad(res, '没有可执行的救援方案');
-    let applied = 0; let skipped = 0;
-    const seenIds = new Set();
-    for (const p of proposals) {
-      if (seenIds.has(Number(p.blockId))) { skipped += 1; continue; } // 同一块重复提交只算一次
-      seenIds.add(Number(p.blockId));
-      const b = await ScheduleBlock.findOne({ where: { id: p.blockId, user_id: req.userId } });
-      // 只救援真积压：未来安排、已完成/已跳过的不动；新日期不能排回过去再变积压
-      if (!b || !isBacklogBlock(b)) { skipped += 1; continue; }
-      const wanted = /^\d{4}-\d{2}-\d{2}$/.test(p.newDate || '') ? p.newDate : dayKey();
-      b.scheduled_date = wanted < dayKey() ? dayKey() : wanted;
-      b.start_time = /^\d{2}:\d{2}$/.test(p.newStart || '') ? p.newStart : '20:00';
-      b.duration_minutes = Math.min(240, Math.max(5, Number(p.newDuration) || 10));
-      b.status = 'scheduled';
-      await b.save(); applied++;
-    }
-    // 记录救援次数供成长周报统计（存 WorkspaceState.summary.rescueLog，保留最近 100 条）
-    if (applied > 0) {
-      try {
-        const [state] = await WorkspaceState.findOrCreate({ where: { user_id: req.userId }, defaults: { summary: {} } });
-        const log = Array.isArray(state.summary?.rescueLog) ? state.summary.rescueLog : [];
-        log.push({ date: dayKey(), applied, at: new Date().toISOString() });
-        state.summary = { ...(state.summary || {}), rescueLog: log.slice(-100) };
-        await state.save();
-      } catch {}
-    }
-    invalidateUserCache(req.userId);
-    ok(res, { applied, skipped, nextAction: nextAction('focus', '开始救援后的第一块', '/focus', '先做 10 分钟最小版，做了就算重启成功。') }, applied ? `救援完成：${applied} 条安排已重新排程` : '没有需要救援的积压，安排保持不变');
-  } catch (e) { next(e); }
-};

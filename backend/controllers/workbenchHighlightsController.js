@@ -112,8 +112,7 @@ exports.getWeeklyReport = async (req, res, next) => {
     };
 
     const contentReviews = reviews.filter((r) => [r.completed, r.blocked, r.next_step, r.mood].some((v) => String(v || '').trim()));
-    // 宠物（与 getGrowth 同口径：全量行为折算 + 主动喂养，旧版只算喂养导致两处等级不一致）
-    const pet = state?.summary?.petGrowth || { xp: 0, feeds: 0, lastFeedDate: null };
+    // 成长值与 getGrowth 同口径：全量行为折算
     const weekXpEarned = totalCheckIns * 10 + focus.focusMinutes + completedBlocks * 15 + contentReviews.length * 5;
     const [allSessions, allCompletedBlocks, allReviewCount] = await Promise.all([
       PomodoroSession.findAll({ where: { user_id: userId }, attributes: ['status', 'current_phase', 'total_focus_seconds', 'phase_started_at', 'phase_ends_at'] }).catch(() => []),
@@ -122,7 +121,7 @@ exports.getWeeklyReport = async (req, res, next) => {
     ]);
     const allFocusMinutes = Math.round(allSessions.reduce((sum, x) => sum + effectiveFocusSeconds(x), 0) / 60);
     const allCheckInTotal = allCheckIns.reduce((sum, c) => sum + (Number(c.count) || 0), 0);
-    const totalPetXp = allCheckInTotal * 10 + allFocusMinutes + allCompletedBlocks * 15 + allReviewCount * 5 + (pet.xp || 0);
+    const totalGrowthXp = allCheckInTotal * 10 + allFocusMinutes + allCompletedBlocks * 15 + allReviewCount * 5;
 
     const quote = quoteForWeek(startDate);
     const headline = totalCheckIns || focus.focusMinutes || completedBlocks
@@ -149,12 +148,10 @@ exports.getWeeklyReport = async (req, res, next) => {
         total: cards.length,
         dueCount: cards.filter((c) => String(c.next_review_date).slice(0, 10) <= todayKey()).length
       },
-      pet: {
-        xp: totalPetXp,
-        feeds: pet.feeds || 0,
-        lastFeedDate: pet.lastFeedDate || null,
-        level: Math.floor(totalPetXp / 100) + 1,
-        levelProgress: totalPetXp % 100,
+      growth: {
+        xp: totalGrowthXp,
+        level: Math.floor(totalGrowthXp / 100) + 1,
+        levelProgress: totalGrowthXp % 100,
         weekXpEarned
       },
       emptyState: (totalCheckIns || focus.focusMinutes || completedBlocks) ? null : {

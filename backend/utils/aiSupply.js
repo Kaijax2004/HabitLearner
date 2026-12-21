@@ -50,7 +50,7 @@ async function resolveSupply(userId) {
   else if (quota.managed_enabled && managedRemaining > 0 && dailyRemaining > 0) mode = 'managed';
   return {
     mode,
-    label: mode === 'byok' ? `BYOK · ${provider.name || provider.provider} / ${provider.model}` : mode === 'default' ? '默认智能路由 · LiteLLM 多免费 Key' : mode === 'managed' ? `托管额度 · 本月剩余 ${managedRemaining} 次` : '规则常驻 · 零成本兜底',
+    label: mode === 'byok' ? `BYOK · ${provider.name || provider.provider} / ${provider.model}` : mode === 'default' ? '小安 · LiteLLM 智能路由' : mode === 'managed' ? `托管额度 · 本月剩余 ${managedRemaining} 次` : '习知-规则 · 常驻免配置',
     defaultAi,
     byok: hasByok ? { provider: provider.provider, model: provider.model, name: provider.name } : null,
     // 已配供应商但不可用的原因（与「从未配置」区分，提示文案据此写，不误导用户去重复配置）
@@ -85,9 +85,9 @@ async function generateJson(userId, { purpose, prompt, maxTokens = null, scene =
     }
   }
   const supply = await resolveSupply(userId);
-  if (supply.mode === 'rule') return { data: null, source: 'rule', supply, degraded: supply.byokIssue || (supply.quota.managedEnabled ? '托管额度已用完，降级规则层' : '默认智能路由未就绪，规则层兜底') };
-  if (quota.batch_only && !force && !inBatchWindow()) return { data: null, source: 'rule', supply, degraded: '攒批模式：生成类请求仅晨间/晚间窗口执行，已降级规则层' };
-  if (quota.daily_used >= quota.daily_cap) return { data: null, source: 'rule', supply, degraded: '今日生成次数已达上限，降级规则层' };
+  if (supply.mode === 'rule') return { data: null, source: 'rule', supply, degraded: supply.byokIssue || (supply.quota.managedEnabled ? '托管额度已用完，降级习知-规则' : '默认智能路由未就绪，习知-规则兜底') };
+  if (quota.batch_only && !force && !inBatchWindow()) return { data: null, source: 'rule', supply, degraded: '攒批模式：生成类请求仅晨间/晚间窗口执行，已降级习知-规则' };
+  if (quota.daily_used >= quota.daily_cap) return { data: null, source: 'rule', supply, degraded: '今日生成次数已达上限，降级习知-规则' };
 
   try {
     // 托管层暂与 BYOK 共用同一调用通道（平台 key 接入点预留：MANAGED_AI_* 环境变量，见 resolveSupply 说明）
@@ -95,7 +95,7 @@ async function generateJson(userId, { purpose, prompt, maxTokens = null, scene =
     const text = r.content || r.text || r.reply || '';
     const m = String(text).match(/\{[\s\S]*\}/);
     const data = m ? JSON.parse(m[0]) : null;
-    if (!data) return { data: null, source: 'rule', supply, degraded: `已配置的 AI（${supply.label}）返回内容无法解析，已降级规则层` };
+    if (!data) return { data: null, source: 'rule', supply, degraded: `已配置的 AI（${supply.label}）返回内容无法解析，已降级习知-规则` };
     quota.daily_used += 1;
     if (supply.mode === 'managed') quota.used_count += 1;
     await quota.save().catch(() => {});
@@ -107,7 +107,7 @@ async function generateJson(userId, { purpose, prompt, maxTokens = null, scene =
     }
     return { data, source: supply.mode, supply, model: r.model || null, routing: r.routing || null };
   } catch (e) {
-    return { data: null, source: 'rule', supply, degraded: `已配置的 AI（${supply.label}）生成失败（${e.code || e.message || 'unknown'}），已降级规则层` };
+    return { data: null, source: 'rule', supply, degraded: `已配置的 AI（${supply.label}）生成失败（${e.code || e.message || 'unknown'}），已降级习知-规则` };
   }
 }
 

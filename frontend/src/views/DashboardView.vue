@@ -52,19 +52,12 @@
           :habits="todayHabitPreview"
           :habit-loading="habitStore.isLoading"
           :checking-id="checkingHabitId"
-          :ai-loading="todayAiLoading"
-          :ai-error-code="todayAiErrorCode"
-          :ai-status-text="todayAiStatusText"
-          :ai-reply="todayAiRemoteAdvice?.reply || ''"
           @manage-habits="openHabitManager"
           @open-habit="goToHabitDetail"
           @check-habit="quickCheckIn"
           @create-habit="goToHabitCreate"
-          @ask-ai="generateTodayAiAdvice"
-          @configure-ai="router.push('/settings/ai')"
         />
       </section>
-      <div id="rescue-panel"><KillerPanel /></div>
       <div id="workbench-panel"><WorkbenchPanel @morning-confirmed="loadWorkspaceToday({ force: true })" /></div>
       <DashboardLoop
         :days="workspaceSeventyTwoDays"
@@ -98,7 +91,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useHabitStore } from '@/stores/habit'
 import { useToast } from '@/composables/useToast'
 import { confirmDialog } from '@/composables/useGlobalDialog'
-import { useWorkspaceAiStore } from '@/stores/workspaceAi'
 import AppLayout from '@/components/AppLayout.vue'
 import DashboardHero from '@/views/dashboard/DashboardHero.vue'
 import DashboardBattleBoard from '@/views/dashboard/DashboardBattleBoard.vue'
@@ -106,11 +98,9 @@ import DashboardExecution from '@/views/dashboard/DashboardExecution.vue'
 import DashboardStatus from '@/views/dashboard/DashboardStatus.vue'
 import DashboardLoop from '@/views/dashboard/DashboardLoop.vue'
 import WorkbenchPanel from '@/components/WorkbenchPanel.vue'
-import KillerPanel from '@/components/KillerPanel.vue'
 import DashboardHabitManager from '@/views/dashboard/DashboardHabitManager.vue'
 import FirstStepGuide from '@/components/FirstStepGuide.vue'
 import {
-  chatWithMascotAssistant,
   getWorkspaceBootstrap,
   trackWorkbenchEvent,
   updateTodayPriorities
@@ -119,7 +109,6 @@ import { updateScheduleBlock } from '@/api/scheduleBlocks.js'
 
 const authStore = useAuthStore()
 const habitStore = useHabitStore()
-const workspaceAiStore = useWorkspaceAiStore()
 const router = useRouter()
 const { success, error } = useToast()
 
@@ -127,10 +116,6 @@ const workspaceToday = ref(null)
 const workspaceError = ref('')
 const isWorkspaceLoading = ref(false)
 const updatingScheduleId = ref(null)
-const todayAiLoading = ref(false)
-const todayAiRemoteAdvice = ref(null)
-const todayAiErrorCode = ref('')
-const todayAiErrorMessage = ref('')
 const isFirstStepDismissed = ref(localStorage.getItem('habitlearner:first-step-dismissed') === '1')
 
 const user = computed(() => authStore.user)
@@ -428,24 +413,6 @@ const primaryDashboardAction = computed(() => {
   return { title, label: '进入计划', action: goToPlan }
 })
 
-const todayAiStatusText = computed(() => {
-  if (todayAiLoading.value) return '正在读取当前工作台数据'
-  if (todayAiErrorCode.value === 'AI_NOT_CONFIGURED') return '尚未配置 小安 能力'
-  if (todayAiErrorMessage.value) return todayAiErrorMessage.value
-  if (todayAiRemoteAdvice.value?.source) return '已生成供应商建议'
-  return '点击后按当前模型引擎配置生成'
-})
-
-const normalizeMentorXError = (value) => {
-  const message = String(value || '').trim()
-  if (!message) return '小安 建议生成失败'
-  const unreadableCount = (message.match(/\uFFFD/g) || []).length
-  if (unreadableCount >= 3 || unreadableCount / Math.max(message.length, 1) > 0.02) {
-    return '模型返回了不可读内容，请检查 小安 模型引擎的协议和响应格式配置。'
-  }
-  return message
-}
-
 const goToHabitDetail = (habitId) => {
   router.push(`/habit/${habitId}`)
 }
@@ -556,33 +523,6 @@ const deleteSelectedHabits = async () => {
   selectedHabitIds.value = []
   success('习惯已删除', { description: `已删除 ${count} 个习惯` })
   await loadWorkspaceToday({ force: true })
-}
-
-const generateTodayAiAdvice = async () => {
-  if (todayAiLoading.value) return
-  todayAiLoading.value = true
-  todayAiErrorCode.value = ''
-  todayAiErrorMessage.value = ''
-
-  try {
-    const response = await chatWithMascotAssistant({
-      ...workspaceAiStore.sessionOptions,
-      message: '请基于今日工作台真实数据，告诉我今天先做什么、哪里有风险、接下来 30 分钟怎么安排。请简短输出。',
-      providerId: workspaceAiStore.hasExplicitSelection ? workspaceAiStore.normalizedSelectedProviderId : null
-    })
-
-    if (!response.success) {
-      todayAiErrorCode.value = response.code || ''
-      todayAiErrorMessage.value = normalizeMentorXError(response.error || response.message)
-      return
-    }
-
-    todayAiRemoteAdvice.value = response.data || null
-  } catch (err) {
-    todayAiErrorMessage.value = normalizeMentorXError(err.message)
-  } finally {
-    todayAiLoading.value = false
-  }
 }
 
 const onScheduleChanged = () => { loadWorkspaceToday({ force: true }) }

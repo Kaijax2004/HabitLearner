@@ -1,4 +1,4 @@
-﻿import { defineStore } from 'pinia'
+import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as authAPI from '@/api/auth.js'
 
@@ -8,7 +8,7 @@ const readStoredToken = () => {
 }
 
 // 登出/切号时清理的用户级本地缓存。设备级偏好(深色模式 darkMode、
-// 侧边栏、环境音预设、宠物位置、hasLoggedInBefore/onboardingCompleted
+// 侧边栏、环境音预设、hasLoggedInBefore/onboardingCompleted
 // 引导标记)不含用户数据,保留不清,避免同设备重复引导。
 const USER_SCOPED_KEYS = [
   'user',
@@ -24,8 +24,7 @@ const USER_SCOPED_KEYS = [
   'workspaceAiProviderId',
   'workspaceAiSelectedModel',
   'workspaceAiModelOptions',
-  'workspaceAiModelProviderId',
-  'habitLearner:workspace-pet-settings'
+  'workspaceAiModelProviderId'
 ]
 // 按用户隔离的缓存 key 前缀(habits:<id>、notificationSettings_<id>、darkMode_<id>),
 // 登出时全部扫掉,共享设备上不留任何账号的缓存

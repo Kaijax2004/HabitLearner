@@ -22,8 +22,6 @@ const WorkspaceEvent = require('./WorkspaceEvent');
 const WorkspaceMemory = require('./WorkspaceMemory');
 const WorkspaceDecision = require('./WorkspaceDecision');
 const WorkspaceAiProvider = require('./WorkspaceAiProvider');
-const WorkspacePet = require('./WorkspacePet');
-const WorkspacePetSetting = require('./WorkspacePetSetting');
 const WorkspacePage = require('./WorkspacePage');
 const WorkspaceBlock = require('./WorkspaceBlock');
 const WorkspaceProperty = require('./WorkspaceProperty');
@@ -113,11 +111,6 @@ WorkspaceDecision.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 User.hasMany(WorkspaceAiProvider, { foreignKey: 'user_id', as: 'workspaceAiProviders' });
 WorkspaceAiProvider.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
-User.hasMany(WorkspacePet, { foreignKey: 'user_id', as: 'workspacePets' });
-WorkspacePet.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
-User.hasOne(WorkspacePetSetting, { foreignKey: 'user_id', as: 'workspacePetSetting' });
-WorkspacePetSetting.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
-WorkspacePetSetting.belongsTo(WorkspacePet, { foreignKey: 'active_pet_id', as: 'activePet' });
 
 User.hasMany(WorkspacePage, { foreignKey: 'user_id', as: 'workspacePages' });
 WorkspacePage.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
@@ -171,8 +164,6 @@ module.exports = {
   WorkspaceMemory,
   WorkspaceDecision,
   WorkspaceAiProvider,
-  WorkspacePet,
-  WorkspacePetSetting,
   WorkspacePage,
   WorkspaceBlock,
   WorkspaceProperty,

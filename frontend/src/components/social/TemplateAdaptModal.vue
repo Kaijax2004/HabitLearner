@@ -8,7 +8,7 @@
             「{{ preview.template.title }}」· 方案来自 {{ preview.template.author?.nickname || preview.template.author?.username }}
             @{{ preview.template.author?.username }}
           </p>
-          <p class="adapt-muted">小安先按你的作息适配，确认后才落库；作者只看到匿名聚合。</p>
+          <p class="adapt-muted">按你的作息用习知-规则适配，确认后才落库；作者只看到匿名聚合。</p>
         </div>
         <button type="button" class="adapt-close" @click="$emit('close')">✕</button>
       </header>
@@ -24,10 +24,10 @@
             <option value="strong">强一点</option>
           </select>
         </label>
-        <span v-if="preview" class="adapt-chip">{{ preview.source === 'byok' ? '小安语义适配（BYOK）' : '规则引擎适配' }}</span>
+        <span v-if="preview" class="adapt-chip">习知-规则适配</span>
       </div>
       <p v-if="preview?.degraded" class="adapt-muted">{{ preview.degraded }}</p>
-      <p v-if="loading" class="adapt-muted">小安适配中…</p>
+      <p v-if="loading" class="adapt-muted">习知-规则适配中…</p>
       <p v-else-if="error" class="adapt-error">{{ error }}</p>
 
       <ul v-else-if="preview" class="adapt-list">

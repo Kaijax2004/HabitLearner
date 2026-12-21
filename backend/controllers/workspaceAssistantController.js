@@ -16,7 +16,7 @@ const { buildMentorXKernel, enrichMentorXActionPlan } = require('../utils/mentor
 const { recordWorkspaceEvent } = require('../utils/workspaceOps');
 const { currentStreakOfHabit, focusMinutesOf } = require('../utils/statsCore');
 const { findConversation, normalizeMessages, normalizeContext } = require('./workspaceAiConversationController');
-const { executeAssistantAction } = require('./workspacePetAssistantController');
+const { executeAssistantAction } = require('./workspaceAssistantActionController');
 const {
   normalizeOutlineBlocks,
   parseOutlineText,
@@ -859,7 +859,7 @@ exports.chat = async (req, res, next) => {
         : null;
       const citations = buildCitations(context);
       const actualModel = remote.model || remote.routing?.model || model || '已配置模型';
-      const sourceLabel = `真AI · ${actualModel}${remote.routing?.fallbackFrom ? '（已降级）' : ''}${remote.routing?.webSearch ? ' · 联网' : ''}${remote.routing?.thinking ? ' · 深度思考' : ''}`;
+      const sourceLabel = `${remote.routing?.providerName || '小安'} · ${actualModel}${remote.routing?.fallbackFrom ? '（已降级）' : ''}${remote.routing?.webSearch ? ' · 联网' : ''}${remote.routing?.thinking ? ' · 深度思考' : ''}`;
       const assistantReply = executedAction?.message || actionPlan.reply || trimText(remote.content, 4000) || '我已经看过当前工作台，但这次没有整理出可确认动作。';
 
       await safeRecordEvent({

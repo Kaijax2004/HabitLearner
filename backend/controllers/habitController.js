@@ -455,7 +455,7 @@ exports.checkIn = async (req, res, next) => {
       }
     });
 
-    // 打卡上限 = target：已达标再打不计数、不喂宠物，幂等返回 capped
+    // 打卡上限 = target：已达标再打不计数、幂等返回 capped
     if (checkIn && Number(checkIn.count) >= target) {
       const allCheckIns = await HabitCheckIn.findAll({
         where: { habit_id: id },
@@ -510,14 +510,6 @@ exports.checkIn = async (req, res, next) => {
     await habit.save();
     invalidateUserCache(req.userId);
 
-    // 打卡喂宠物：成长值 +10
-    try {
-      const [ws] = await WorkspaceState.findOrCreate({ where: { user_id: req.userId }, defaults: { summary: {} } });
-      const pet = ws.summary?.petGrowth || { xp: 0, feeds: 0, lastFeedDate: null };
-      pet.xp = (pet.xp || 0) + 10; pet.feeds = (pet.feeds || 0) + 1; pet.lastFeedDate = today;
-      ws.summary = { ...(ws.summary || {}), petGrowth: pet };
-      await ws.save();
-    } catch {}
     const todayCount = checkIn.count;
     const isCompleted = todayCount >= habit.target;
     const isFirstCheckIn = checkIn.count === 1;
@@ -719,15 +711,6 @@ exports.cancelCheckIn = async (req, res, next) => {
     }
     invalidateUserCache(req.userId);
 
-    // 撤销同步扣回打卡喂的宠物 xp（+10），防打卡/撤销刷成长值
-    try {
-      const [ws] = await WorkspaceState.findOrCreate({ where: { user_id: req.userId }, defaults: { summary: {} } });
-      const pet = ws.summary?.petGrowth || { xp: 0, feeds: 0, lastFeedDate: null };
-      pet.xp = Math.max(0, (pet.xp || 0) - 10);
-      pet.feeds = Math.max(0, (pet.feeds || 0) - 1);
-      ws.summary = { ...(ws.summary || {}), petGrowth: pet };
-      await ws.save();
-    } catch {}
 
     const { streak, lastCompletedDate } = await recomputeStreak(id);
     habit.streak = streak;

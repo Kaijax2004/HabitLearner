@@ -228,8 +228,6 @@
         </section>
       </div>
     </Transition>
-
-    <WorkspacePet />
     <GlobalSearch ref="globalSearchRef" />
   </div>
 </template>
@@ -242,7 +240,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useSidebarState } from '@/composables/useSidebarState'
 import Logo from './Logo.vue'
 import { listRecords } from '@/api/workspace.js'
-import WorkspacePet from './WorkspacePet.vue'
 import GlobalSearch from './GlobalSearch.vue'
 import { useOfflineQueue } from '@/composables/useOfflineQueue.js'
 import { goBack, resolveParentPath } from '@/composables/useBackNavigation.js'

@@ -380,8 +380,8 @@ const createCaptureAction = async (userId, payload = {}) => {
     type,
     content,
     metadata: payload.metadata && typeof payload.metadata === 'object'
-      ? { ...payload.metadata, source: 'workspace_pet' }
-      : { source: 'workspace_pet' }
+      ? { ...payload.metadata, source: 'workspace_assistant' }
+      : { source: 'workspace_assistant' }
   });
 
   return {
@@ -948,7 +948,7 @@ const recordAssistantAction = async (userId, action, payload, result, { clientMu
     action,
     after: result.entity || null,
     payload: { action, payload, undo: result.undo || null },
-    metadata: { source: source || 'workspace_pet', actionState: result.actionState || 'done' }
+    metadata: { source: source || 'workspace_assistant', actionState: result.actionState || 'done' }
   });
   const eventId = recorded?.event?.id || null;
   return {
@@ -974,13 +974,13 @@ exports.runAction = async (req, res, next) => {
   try {
     const action = trimText(req.body.action, 80);
     if (!VALID_ACTIONS.has(action)) {
-      return res.status(400).json({ success: false, error: '小安 暂不支持这个动作。', code: 'PET_ACTION_UNSUPPORTED' });
+      return res.status(400).json({ success: false, error: '小安 暂不支持这个动作。', code: 'ASSISTANT_ACTION_UNSUPPORTED' });
     }
 
     const payload = req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
     const raw = await handlers[action](req.userId, payload);
     const result = await recordAssistantAction(req.userId, action, payload, raw, {
-      clientMutationId: req.body.clientMutationId, source: req.body.source || 'workspace_pet'
+      clientMutationId: req.body.clientMutationId, source: req.body.source || 'workspace_assistant'
     });
     invalidateUserCache(req.userId);
 
@@ -1008,7 +1008,7 @@ exports.runAction = async (req, res, next) => {
         payload: req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {},
         error: error.message || '小安 动作执行失败。'
       },
-      metadata: { source: 'workspace_pet', actionState: 'failed' }
+      metadata: { source: 'workspace_assistant', actionState: 'failed' }
     });
     if (error.statusCode || error.status) {
       return res.status(error.statusCode || error.status).json({

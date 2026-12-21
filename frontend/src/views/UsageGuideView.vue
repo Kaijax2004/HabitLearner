@@ -144,7 +144,7 @@ const faqItems = [
   },
   {
     question: '我第一次进来应该先用哪个功能？',
-    answer: '先从今日页开始。如果你已经有明确目标，就创建计划；如果你有很多想法还没整理，就先放进收集箱；如果你很乱，就直接问 小安 今天先做什么。'
+    answer: '先从今日页开始。如果你已经有明确目标，就创建计划；如果你有很多想法还没整理，就先放进收集箱；如果很乱，先确认今天三件事。'
   },
   {
     question: '小安 是不是一个模型？',
@@ -363,11 +363,10 @@ const guideSections = [
     id: 'profile',
     title: '我的与个性化',
     kicker: 'Control Center',
-    description: '我的页面是控制中心，负责账户、安全、AI、外观、通知声音、宠物和数据出口。',
+    description: '我的页面是控制中心，负责账户、安全、AI、外观、通知声音和数据出口。',
     links: [
       { label: '我的', to: '/profile' },
-      { label: '外观主题', to: '/settings/appearance' },
-      { label: '宠物设置', to: '/settings/pet' }
+      { label: '外观主题', to: '/settings/appearance' }
     ],
     features: [
       {

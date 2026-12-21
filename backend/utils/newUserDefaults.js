@@ -22,10 +22,6 @@ async function ensureNewUserDefaults(userId, { seedStarter = false } = {}) {
     summary.onboarding = { startedAt: null, completedDays: [], seededAt: new Date().toISOString() };
     dirty = true;
   }
-  if (!summary.petGrowth) {
-    summary.petGrowth = { xp: 0, feeds: 0, lastFeedDate: null };
-    dirty = true;
-  }
 
   let seeded = false;
   if (seedStarter && !summary.starterSeededAt) {

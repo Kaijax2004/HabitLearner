@@ -24,7 +24,7 @@ const LEGACY_WEB_SEARCH_KEY = 'hl-ai-websearch'
 // 官方默认供应商（免费）：后端列表未返回默认项时前端兜底展示，保证默认供应商始终在列表里。
 export const OFFICIAL_DEFAULT_PROVIDER = {
   id: 'official-default',
-  name: '习知智能（官方默认）',
+  name: '小安',
   model: 'xiaoan-default',
   is_default: true,
   is_official_default: true,

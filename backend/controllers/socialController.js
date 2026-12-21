@@ -2351,7 +2351,7 @@ exports.readNotifications = h(async (req, res) => {
 
 // ================= G-P1 模板分享闭环 =================
 // 发布：计划块/习惯组合 -> 活模板（自动脱敏：只留相对时段结构，剔除具体日期/笔记正文/链接）。
-// 导入：小安适配预览 diff（规则引擎无 BYOK 可用，有 BYOK 语义适配）-> 确认落库带 source 标记。
+// 导入：规则适配预览 diff -> 确认落库带 source 标记。
 // 回流：匿名聚合（<3 人只显「有人在用」），点感谢作者才实名。默认口径老大已拍板。
 const TEMPLATE_AUDIENCES = ['mutual', 'follower', 'users', 'room'];
 const ANCHOR_MIN = 7 * 60; // 相对时间锚点：默认起床 07:00，结构只存 offsetMin
@@ -2711,7 +2711,7 @@ exports.myTemplateStats = h(async (req, res) => {
   return success(res, out);
 });
 
-// 小安适配：规则引擎（时间平移/去重合并/冲突标注/强度缩放）+ BYOK 语义适配（命名/说明/强度）
+// 规则适配：时间平移/去重合并/冲突标注/强度缩放
 const buildAdaptation = async (userId, tpl, opts = {}) => {
   const structure = tpl.structure_json || {};
   const wakeMin = parseClock(opts.wakeTime) ?? ANCHOR_MIN;
@@ -2770,42 +2770,7 @@ const buildAdaptation = async (userId, tpl, opts = {}) => {
     });
   });
 
-  // BYOK 语义适配：只允许改名/补说明/微调目标，逐项校验后才应用；无 BYOK 规则引擎照常可用
-  let source = 'rule'; let degraded = null;
-  if (opts.useAi !== false) {
-    try {
-      const { generateJson } = require('../utils/aiSupply');
-      const prompt = [
-        '你是习知的小安。把朋友分享的方案适配给导入者，只做语义微调：名称更贴合导入者、补一句简短说明、目标强度微调。不要新增或删除条目。',
-        `导入者已有习惯：${myHabits.map((x) => x.name).slice(0, 30).join('、') || '无'}`,
-        `待适配条目：${JSON.stringify(items.map((i) => ({ key: i.key, kind: i.kind, name: i.name, action: i.action, target: i.after.target || null })))}`,
-        '只输出 JSON：{"adjustments":[{"key":"habit:0","name":"新名称","description":"一句话说明","target":1,"note":"为什么这样调"}]}，没有要调的就给空数组。'
-      ].join('\n');
-      const r = await generateJson(userId, { purpose: 'template-adapt', prompt, maxTokens: 800, force: true });
-      if (r.data && Array.isArray(r.data.adjustments)) {
-        source = r.source === 'cache' ? 'byok' : r.source;
-        const byKey = new Map(items.map((i) => [i.key, i]));
-        for (const adj of r.data.adjustments.slice(0, 50)) {
-          const item = byKey.get(adj?.key);
-          if (!item || item.action === 'merge') continue;
-          const name = adj.name ? sanitizeTemplateText(adj.name).slice(0, 60) : null;
-          if (name && checkContent(name).ok && name !== item.name) {
-            item.aiName = name;
-            item.reason = `${item.reason}；小安改名：${String(adj.note || '更贴合你的习惯').slice(0, 60)}`;
-          }
-          if (adj.description && checkContent(String(adj.description)).ok) {
-            item.description = sanitizeTemplateText(adj.description).slice(0, 200);
-          }
-          const t = parseInt(adj.target, 10);
-          if (item.kind === 'habit' && t >= 1 && t <= 20) item.after.target = t;
-        }
-      } else {
-        degraded = r.degraded || null;
-      }
-    } catch (e) {
-      degraded = 'AI 适配暂不可用，已用规则引擎适配';
-    }
-  }
+  const source = 'rule'; const degraded = null;
   return { items, startDate, wakeTime: fmtClock(wakeMin), intensity: opts.intensity || 'normal', source, degraded };
 };
 

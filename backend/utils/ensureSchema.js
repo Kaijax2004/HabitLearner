@@ -775,44 +775,18 @@ const ensureWorkspaceTables = async (sequelize) => {
   await ensureIndexIfMissing(queryInterface, 'workspace_ai_providers', ['user_id', 'is_default']);
   await ensureIndexIfMissing(queryInterface, 'workspace_ai_providers', ['user_id', 'provider']);
 
-  if (!(await tableExists(queryInterface, 'workspace_pets'))) {
-    await queryInterface.createTable('workspace_pets', {
-      id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-      user_id: { type: DataTypes.INTEGER, allowNull: false },
-      name: { type: DataTypes.STRING(120), allowNull: false },
-      description: { type: DataTypes.TEXT, allowNull: true },
-      folder_name: { type: DataTypes.STRING(160), allowNull: true },
-      asset_dir: { type: DataTypes.STRING(500), allowNull: false },
-      spritesheet_path: { type: DataTypes.STRING(500), allowNull: false },
-      preview_path: { type: DataTypes.STRING(500), allowNull: true },
-      source_sheet_path: { type: DataTypes.STRING(500), allowNull: true },
-      pet_json_path: { type: DataTypes.STRING(500), allowNull: true },
-      validation_path: { type: DataTypes.STRING(500), allowNull: true },
-      state_map: { type: DataTypes.JSON, allowNull: false },
-      config: { type: DataTypes.JSON, allowNull: false },
-      createdAt: now,
-      updatedAt: now
-    });
-    await queryInterface.addIndex('workspace_pets', ['user_id', 'createdAt']);
-    await queryInterface.addIndex('workspace_pets', ['user_id', 'name']);
+  // 宠物功能已全删：存量表直接 DROP，summary 里的 petGrowth 一并清掉
+  if (await tableExists(queryInterface, 'workspace_pet_settings')) {
+    await queryInterface.dropTable('workspace_pet_settings');
   }
-
-  if (!(await tableExists(queryInterface, 'workspace_pet_settings'))) {
-    await queryInterface.createTable('workspace_pet_settings', {
-      id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-      user_id: { type: DataTypes.INTEGER, allowNull: false, unique: true },
-      active_pet_id: { type: DataTypes.INTEGER, allowNull: true },
-      size: { type: DataTypes.ENUM('large', 'medium', 'small'), allowNull: false, defaultValue: 'large' },
-      createdAt: now,
-      updatedAt: now
-    });
-    await queryInterface.addIndex('workspace_pet_settings', ['user_id'], { unique: true });
-    await queryInterface.addIndex('workspace_pet_settings', ['active_pet_id']);
+  if (await tableExists(queryInterface, 'workspace_pets')) {
+    await queryInterface.dropTable('workspace_pets');
   }
-
-  await ensureIndexIfMissing(queryInterface, 'workspace_pet_settings', ['user_id'], { unique: true });
-  await ensureIndexIfMissing(queryInterface, 'workspace_pet_settings', ['active_pet_id']);
-
+  if (isMysqlLike(sequelize) && (await tableExists(queryInterface, 'workspace_states'))) {
+    await sequelize.query(
+      "UPDATE `workspace_states` SET `summary` = JSON_REMOVE(`summary`, '$.petGrowth') WHERE JSON_CONTAINS_PATH(`summary`, 'one', '$.petGrowth')"
+    ).catch(() => {});
+  }
   if (isMysqlLike(sequelize)) {
     if (await tableExists(queryInterface, 'quick_captures')) {
       await modifyEnumColumn(sequelize, 'quick_captures', 'type', ['idea', 'task', 'learning', 'plan', 'habit'], 'idea');

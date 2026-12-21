@@ -1448,13 +1448,6 @@ const settingItems = computed(() => [
     action: () => { router.push('/guide') }
   },
   {
-    title: '宠物设置',
-    description: '导入自定义宠物形象，并切换大 / 中 / 小显示尺寸。',
-    iconClass: 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-white/8 dark:text-white',
-    icon: 'M12 3c3.866 0 7 2.91 7 6.5 0 2.01-.984 3.8-2.514 4.986L17 21l-5-2.5L7 21l.514-6.514C5.984 13.3 5 11.51 5 9.5 5 5.91 8.134 3 12 3zm-3 7h.01M15 10h.01M10 13c.667.667 3.333.667 4 0',
-    action: () => { router.push('/settings/pet') }
-  },
-  {
     title: '外观与主题',
     description: '自定义强调色、背景图、模糊材质和工作台布局密度。',
     iconClass: 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-white/8 dark:text-zinc-100',

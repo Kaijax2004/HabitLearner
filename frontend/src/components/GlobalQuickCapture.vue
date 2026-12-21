@@ -76,9 +76,6 @@ const openPanel = async () => {
   isOpen.value = true
   await nextTick()
   textareaRef.value?.focus()
-  window.dispatchEvent(new CustomEvent('workspace-pet-state', {
-    detail: { state: 'waiting', duration: 1200, text: '收下' }
-  }))
 }
 
 const closePanel = () => {
@@ -92,9 +89,6 @@ const submit = async () => {
     return
   }
   isSubmitting.value = true
-  window.dispatchEvent(new CustomEvent('workspace-pet-state', {
-    detail: { state: 'running', duration: 900, text: '整理中' }
-  }))
   const response = await createQuickCapture({
     type: draft.type,
     content,
@@ -109,17 +103,11 @@ const submit = async () => {
       return
     }
     error('加入收集箱失败', { description: response.error || '请稍后重试' })
-    window.dispatchEvent(new CustomEvent('workspace-pet-state', {
-      detail: { state: 'failed', duration: 1200, text: '失败' }
-    }))
     return
   }
   draft.content = ''
   draft.type = 'idea'
   closePanel()
-  window.dispatchEvent(new CustomEvent('workspace-pet-state', {
-    detail: { state: 'jumping', duration: 1100, text: '已收下' }
-  }))
   success('已加入收集箱', { description: '稍后可以转计划、复盘、学习笔记或轨道沉淀。' })
 }
 

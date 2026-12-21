@@ -148,8 +148,8 @@ const sourceLabel = (card) => ({
 const generationLabel = (card) => ({
   ai: 'AI 生成',
   manual: '手动新建',
-  rule: '规则生成'
-}[card.generation_source] || '规则生成')
+  rule: '习知-规则'
+}[card.generation_source] || '习知-规则')
 
 const loadAll = async () => {
   const response = await listReviewCards()
