@@ -1,13 +1,13 @@
 {
-  "version": "0.10.38",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.38.apk",
+  "version": "0.10.39",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.39.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.38.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.38.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.38.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.39.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.39.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.39.apk"
   ],
-  "notes": "默认智能路由 LiteLLM 多免费 Key；BYOK 多供应商模型列表、手动/自动三档、推理强度",
+  "notes": "",
   "force": false,
-  "sha256": "d6978ade59dc07d994215e1b935f9561b3e5c76cbdda4328799c958392a402a6",
-  "size": 6589198
+  "sha256": "a96c0adf9dea7487c8e71b72e9bd940d8fa5760c06f5e25c8df9d9b0cecdcd71",
+  "size": 6597390
 }
