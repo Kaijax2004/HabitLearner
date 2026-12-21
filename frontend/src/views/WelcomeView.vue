@@ -5,36 +5,18 @@
 -->
 <template>
 <div class="welcome">
-<header class="w-nav">
-<RouterLink class="w-brand" to="/welcome" aria-label="习知首页">
-<span class="w-brand-mark"><Logo size="default" /></span>
-<span class="w-brand-text"><strong>习知</strong><small>HabitLearner</small></span>
-</RouterLink>
-<nav class="w-nav-links" aria-label="页面导航">
-<a href="#journey">新手路线</a>
-<a href="#day">一天怎么过</a>
-<a href="#compare">和待办有什么不同</a>
-<a href="#faq">常见问题</a>
-</nav>
-<div class="w-nav-actions">
-<RouterLink v-if="!isAuthenticated" class="w-btn w-btn-ghost" to="/auth">登录</RouterLink>
-<RouterLink class="w-btn w-btn-dark":to="primaryCtaTo">{{ isAuthenticated? '进入工作台': '免费开始'}}</RouterLink>
-</div>
-</header>
+<MorphNav :is-authenticated="isAuthenticated" :primary-cta-to="primaryCtaTo" />
 
 <main>
-<!-- 首屏 -->
+<!-- 首屏 P0：环境轨道点阵 + 对焦标题 + 目标输入 + 工作台演示窗 -->
 <section class="w-hero">
+<AmbientOrbit />
+<div class="w-hero-inner">
 <div class="w-hero-copy">
-<!-- 主标题 -->
-<p class="w-eyebrow">超级 AI 个人工作台</p>
-<h1>计划崩了，<br>也能被捞回来。</h1>
-<p class="w-lead">
-<!-- -->
-不用先想清楚整套系统。说一句目标，习知帮你排好未来 7 天；
-哪天失控了，一键把积压压缩成最小版或顺延明天，而不是让它烂在列表里。
-</p>
-<form class="w-goal-form" @submit.prevent="startWithGoal">
+<p class="w-eyebrow w-enter" style="--i:0">超级 AI 个人工作台</p>
+<FocusHeadline class="w-enter" style="--i:1" :paused="headlinePaused" />
+<p class="w-lead w-enter" style="--i:2">说一句目标，习知排好未来 7 天；哪天失控，一键把积压救成最小版，而不是让它烂在列表里。</p>
+<form class="w-goal-form w-enter" style="--i:3" @submit.prevent="startWithGoal">
 <label class="sr-only" for="welcome-goal">你的目标</label>
 <input
 id="welcome-goal"
@@ -43,106 +25,46 @@ type="text"
 maxlength="80"
 autocomplete="off"
 placeholder="例如：3 个月过英语六级"
+@focus="headlinePaused = true"
+@input="headlinePaused = true"
 >
 <button type="submit" class="w-btn w-btn-dark w-btn-lg">
-{{ isAuthenticated? '用这个目标生成计划': '免费生成我的 7 天计划'}}
+{{ isAuthenticated ? '用这个目标生成计划' : '免费生成我的 7 天计划' }}
 </button>
 </form>
-<div class="w-goal-presets" aria-label="示例目标，点一个填入">
-<span>没想好？点一个示例：</span>
-<button v-for="g in goalPresets":key="g" type="button" class="w-preset-chip"
-:class="{ selected: goal === g}" @click="fillGoal(g)">{{ g}}</button>
+<div class="w-goal-presets w-enter" style="--i:4" aria-label="示例目标，点一个填入">
+<button v-for="g in goalPresets" :key="g" type="button" class="w-preset-chip"
+:class="{ selected: goal === g }" @click="fillGoal(g)">{{ g }}</button>
 </div>
-<p class="w-hero-note">
-<!-- -->
-{{ isAuthenticated? '已登录，点上面直接进入新手问诊生成；目标留空也能进，进去再选示例。': '注册后先做 1 分钟问诊（目标 / 失控场景 / 可用时间），再一键生成；目标留空也能注册，进去再选。'}}
-</p>
-<ul class="w-trust-row" aria-label="新手保障">
-<li>1 分钟问诊，可跳过</li>
-<li>先看 7 天预览，再决定落库</li>
-<li>计划随时可改、习惯可删</li>
-<li>可一键填示例数据先逛</li>
-<li>没配 AI 也能用（模板兜底）</li>
-</ul>
-<div class="w-hero-secondary">
-<a class="w-btn w-btn-ghost" href="#day">先看一天怎么过 ↓</a>
-<RouterLink v-if="!isAuthenticated" class="w-link" to="/auth">已有账号，直接登录</RouterLink>
+<p class="w-trust-line w-enter" style="--i:5">1 分钟问诊可跳过 · 先预览再落库 · 没配 AI 也能用</p>
 </div>
+<div class="w-hero-demo w-enter" style="--i:6">
+<HeroDemo :goal="goal" />
 </div>
-
-<!-- 示意卡：失控救援前后（示例数据，非真实用户数据） -->
-<aside class="w-demo-card" aria-label="失控救援示意（示例）">
-<div class="w-demo-head">
-<span>今天 · 15:04</span>
-<span class="w-demo-badge">示例</span>
-</div>
-<p class="w-demo-title">计划崩了？先别删。</p>
-<ul class="w-demo-list w-demo-list--stuck">
-<li><span>单词复习</span><em>积压</em></li>
-<li><span>听力精听</span><em>积压</em></li>
-<li><span>阅读真题</span><em>积压</em></li>
-<li><span>口语跟读</span><em>积压</em></li>
-<li><span>错题整理</span><em>积压</em></li>
-</ul>
-<div class="w-demo-arrow" aria-hidden="true">↓ 一键救援</div>
-<ul class="w-demo-list w-demo-list--saved">
-<li><span>单词复习 · 最小版 10 分钟</span><em>今天</em></li>
-<li><span>听力精听 · 最小版 10 分钟</span><em>今天</em></li>
-<li><span>其余 3 项自动顺延</span><em>明天</em></li>
-</ul>
-<p class="w-demo-foot"><!-- -->断一天不等于清零。最小版保住节奏，明天还能接上。</p>
-</aside>
-</section>
-
-<!-- 新手闭环路线：注册到周报，每步做什么、跳过会怎样 -->
-<section id="journey" class="w-section" aria-labelledby="journey-title">
-<p class="w-eyebrow">新手路线</p>
-<h2 id="journey-title">从注册到第一张周报，一共 8 步</h2>
-<p class="w-section-lead"><!-- -->每步都告诉你下一步点哪；任何一步都能跳过，之后在工作台补上，不会卡死在半路。</p>
-<ol class="w-journey">
-<li v-for="(j, i) in journey":key="j.title">
-<span class="w-journey-num">{{ i + 1}}</span>
-<div>
-<h3>{{ j.title}} <small>{{ j.time}}</small></h3>
-<p>{{ j.body}}</p>
-<p class="w-journey-skip">跳过会怎样：{{ j.skip}}</p>
-</div>
-</li>
-</ol>
-<div class="w-hero-secondary">
-<RouterLink class="w-btn w-btn-dark":to="primaryCtaTo">{{ isAuthenticated? '进入工作台走第一步': '免费开始第一步'}}</RouterLink>
-<a class="w-btn w-btn-ghost" href="#faq">先看常见问题</a>
 </div>
 </section>
 
-<!-- 一天时间线讲功能 -->
+<!-- P1 一天闭环：粘性滚动叙事 -->
 <section id="day" class="w-section" aria-labelledby="day-title">
-<p class="w-eyebrow">一天时间线</p>
+<p class="w-eyebrow">一天闭环</p>
 <h2 id="day-title">从早上睁眼，到晚上复盘</h2>
-<p class="w-section-lead"><!-- -->不用在五个 App 之间来回跳：计划、专注、收集、复习、复盘在同一张工作台上互相喂数据。</p>
-<ol class="w-timeline">
-<li v-for="item in timeline":key="item.time">
-<span class="w-time">{{ item.time}}</span>
-<div>
-<h3>{{ item.title}}</h3>
-<p>{{ item.body}}</p>
-<p class="w-timeline-next">下一步 → {{ item.next}}</p>
-</div>
-</li>
-</ol>
+<p class="w-section-lead">不用在五个 App 之间来回跳：计划、专注、收集、救援、复习、复盘在同一张工作台上互相喂数据。</p>
+<DayStory :timeline="timeline" />
 </section>
 
-<!-- 三个亮点 -->
-<section class="w-section">
+<!-- P1 档案袋功能卡 -->
+<section class="w-section" aria-labelledby="archive-title">
 <p class="w-eyebrow">为什么不一样</p>
-<h2>三个别的工具很少一起做的事</h2>
-<div class="w-cards">
-<article v-for="card in highlights":key="card.title" class="w-card">
-<span class="w-card-index">{{ card.index}}</span>
-<h3>{{ card.title}}</h3>
-<p>{{ card.body}}</p>
-</article>
-</div>
+<h2 id="archive-title">三个别的工具很少一起做的事</h2>
+<ArchiveCards :highlights="highlights" />
+</section>
+
+<!-- P1 一分钟开始：三步 + 完整新手路线折叠 -->
+<section id="journey" class="w-section" aria-labelledby="journey-title">
+<p class="w-eyebrow">一分钟开始</p>
+<h2 id="journey-title">不用先想清楚整套系统</h2>
+<p class="w-section-lead">说一句目标，看一眼未来 7 天，今天就能开始。完整新手路线在下面，每一步都能跳过。</p>
+<QuickStart :journey="journey" :is-authenticated="isAuthenticated" :primary-cta-to="primaryCtaTo" />
 </section>
 
 <!-- 对比表 -->
@@ -157,13 +79,20 @@ placeholder="例如：3 个月过英语六级"
 <tbody>
 <tr v-for="row in compareRows":key="row.scene">
 <th scope="row">{{ row.scene}}</th>
-<td>{{ row.others}}</td>
-<td class="w-table-us">{{ row.us}}</td>
+<td data-label="普通待办 / 打卡">{{ row.others}}</td>
+<td class="w-table-us" data-label="习知">{{ row.us}}</td>
 </tr>
 </tbody>
 </table>
 </div>
 <p class="w-fineprint"><!-- -->对比为功能取向描述，不针对具体产品；AI 相关能力需配置模型后效果更贴合，未配置时走模板/规则兜底，生成结果会标注来源。</p>
+</section>
+
+<!-- P2 可信证据：可验证事实，不编用户数/评价 -->
+<section class="w-section w-section--trust" aria-labelledby="trust-title">
+<p class="w-eyebrow">为什么可信</p>
+<h2 id="trust-title">不靠口号，靠能查证的事</h2>
+<TrustEvidence />
 </section>
 
 <!-- 三端同步（预留推广位：网页/移动/桌面） -->
@@ -182,32 +111,28 @@ placeholder="例如：3 个月过英语六级"
 <section id="faq" class="w-section" aria-labelledby="faq-title">
 <p class="w-eyebrow">FAQ</p>
 <h2 id="faq-title">常见问题</h2>
-<div class="w-faq">
-<details v-for="item in faqs":key="item.q">
-<summary>{{ item.q}}</summary>
-<p>{{ item.a}}</p>
-</details>
-</div>
+<FaqAccordion :faqs="faqs" />
 </section>
 
-<!-- 收尾 CTA -->
-<section class="w-final">
-<!-- -->
-<h2>先生成未来 7 天，<br>剩下的交给每天的救援。</h2>
-<RouterLink class="w-btn w-btn-light w-btn-lg":to="primaryCtaTo">
-{{ isAuthenticated? '进入工作台': '免费生成计划'}}
-</RouterLink>
-<p>注册后 1 分钟问诊 · 可跳过 · 也可一键填入示例数据先逛逛</p>
-<div class="w-final-secondary">
-<a href="#journey">先看新手 8 步路线</a>
-<RouterLink v-if="!isAuthenticated" to="/auth">已有账号，直接登录</RouterLink>
-</div>
-</section>
+<!-- P2 收尾 CTA：与首屏共用 goal 与 startWithGoal -->
+<FinalCta v-model:goal="goal" :is-authenticated="isAuthenticated" @submit="startWithGoal" />
 </main>
 
 <footer class="w-footer">
-<span>习知 HabitLearner · 知易行难，习以为常。</span>
-<span>计划崩了，也能被捞回来。</span>
+<div class="w-footer-top">
+<span class="w-footer-brand"><span class="w-footer-mark"><Logo size="default" /></span>习知 HabitLearner · 知易行难，习以为常。</span>
+<nav class="w-footer-links" aria-label="页脚链接">
+<TermsConsent readonly label="用户协议" />
+<TermsConsent readonly label="隐私政策" />
+<a href="https://github.com/Kaijax2004/HabitLearner" target="_blank" rel="noopener">GitHub</a>
+<a href="https://www.kaijax.cn/" target="_blank" rel="noopener">作者博客</a>
+<a href="#faq">常见问题</a>
+</nav>
+</div>
+<div class="w-footer-legal">
+<span>© {{ year }} 习知 HabitLearner · 保留所有权利</span>
+<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2025144366号-1</a>
+</div>
 </footer>
 </div>
 </template>
@@ -216,18 +141,40 @@ placeholder="例如：3 个月过英语六级"
 import { computed, ref} from 'vue'
 import { useRouter} from 'vue-router'
 import { useAuthStore} from '@/stores/auth'
+import MorphNav from '@/components/welcome/MorphNav.vue'
+import AmbientOrbit from '@/components/welcome/AmbientOrbit.vue'
+import FocusHeadline from '@/components/welcome/FocusHeadline.vue'
+import HeroDemo from '@/components/welcome/HeroDemo.vue'
+import DayStory from '@/components/welcome/DayStory.vue'
+import ArchiveCards from '@/components/welcome/ArchiveCards.vue'
+import QuickStart from '@/components/welcome/QuickStart.vue'
+import TrustEvidence from '@/components/welcome/TrustEvidence.vue'
+import FaqAccordion from '@/components/welcome/FaqAccordion.vue'
+import FinalCta from '@/components/welcome/FinalCta.vue'
 import Logo from '@/components/Logo.vue'
+import TermsConsent from '@/components/TermsConsent.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const goal = ref('')
+const year = new Date().getFullYear()
+const headlinePaused = ref(false)
+if (typeof window !== 'undefined') {
+  const pauseOnScroll = () => {
+    if (window.scrollY > 40) {
+      headlinePaused.value = true
+      window.removeEventListener('scroll', pauseOnScroll)
+    }
+  }
+  window.addEventListener('scroll', pauseOnScroll, { passive: true })
+}
 
 const primaryCtaTo = computed(() => (isAuthenticated.value
 ? '/dashboard'
 : { path: '/auth', query: { mode: 'register', redirect: '/onboarding'}}))
 
-const goalPresets = ['3 个月过英语六级', '考研上岸', '减脂 5 公斤', '学会前端开发', '每天读书 30 分钟']
+const goalPresets = ['3 个月过英语六级', '考研上岸', '每天读书 30 分钟']
 const fillGoal = (g) => {
 goal.value = g
 document.getElementById('welcome-goal')?.focus()
@@ -292,28 +239,29 @@ const faqs = [
 { q: '生成的计划不满意，能改吗？', a: '能。预览阶段就可以返回改目标或每天时间重新生成；落库后计划随时可编辑、习惯可删、时间块可顺延或标跳过。先跑起来，再慢慢调成你的节奏。'},
 { q: '每天到底要花多少时间维护？', a: '问诊时你自己定（新手推荐 30 分钟/天，按最差那天估）。日常维护只有三件小事：早上看三件事、崩了点救援、晚上 2 分钟复盘；复习卡到期才出现。'},
 { q: '示例数据会不会污染我的真实记录？', a: '示例习惯、时间块、收集条目都带「示例」标记，逛完自行删除即可；不点填入就不会写入任何东西。'},
-{ q: '数据会不会被拿去训练或分享？', a: '成长周报卡由你在本地浏览器生成图片，点下载/分享才离开设备；不点就不会发出去。具体隐私条款以注册页协议为准。'}
+{ q: '数据会不会被拿去训练或分享？', a: '成长周报卡由你在本地浏览器生成图片，点下载/分享才离开设备；不点就不会发出去。具体隐私条款以注册页协议为准。'},
+{ q: '手机端和网页端是同一个账号吗？', a: '是同一个账号。用同一账号登录后，头像、账号资料与习惯、计划、记录、复盘等数据在手机端和网页端同步，任一端修改，另一端都能看到。'}
 ]
 </script>
 
 <style scoped>
 .welcome {
---w-bg: #f7f2ea; --w-ink: #18181b; --w-muted: #5f5a52; --w-line: rgba(24,24,27,.12);
---w-card: rgba(255,255,255,.9); --w-gold: #7a5f3d; --w-focus: #7a5f3d; --w-dark: #18181b; --w-on-dark: #faf7f1;
+--w-bg: var(--paper-warm); --w-ink: var(--ink); --w-muted: var(--ink-soft); --w-line: rgba(24,24,27,.12);
+--w-card: rgba(255,255,255,.9); --w-gold: var(--copper); --w-focus: var(--copper); --w-dark: var(--ink); --w-on-dark: var(--paper);
 min-height: 100vh; background: var(--w-bg); color: var(--w-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
-:global(.dark).welcome {
---w-bg: #0c0c0e; --w-ink: #fafafa; --w-muted: #b8b4ac; --w-line: rgba(255,255,255,.14);
---w-card: rgba(255,255,255,.05); --w-dark: #fafafa; --w-on-dark: #18181b;
+:global(.dark .welcome) {
+--w-bg: #0c0c0e; --w-ink: var(--paper-white); --w-muted: #b8b4ac; --w-line: rgba(255,255,255,.14);
+--w-card: rgba(255,255,255,.05); --w-gold: var(--copper-light); --w-focus: var(--copper-light); --w-dark: var(--paper-white); --w-on-dark: var(--ink);
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);}
 .w-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 24px;
 padding: 14px clamp(20px, 5vw, 56px); border-bottom: 1px solid var(--w-line);
 background: color-mix(in srgb, var(--w-bg) 88%, transparent); backdrop-filter: blur(12px);}
 .w-brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none;}
-.w-brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
-background: #18181b; color: #fff; overflow: hidden;}
+.w-brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md);
+background: var(--ink); color: var(--white); overflow: hidden;}
 .w-brand-text { display: grid; line-height: 1.1;}
 .w-brand-text small { font-size: 11px; letter-spacing:.16em; text-transform: uppercase; color: var(--w-muted);}
 .w-nav-links { display: flex; gap: 22px; margin-left: auto;}
@@ -323,7 +271,7 @@ background: #18181b; color: #fff; overflow: hidden;}
 .w-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
 padding: 10px 20px; border-radius: 999px; border: 1px solid var(--w-line);
 font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; white-space: nowrap;
-transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;}
+transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, opacity var(--motion-fast) ease;}
 .w-btn:hover { opacity: .92; }
 .w-btn:active { transform: scale(.98); }
 .w-btn:focus-visible, .w-nav-links a:focus-visible, .w-link:focus-visible,
@@ -331,7 +279,7 @@ transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms 
 outline: 2px solid var(--w-focus); outline-offset: 2px; }
 .w-btn-ghost:hover { border-color: var(--w-muted); opacity: 1; }
 .w-btn-dark { background: var(--w-dark); color: var(--w-on-dark); border-color: transparent;}
-.w-btn-light { background: #faf7f1; color: #18181b; border-color: transparent;}
+.w-btn-light { background: var(--paper); color: var(--ink); border-color: transparent;}
 .w-btn-ghost { background: transparent; color: var(--w-ink);}
 .w-btn-lg { min-height: 52px; padding: 13px 28px; font-size: 16px;}
 .w-link { color: var(--w-muted); font-size: 14px; display: inline-flex; align-items: center; min-height: 44px; }
@@ -340,7 +288,7 @@ gap: clamp(28px, 5vw, 72px); align-items: center; max-width: 1240px; margin: 0 a
 padding: clamp(48px, 8vw, 96px) clamp(20px, 5vw, 56px) clamp(40px, 6vw, 72px);}
 .w-eyebrow { font-size: 12px; font-weight: 700; letter-spacing:.14em; text-transform: uppercase; color: var(--w-muted);}
 .w-hero h1,.w-section h2,.w-final h2 {
-font-family: "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", serif;
+font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", "Iowan Old Style", serif;
 letter-spacing: -.03em; line-height: 1.08;}
 .w-hero h1 { font-size: clamp(42px, 6.4vw, 76px); margin: 18px 0 22px;}
 .w-lead { font-size: clamp(16px, 2vw, 19px); line-height: 1.85; color: var(--w-muted); max-width: 34em;}
@@ -351,14 +299,14 @@ border: 1px solid rgba(24,24,27,.28); background: var(--w-card); color: var(--w-
 .w-goal-form input:focus { outline: 2px solid var(--w-focus); outline-offset: 2px;}
 .w-hero-note { margin-top: 14px; font-size: 13px; color: var(--w-muted);}
 .w-hero-secondary { display: flex; gap: 18px; align-items: center; margin-top: 22px; flex-wrap: wrap;}
-.w-demo-card { border: 1px solid var(--w-line); border-radius: 18px; background: var(--w-card);
-padding: 26px; box-shadow: 0 4px 8px rgba(41,37,32,.05), 0 12px 24px rgba(41,37,32,.08);}
+.w-demo-card { border: 1px solid var(--w-line); border-radius: var(--radius-lg); background: var(--w-card);
+padding: 26px; box-shadow: var(--shadow-3);}
 .w-demo-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--w-muted); letter-spacing:.08em;}
 .w-demo-badge { border: 1px solid var(--w-line); border-radius: 999px; padding: 2px 10px;}
 .w-demo-title { font-size: 22px; font-weight: 800; margin: 14px 0 16px;}
 .w-demo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;}
 .w-demo-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px;
-border-radius: 14px; font-size: 14px;}
+border-radius: var(--radius-md); font-size: 14px;}
 .w-demo-list em { font-style: normal; font-size: 12px; white-space: nowrap;}
 .w-demo-list--stuck li { background: rgba(190,60,50,.09); color: var(--w-muted);}
 .w-demo-list--stuck em { color: #b23a30;}
@@ -366,7 +314,7 @@ border-radius: 14px; font-size: 14px;}
 .w-demo-list--saved em { color: #256b44; font-weight: 700;}
 .w-demo-arrow { text-align: center; font-weight: 800; margin: 14px 0;}
 .w-demo-foot { margin-top: 16px; font-size: 13px; line-height: 1.7; color: var(--w-muted);}
-.w-section { max-width: 1240px; margin: 0 auto; padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 56px);}
+.w-section { scroll-margin-top: 92px; max-width: 1240px; margin: 0 auto; padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 56px);}
 .w-section h2 { font-size: clamp(30px, 4.4vw, 48px); margin: 14px 0 16px;}
 .w-section-lead { color: var(--w-muted); line-height: 1.85; max-width: 44em;}
 .w-timeline { list-style: none; margin: 36px 0 0; padding: 0; display: grid;
@@ -376,10 +324,10 @@ grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 40px;}
 .w-timeline h3,.w-card h3 { font-size: 18px; margin: 0 0 8px;}
 .w-timeline p,.w-card p { color: var(--w-muted); line-height: 1.8; font-size: 15px; margin: 0;}
 .w-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin-top: 32px;}
-.w-card { border: 1px solid var(--w-line); border-radius: 16px; background: var(--w-card); padding: 28px;}
+.w-card { border: 1px solid var(--w-line); border-radius: var(--radius-lg); background: var(--w-card); padding: 28px;}
 .w-card-index { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; letter-spacing:.14em; color: var(--w-muted);}
 .w-card h3 { margin-top: 14px;}
-.w-table-wrap { overflow-x: auto; margin-top: 28px; border: 1px solid var(--w-line); border-radius: 16px; background: var(--w-card);}
+.w-table-wrap { overflow-x: auto; margin-top: 28px; border: 1px solid var(--w-line); border-radius: var(--radius-lg); background: var(--w-card);}
 .w-table { width: 100%; border-collapse: collapse; min-width: 640px; font-size: 15px;}
 .w-table th,.w-table td { text-align: left; padding: 16px 20px; border-top: 1px solid var(--w-line); line-height: 1.7; vertical-align: top;}
 .w-table thead th { border-top: none; font-size: 13px; letter-spacing:.1em; color: var(--w-muted);}
@@ -392,7 +340,7 @@ grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 40px;}
 .w-faq summary { cursor: pointer; font-weight: 700; font-size: 17px; padding: 14px 4px; min-height: 44px;}
 .w-faq p { color: var(--w-muted); line-height: 1.85; padding: 0 4px 18px; margin: 0; max-width: 52em;}
 .w-final { max-width: 1240px; margin: 24px auto 72px; padding: clamp(44px, 7vw, 80px) clamp(24px, 5vw, 64px);
-border-radius: 20px; background: #18181b; color: #faf7f1; text-align: center; width: calc(100% - clamp(40px, 10vw, 112px));}
+border-radius: var(--radius-lg); background: var(--ink); color: var(--paper); text-align: center; width: calc(100% - clamp(40px, 10vw, 112px));}
 .w-final h2 { font-size: clamp(30px, 4.6vw, 52px); margin: 0 0 30px;}
 .w-final p { color: rgba(250,247,241,.72); font-size: 14px; margin-top: 18px;}
 .w-footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
@@ -412,7 +360,7 @@ border: 1px solid var(--w-line); background: var(--w-card); color: var(--w-ink);
 .w-trust-row li::before { content: '✓ '; color: #256b44; font-weight: 800;}
 .w-journey { list-style: none; margin: 36px 0 8px; padding: 0; display: grid;
 grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;}
-.w-journey li { display: flex; gap: 14px; border: 1px solid var(--w-line); border-radius: 16px;
+.w-journey li { display: flex; gap: 14px; border: 1px solid var(--w-line); border-radius: var(--radius-lg);
 background: var(--w-card); padding: 22px;}
 .w-journey-num { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
 background: var(--w-dark); color: var(--w-on-dark); font-weight: 800;}
@@ -424,4 +372,115 @@ background: var(--w-dark); color: var(--w-on-dark); font-weight: 800;}
 .w-final-secondary { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; margin-top: 16px;}
 .w-final-secondary a { color: rgba(250,247,241,.85); font-size: 14px;}
 @media (prefers-reduced-motion: reduce) {.w-demo-card { transform: none;}}
+
+/* ===== P0 首屏样板（覆盖旧 hero 布局，下方区块样式不动） ===== */
+.welcome { overflow-x: clip; }
+.w-hero {
+  position: relative;
+  display: block;
+  max-width: none;
+  margin: 0;
+  padding: clamp(124px, 15vh, 168px) clamp(20px, 5vw, 56px) clamp(36px, 5vw, 56px);
+}
+.w-hero-inner { position: relative; max-width: 1080px; margin: 0 auto; }
+.w-hero-copy { max-width: 800px; margin: 0 auto; text-align: center; }
+.w-hero .w-eyebrow { letter-spacing: .22em; margin: 0 0 22px; }
+.w-hero .w-lead { margin: 26px auto 0; max-width: 36em; font-size: clamp(16px, 2vw, 18px); line-height: 1.85; }
+.w-goal-form {
+  display: flex; gap: 6px; flex-wrap: nowrap; align-items: center;
+  max-width: 640px; margin: 34px auto 0; padding: 6px;
+  border: 1px solid rgba(24,24,27,.22); border-radius: 999px;
+  background: var(--w-card);
+  box-shadow: var(--shadow-3);
+}
+:global(.dark .w-goal-form) { border-color: rgba(255,255,255,.22); }
+.w-goal-form input {
+  flex: 1 1 auto; min-width: 0; min-height: 52px; padding: 13px 20px;
+  border: 0; border-radius: 999px; background: transparent;
+  color: var(--w-ink); font-size: 16px;
+}
+.w-goal-form input:focus { outline: none; }
+.w-goal-form:focus-within { outline: 2px solid var(--w-focus); outline-offset: 2px; }
+.w-goal-form .w-btn-lg { flex: none; }
+.w-goal-presets { justify-content: center; margin-top: 18px; }
+.w-trust-line { margin: 20px 0 0; font-size: 13px; color: var(--w-muted); letter-spacing: .04em; }
+.w-hero-demo { max-width: 980px; margin: clamp(40px, 6vw, 60px) auto 0; }
+.w-enter { animation: w-enter 550ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes w-enter {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-width: 640px) {
+  .w-hero { padding-top: 112px; }
+  .w-goal-form { flex-direction: column; align-items: stretch; border-radius: var(--radius-xl); padding: 8px; }
+  .w-goal-form input { text-align: center; }
+  .w-goal-form .w-btn-lg { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .w-enter { animation: none; }
+}
+
+/* ===== P2 收尾段：对比表极简化 / 可信证据 / 页脚 ===== */
+.w-table-wrap { overflow: visible; margin-top: 36px; border: 0; border-radius: 0; background: transparent; }
+.w-table { min-width: 0; font-size: 15px; }
+.w-table th, .w-table td { padding: 20px 24px 20px 0; border-top: 1px solid var(--w-line); }
+.w-table th:last-child, .w-table td:last-child { padding-right: 0; }
+.w-table thead th {
+  border-top: 0; padding-top: 0; padding-bottom: 14px;
+  font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--w-muted);
+}
+.w-table thead th:last-child { color: var(--w-gold); }
+.w-table tbody th {
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
+  font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--w-ink);
+  width: 18%;
+}
+.w-table td { color: var(--w-muted); width: 38%; }
+.w-table td.w-table-us { color: var(--w-ink); font-weight: 700; width: 44%; }
+.w-fineprint { margin-top: 18px; }
+.w-section--trust { padding-top: clamp(16px, 3vw, 32px); }
+.w-footer { flex-direction: column; align-items: stretch; padding-top: 30px; padding-bottom: 34px; }
+.w-footer-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.w-footer-legal {
+  display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap;
+  margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--w-line);
+  font-size: 12.5px; color: var(--w-muted);
+}
+.w-footer-legal a { color: var(--w-muted); text-decoration: none; }
+.w-footer-legal a:hover { color: var(--w-ink); text-decoration: underline; text-underline-offset: 3px; }
+.w-footer-links :deep(.terms-consent__trigger) {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
+  color: var(--w-muted); font-size: 13px; cursor: pointer;
+  transition: color var(--motion-fast) ease;
+}
+.w-footer-links :deep(.terms-consent__trigger:hover) { color: var(--w-ink); }
+@media (max-width: 640px) {
+  .w-footer-legal { flex-direction: column; }
+}
+.w-footer-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--w-ink); font-weight: 600; }
+.w-footer-mark {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: var(--radius-md); background: var(--ink); color: var(--white); overflow: hidden; flex: none;
+}
+.w-footer-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.w-footer-links a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
+  color: var(--w-muted); text-decoration: none; font-size: 13px;
+  transition: color var(--motion-fast) ease;
+}
+.w-footer-links a:hover { color: var(--w-ink); }
+.w-footer-links a:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .w-table, .w-table tbody, .w-table tr, .w-table th, .w-table td { display: block; width: auto; }
+  .w-table thead { display: none; }
+  .w-table tbody tr { padding: 20px 0 6px; border-top: 1px solid var(--w-line); }
+  .w-table tbody th { border-top: 0; padding: 0 0 12px; font-size: 19px; }
+  .w-table td { border-top: 0; padding: 0 0 12px; }
+  .w-table td::before {
+    content: attr(data-label);
+    display: block; margin-bottom: 4px;
+    font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--w-muted);
+  }
+  .w-table td.w-table-us::before { color: var(--w-gold); }
+}
 </style>
