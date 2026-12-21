@@ -414,8 +414,8 @@ const readAnyProviderText = (data, request = {}) => {
 
 // 推理模型（DeepSeek V4/R1、o 系列、QwQ 等）会先消耗 reasoning token，
 // 预算太小会出现「请求成功但正文为空」，统一抬到下限。
-const REASONING_MODEL_PATTERN = /(deepseek[-_/]?(r1|v4)|(^|[-_/])(o1|o3|o4)([-_/]|$)|qwq|reasoning|thinking|[-_/]r1([-_/]|$))/i;
-const REASONING_MIN_TOKENS = 1024;
+const REASONING_MODEL_PATTERN = /(xiaoan-(default|vision)|qwen3|deepseek[-_/]?(r1|v4)|(^|[-_/])(o1|o3|o4)([-_/]|$)|qwq|reasoning|thinking|[-_/]r1([-_/]|$))/i;
+const REASONING_MIN_TOKENS = 2048;
 const isReasoningModel = (model = '') => REASONING_MODEL_PATTERN.test(String(model || ''));
 const effectiveMaxTokens = (model, maxTokens) => {
   const requested = Number(maxTokens) || 1000;
@@ -516,11 +516,17 @@ const buildProviderRequest = (provider, messages, temperature, maxTokens, reason
 
 
   const cls = classifyModel(provider.model);
-  if (cls.reasoning || config.reasoningSupported) {
+  const hybridThinking = provider.internal || /glm|qwen|deepseek/.test(String(provider.model).toLowerCase());
+  if (!isResponses && hybridThinking) {
+    // 默认免费池含 Qwen3 等混合思考模型：非高强度直接关思考，避免推理吃光预算正文为空。
+    // LiteLLM drop_params 会丢弃各上游不支持的字段；三套写法分别覆盖硅基/百炼、智谱、模板参数。
+    const enableThinking = reasoningEffort === 'high';
+    body.enable_thinking = enableThinking;
+    body.chat_template_kwargs = { enable_thinking: enableThinking };
+    body.thinking = { type: enableThinking ? 'enabled' : 'disabled' };
+  } else if (cls.reasoning || config.reasoningSupported) {
     if (isResponses) body.reasoning = { effort: reasoningEffort };
     else body.reasoning_effort = reasoningEffort;
-  } else if (/glm|qwen|deepseek/.test(String(provider.model).toLowerCase())) {
-    body.thinking = { type: reasoningEffort === 'low' ? 'disabled' : 'enabled' };
   }
   const headers = {
     'Content-Type': 'application/json',
@@ -701,7 +707,13 @@ const requestChatCompletion = async ({
     try {
       let result;
       try {
-        result = await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs, effort);
+        try {
+          result = await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs, effort);
+        } catch (emptyError) {
+          if (emptyError?.code !== 'AI_EMPTY_RESPONSE' || !(emptyError.diagnosis?.truncated || emptyError.diagnosis?.hasReasoningOnly)) throw emptyError;
+          // 推理截断兜底：关思考 + 抬预算同候选重试一次
+          result = await attemptChatCompletion(requestProvider, messages, temperature, Math.max(budget * 2, 4096), timeoutMs, 'low');
+        }
       } catch (error) {
         if (requestProvider.protocol !== 'openai_responses' || !shouldFallbackToChat(error)) throw error;
         const fallbackProvider = { ...requestProvider, protocol: 'openai_chat', config: { ...(requestProvider.config || {}), endpointPath: CHAT_ENDPOINT_SUFFIX, responsePath: 'choices.0.message.content' } };
