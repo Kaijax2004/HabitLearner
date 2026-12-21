@@ -375,12 +375,16 @@
       :unscheduled-type-filter="unscheduledTypeFilter"
       :unscheduled-type-options="unscheduledTypeOptions"
       :unscheduled-empty-text="unscheduledEmptyText"
+      :quick-scheduling-ids="quickSchedulingIds"
+      :batch-scheduling="batchScheduling"
       :get-block-text-content="getBlockTextContent"
       :block-type-label="blockTypeLabel"
       @close-unscheduled="showUnscheduledPanel = false"
       @update-search="unscheduledSearch = $event"
       @update-type="unscheduledTypeFilter = $event"
       @schedule="openScheduleDialogFromShelf"
+      @quick-schedule="quickScheduleBlock"
+      @batch-quick-schedule="batchQuickScheduleBlocks"
       @close-dialog="closeScheduleDialog"
       @submit="submitScheduleDialog"
     />
@@ -463,6 +467,7 @@ import {
   reorderEditorBlocks
 } from '@/api/editor'
 import { createScheduleBlock, listScheduleBlocks } from '@/api/scheduleBlocks'
+import { formatSlotLabel, slotAtOffset, todayStartTime } from '@/utils/schedulePresets'
 import {
   listAiProviderModels,
   listAiProviders,
@@ -554,6 +559,8 @@ const scheduleDialog = ref({
 })
 const scheduleBlocks = ref([])
 const scheduleBlocksLoading = ref(false)
+const quickSchedulingIds = ref([])
+const batchScheduling = ref(false)
 const showUnscheduledPanel = ref(false)
 const showLeftRailDrawer = ref(false)
 const unscheduledSearch = ref('')
@@ -4349,7 +4356,8 @@ const openScheduleDialog = (block) => {
     blockId: block.id,
     title: blockTitle,
     date: getTodayDateKey(),
-    startTime: '',
+    // 默认预填今天下一个半点，弹窗里点确认即可；太晚则留空（不限时段）
+    startTime: todayStartTime() || '',
     durationMinutes: 60,
     isSubmitting: false
   }
@@ -4373,6 +4381,98 @@ const closeScheduleDialog = () => {
   }
 }
 
+// 自定义弹窗 / 快捷按钮 / 批量安排共用同一条创建路径，保证口径一致
+const createScheduleForBlock = (block, { title: slotTitle, date, startTime, durationMinutes }) => createScheduleBlock({
+  source_type: 'plan_block',
+  plan_id: planId.value,
+  // block.id is the WorkspaceBlock id in the editor; the schedule API
+  // validates plan_block_id against PlanBlock, so send the mirrored id
+  // and let the backend resolve the workspace block as a fallback.
+  plan_block_id: getPlanBlockId(block),
+  workspace_block_id: editorPageId.value ? block.id : null,
+  title: String(slotTitle || '').trim().slice(0, 255),
+  scheduled_date: date,
+  start_time: startTime || null,
+  duration_minutes: Math.min(Math.max(Number(durationMinutes || 60), 5), 480)
+})
+
+const blockScheduleTitle = (block) => (getBlockTextContent(block) || title.value || '未命名计划块').trim().slice(0, 120)
+
+// 待安排池一键安排：预设自带日期/时间/时长，不开弹窗；池子保持打开方便连续安排
+const quickScheduleBlock = async ({ block, preset } = {}) => {
+  if (!block || !preset || batchScheduling.value) return
+  if (String(block.id).startsWith('temp-')) {
+    showError('安排失败', { description: '请先等待当前块保存完成' })
+    return
+  }
+  if (quickSchedulingIds.value.some((id) => String(id) === String(block.id))) return
+  quickSchedulingIds.value = [...quickSchedulingIds.value, block.id]
+  try {
+    const response = await createScheduleForBlock(block, {
+      title: blockScheduleTitle(block),
+      date: preset.date,
+      startTime: preset.startTime,
+      durationMinutes: preset.durationMinutes
+    })
+    if (!response.success) {
+      showError('安排失败', { description: response.error || '请稍后重试' })
+      return
+    }
+    const slot = formatSlotLabel(preset.date, preset.startTime, preset.durationMinutes)
+    if (response.data?.conflict_count) {
+      showInfo(`已安排到 ${slot}，但时间有重叠`, { description: '可以到计划日程视图改期或缩短时长。' })
+    } else {
+      showSuccess(`已安排到 ${slot}`)
+    }
+    await loadPlanScheduleBlocks()
+  } finally {
+    quickSchedulingIds.value = quickSchedulingIds.value.filter((id) => String(id) !== String(block.id))
+  }
+}
+
+// 批量安排：从预设时段起按时长依次排开，避免全部挤在同一时间；逐个创建、汇总汇报
+const batchQuickScheduleBlocks = async ({ blocks: selected, preset } = {}) => {
+  const list = (selected || []).filter((block) => block && !String(block.id).startsWith('temp-'))
+  if (!list.length || !preset || batchScheduling.value) return
+  batchScheduling.value = true
+  let succeeded = 0
+  let conflicts = 0
+  let firstError = ''
+  try {
+    for (const [index, block] of list.entries()) {
+      const slot = slotAtOffset(preset, index)
+      const response = await createScheduleForBlock(block, {
+        title: blockScheduleTitle(block),
+        date: slot.date,
+        startTime: slot.startTime,
+        durationMinutes: slot.durationMinutes
+      })
+      if (response.success) {
+        succeeded += 1
+        if (response.data?.conflict_count) conflicts += 1
+      } else if (!firstError) {
+        firstError = response.error || '请稍后重试'
+      }
+    }
+    await loadPlanScheduleBlocks()
+    const firstSlot = formatSlotLabel(preset.date, preset.startTime, preset.durationMinutes)
+    if (succeeded === list.length && !conflicts) {
+      showSuccess(`已批量安排 ${succeeded} 个计划块`, { description: `从 ${firstSlot} 起依次排开` })
+    } else if (succeeded > 0) {
+      showInfo(`已安排 ${succeeded}/${list.length} 个计划块`, {
+        description: [
+          conflicts ? `${conflicts} 个与已有日程时间重叠` : '',
+          firstError ? `失败原因：${firstError}` : ''
+        ].filter(Boolean).join('；')
+      })
+    } else {
+      showError('批量安排失败', { description: firstError || '请稍后重试' })
+    }
+  } finally {
+    batchScheduling.value = false
+  }
+}
+
 const submitScheduleDialog = async () => {
   const dialog = scheduleDialog.value
   const block = blocks.value.find((item) => String(item.id) === String(dialog.blockId))
@@ -4393,20 +4493,12 @@ const submitScheduleDialog = async () => {
     return
   }
 
-  const durationMinutes = Math.min(Math.max(Number(dialog.durationMinutes || 60), 5), 480)
   scheduleDialog.value.isSubmitting = true
-  const response = await createScheduleBlock({
-    source_type: 'plan_block',
-    plan_id: planId.value,
-    // block.id is the WorkspaceBlock id in the editor; the schedule API
-    // validates plan_block_id against PlanBlock, so send the mirrored id
-    // and let the backend resolve the workspace block as a fallback.
-    plan_block_id: getPlanBlockId(block),
-    workspace_block_id: editorPageId.value ? block.id : null,
-    title: scheduledTitle.slice(0, 255),
-    scheduled_date: dialog.date,
-    start_time: dialog.startTime || null,
-    duration_minutes: durationMinutes
+  const response = await createScheduleForBlock(block, {
+    title: scheduledTitle,
+    date: dialog.date,
+    startTime: dialog.startTime,
+    durationMinutes: dialog.durationMinutes
   })
   scheduleDialog.value.isSubmitting = false
 

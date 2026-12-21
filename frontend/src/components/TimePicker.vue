@@ -30,7 +30,8 @@
       </div>
     </div>
 
-    <!-- 时间选择器弹窗 -->
+    <!-- 时间选择器弹窗：Teleport 到 body + 最高层级，避免被宿主弹窗/面板遮挡 -->
+    <Teleport to="body">
     <Transition name="time-picker">
       <div 
         v-if="isOpen"
@@ -140,6 +141,7 @@
         </div>
       </div>
     </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -190,10 +192,18 @@ const togglePicker = () => {
 
 const openPicker = () => {
   isOpen.value = true
-  // 每次打开弹窗时都重新获取当前时间
-  const now = new Date()
-  selectedHour.value = now.getHours()
-  selectedMinute.value = now.getMinutes()
+  // 已有值时以已有值为准（编辑提醒时间不能被当前时间覆盖），无值才默认当前时间
+  if (props.modelValue) {
+    const [hour, minute] = props.modelValue.split(':').map(Number)
+    if (Number.isFinite(hour) && Number.isFinite(minute)) {
+      selectedHour.value = hour
+      selectedMinute.value = minute
+    }
+  } else {
+    const now = new Date()
+    selectedHour.value = now.getHours()
+    selectedMinute.value = now.getMinutes()
+  }
   nextTick(() => {
     scrollToSelected()
   })
@@ -489,7 +499,7 @@ onUnmounted(() => {
   bottom: 0;
   background: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(4px);
-  z-index: 1000;
+  z-index: 10100; /* 高于全部宿主弹窗（最高 10000），与 custom-pickers 同层 */
   display: flex;
   align-items: center;
   justify-content: center;
