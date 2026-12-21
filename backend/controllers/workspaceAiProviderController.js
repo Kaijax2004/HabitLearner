@@ -7,7 +7,10 @@ const {
   resolveActiveProvider,
   sanitizeProvider,
   upsertProvider,
-  defaultAiStatus
+  defaultAiStatus,
+  defaultAiProvider,
+  publicDefaultAiProvider,
+  isDefaultAiProviderId
 } = require('../utils/workspaceAiProviders');
 const { recordWorkspaceEvent } = require('../utils/workspaceOps');
 
@@ -43,7 +46,10 @@ const listProviders = async (req, res, next) => {
       order: [['is_default', 'DESC'], ['updatedAt', 'DESC']]
     });
 
-    const sanitizedProviders = providers.map(sanitizeProvider);
+    const byokProviders = providers.map(sanitizeProvider);
+    const byokDefault = byokProviders.find((provider) => provider.is_default && provider.status === 'active') || null;
+    const officialDefault = publicDefaultAiProvider(!byokDefault);
+    const sanitizedProviders = officialDefault ? [officialDefault, ...byokProviders] : byokProviders;
     const defaultProvider = sanitizedProviders.find((provider) => provider.is_default && provider.status === 'active') || null;
 
     res.json({
@@ -131,8 +137,8 @@ const deleteProvider = async (req, res, next) => {
 };
 
 const testProvider = async (req, res) => {
-  const providerId = Number(req.params.id);
-  if (!Number.isInteger(providerId) || providerId <= 0) {
+  const providerId = isDefaultAiProviderId(req.params.id) ? req.params.id : Number(req.params.id);
+  if (!isDefaultAiProviderId(providerId) && (!Number.isInteger(providerId) || providerId <= 0)) {
     return res.status(404).json({ success: false, error: '小安 模型引擎配置不存在。', code: 404 });
   }
 
@@ -186,9 +192,18 @@ const testProvider = async (req, res) => {
 const listProviderModels = async (req, res) => {
   try {
     let provider = null;
-    const providerId = Number(req.body.id || req.query.id || 0);
+    const rawProviderId = req.body.id || req.query.id || '';
+    const providerId = Number(rawProviderId || 0);
 
-    if (Number.isInteger(providerId) && providerId > 0) {
+    if (isDefaultAiProviderId(rawProviderId)) {
+      provider = defaultAiProvider();
+      if (!provider) {
+        const error = new Error('尚未配置 小安 模型引擎。');
+        error.statusCode = 428;
+        error.code = 'AI_NOT_CONFIGURED';
+        throw error;
+      }
+    } else if (Number.isInteger(providerId) && providerId > 0) {
       provider = await resolveActiveProvider(req.userId, providerId);
       const body = req.body || {};
       const shouldMergeDraft = [

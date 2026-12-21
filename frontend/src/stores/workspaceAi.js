@@ -23,7 +23,7 @@ const LEGACY_WEB_SEARCH_KEY = 'hl-ai-websearch'
 
 // 官方默认供应商（免费）：后端列表未返回默认项时前端兜底展示，保证默认供应商始终在列表里。
 export const OFFICIAL_DEFAULT_PROVIDER = {
-  id: 'official-default',
+  id: 'default-litellm',
   name: '小安',
   model: 'xiaoan-default',
   is_default: true,
@@ -86,9 +86,9 @@ export const useWorkspaceAiStore = defineStore('workspaceAi', () => {
   // 供应商列表（含官方默认兜底）：已有默认项则原样，缺失则把官方默认置顶补入
   const providersWithDefault = computed(() => {
     const list = Array.isArray(providers.value) ? providers.value : []
-    if (list.some((item) => item?.is_default && item?.status === 'active')) return list
     if (list.some((item) => item?.is_official_default)) return list
-    return [OFFICIAL_DEFAULT_PROVIDER, ...list]
+    // 后端未返回官方默认（未配置）时不前端伪造就绪状态
+    return list
   })
   const defaultProvider = computed(() => (
     providersWithDefault.value.find((item) => item?.is_default && item?.status === 'active')
@@ -152,10 +152,12 @@ export const useWorkspaceAiStore = defineStore('workspaceAi', () => {
       if (!providersResponse?.success) throw new Error(providersResponse?.error || '小安 模型引擎配置读取失败')
       const providers = Array.isArray(providersResponse.data?.providers) ? providersResponse.data.providers : []
       setProviders(providers)
-      const provider = requestedProviderId
+      const provider = (requestedProviderId
         ? providers.find((item) => String(item.id) === requestedProviderId && item.status === 'active')
-        : providers.find((item) => item.is_default && item.status === 'active')
-          || providers.find((item) => item.status === 'active')
+        : null)
+        || providers.find((item) => item.is_default && item.status === 'active')
+        || providers.find((item) => item.is_official_default && item.status === 'active')
+        || providers.find((item) => item.status === 'active')
       if (!provider?.id) throw new Error('尚未配置 小安 的模型引擎')
 
       const response = await listAiProviderModels({ id: provider.id })

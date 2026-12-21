@@ -805,11 +805,12 @@
                       <span v-if="provider.is_default" class="summary-badge summary-badge-success">默认</span>
                       <span :class="['summary-badge', provider.status === 'active' ? 'summary-badge-success' : 'summary-badge-muted']">{{ provider.status === 'active' ? '启用' : '停用' }}</span>
                     </div>
-                    <p>{{ getAccessModeLabel(provider.accessMode) }} · {{ getProtocolLabel(provider.protocol) }} · {{ provider.model }}</p>
-                    <p class="truncate">{{ provider.base_url }}</p>
+                    <p v-if="provider.is_official_default">小安智能路由 · LiteLLM · {{ provider.model }} · 免费免填 Key</p>
+                    <template v-else><p>{{ getAccessModeLabel(provider.accessMode) }} · {{ getProtocolLabel(provider.protocol) }} · {{ provider.model }}</p>
+                    <p class="truncate">{{ provider.base_url }}</p></template>
                     <p v-if="provider.last_tested_at">最近测试：{{ formatDateTime(provider.last_tested_at) }}{{ provider.last_error ? ` · ${provider.last_error}` : '' }}</p>
                   </div>
-                  <div class="ai-provider-actions">
+                  <div v-if="!provider.is_official_default" class="ai-provider-actions">
                     <button type="button" class="btn-secondary" @click="editAiProvider(provider)">编辑</button>
                     <button type="button" class="btn-secondary" :disabled="isTestingAiProvider" @click="testAiProviderConfig(provider.id)">测试</button>
                     <button type="button" class="btn-secondary" @click="disableAiProvider(provider)">停用</button>

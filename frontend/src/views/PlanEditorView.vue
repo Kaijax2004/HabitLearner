@@ -847,9 +847,12 @@ const loadAiModelsFallback = async () => {
   if (!providersResponse?.success) throw new Error(providersResponse?.error || '小安 模型引擎配置读取失败')
   const providers = Array.isArray(providersResponse.data?.providers) ? providersResponse.data.providers : []
   const providerId = workspaceAiStore.hasExplicitSelection ? String(workspaceAiStore.normalizedSelectedProviderId) : ''
-  const provider = providerId
+  const provider = (providerId
     ? providers.find((item) => String(item.id) === providerId && item.status === 'active')
-    : providers.find((item) => item.is_default && item.status === 'active') || providers.find((item) => item.status === 'active')
+    : null)
+    || providers.find((item) => item.is_default && item.status === 'active')
+    || providers.find((item) => item.is_official_default && item.status === 'active')
+    || providers.find((item) => item.status === 'active')
   if (!provider?.id) throw new Error('尚未配置 小安 的模型引擎')
   const response = await listAiProviderModels({ id: provider.id })
   if (!response?.success) throw new Error(response?.error || '模型列表获取失败')

@@ -154,8 +154,11 @@ const sanitizeProvider = (provider) => {
     provider: json.provider,
     protocol: json.protocol,
     accessMode: json.config?.accessMode || json.config?.access_mode || (json.provider === 'openai_compatible' ? 'official_api' : 'pure_api'),
-    base_url: json.base_url,
+    base_url: json.internal ? '' : json.base_url,
     model: json.model,
+    visionModel: json.visionModel || null,
+    is_official_default: Boolean(json.internal || json.is_official_default),
+    is_free: Boolean(json.internal || json.is_free),
     config: stripConfigSecrets(json.config || {}),
     is_default: Boolean(json.is_default),
     status: json.status || 'active',
@@ -329,6 +332,13 @@ const defaultAiProvider = () => {
     config: normalizeConfig({ routing: { mode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: [process.env.DEFAULT_AI_MODEL || 'xiaoan-default', process.env.DEFAULT_AI_VISION_MODEL || 'xiaoan-vision'] } }, 'custom', 'openai_chat') };
 };
 const defaultAiStatus = () => { const d = defaultAiProvider(); return d ? { configured: true, name: d.name, model: d.model, visionModel: d.visionModel, mode: 'litellm-smart-routing' } : { configured: false, name: '小安', model: 'xiaoan-default', visionModel: 'xiaoan-vision', mode: 'litellm-smart-routing' }; };
+// 默认供应商与 BYOK 同列表公开：不暴露内网 Base/Key；无 BYOK 默认时它就是默认项。
+const publicDefaultAiProvider = (isDefault = false) => {
+  const d = defaultAiProvider();
+  if (!d) return null;
+  return { ...sanitizeProvider(d), is_default: Boolean(isDefault), accessMode: 'pure_api', has_api_key: true };
+};
+const isDefaultAiProviderId = (id) => ['default-litellm', 'official-default'].includes(String(id || '').trim());
 const messagesNeedVision = (messages = []) => JSON.stringify(messages).includes('image_url') || JSON.stringify(messages).includes('"type":"image"');
 const resolveEffort = (effort, taskTier) => effort && effort !== 'auto' ? effort : taskTier === 'small' ? 'low' : taskTier === 'large' ? 'high' : 'medium';
 
@@ -338,6 +348,11 @@ const resolveActiveProvider = async (userId, explicitProviderId = null) => {
   let providerRecord = null;
   const normalizedProviderId = String(explicitProviderId || '').trim();
 
+  if (isDefaultAiProviderId(normalizedProviderId)) {
+    const fallback = defaultAiProvider();
+    if (!fallback) throw createAiNotConfiguredError();
+    return fallback;
+  }
   if (normalizedProviderId) {
     const numericProviderId = Number(normalizedProviderId);
     if (!Number.isInteger(numericProviderId) || numericProviderId <= 0) {
@@ -378,7 +393,11 @@ const resolveActiveProvider = async (userId, explicitProviderId = null) => {
     }
   }
 
-  if (!providerRecord) throw createAiNotConfiguredError();
+  if (!providerRecord) {
+    const fallback = defaultAiProvider();
+    if (fallback) return fallback;
+    throw createAiNotConfiguredError();
+  }
 
   const plain = providerRecord.toJSON();
   return {
@@ -743,7 +762,11 @@ const requestChatCompletion = async ({
   const remainingMs = () => deadlineMs - (Date.now() - startedAt);
   const attemptTimeout = () => Math.min(timeoutMs || DEFAULT_TIMEOUT_MS, Math.max(remainingMs(), 0));
   const attempts = [];
-  let providers = userId ? await loadByokProviders(userId, strictProvider ? providerId : null) : [];
+  let providers = userId && !isDefaultAiProviderId(providerId) ? await loadByokProviders(userId, strictProvider ? providerId : null) : [];
+  if (isDefaultAiProviderId(providerId)) {
+    const fallback = defaultAiProvider();
+    if (fallback) providers = [fallback];
+  }
   if (providerId && !strictProvider) providers.sort((a,b) => (String(b.id)===String(providerId)) - (String(a.id)===String(providerId)));
   const explicit = !!strictProvider;
   if (explicit && !providers.length) throw createProviderNotFoundError();
@@ -755,7 +778,7 @@ const requestChatCompletion = async ({
   let candidates = buildCandidates({ providers, explicitModel: model, needVision, mode, costTier: tier, taskTier });
   if (mode === 'manual' && candidates.length) candidates = [candidates[0]];
   const fallback = defaultAiProvider();
-  if (!explicit && fallback) candidates = candidates.concat(buildCandidates({ providers: [fallback], needVision, mode: 'auto', costTier: tier, taskTier }));
+  if (!explicit && fallback && !isDefaultAiProviderId(providerId)) candidates = candidates.concat(buildCandidates({ providers: [fallback], needVision, mode: 'auto', costTier: tier, taskTier }));
   if (!candidates.length) throw createAiNotConfiguredError();
   let lastError = null;
   for (let i = 0; i < candidates.length; i++) {
@@ -919,14 +942,14 @@ const requestProviderModels = async (provider) => {
     error.code = 'AI_PROVIDER_BASE_URL_MISSING';
     throw error;
   }
-  validatePublicHttpUrl(provider.base_url);
+  if (!provider.internal) validatePublicHttpUrl(provider.base_url);
 
   const request = buildProviderModelRequest(provider);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), request.timeoutMs || DEFAULT_TIMEOUT_MS);
 
   try {
-    const response = await fetch(request.url, {
+    const response = await (provider.internal ? globalThis.fetch : fetch)(request.url, {
       method: 'GET',
       headers: request.headers,
       signal: controller.signal
@@ -1013,5 +1036,7 @@ module.exports = {
   isTransientAiError,
   defaultAiStatus,
   defaultAiProvider,
+  publicDefaultAiProvider,
+  isDefaultAiProviderId,
   _internals: { readAnyProviderText, normalizeModelList, isReasoningModel, effectiveMaxTokens, diagnoseEmptyResponse, buildEmptyResponseHint, shouldFallbackToChat, resolveAiScene, isTransientAiError }
 };
