@@ -4,11 +4,8 @@
       <section class="provider-hero">
         <div class="hero-copy">
           <p class="eyebrow">XIAOAN ENGINE</p>
-          <h1>配置 小安 的外部模型引擎</h1>
-          <p>
-            小安 不等于某个模型。你可以接入官方 API 或 OpenAI 兼容中转，推理交给模型，
-            Prompt、上下文、决策规则和确认执行闭环由 HabitLearner 自己掌控。
-          </p>
+          <h1>AI 供应商</h1>
+          <p>第一条是习知默认供应商（智能路由，免填 Key，开箱即用）；下面可加自己的供应商（BYOK），与默认同列表、同降级。深度思考与联网搜索不在这里锁死，去小安聊天输入框上方随开随关。</p>
         </div>
         <div class="hero-status-card">
           <span :class="['status-pill', aiProviderStatus === 'configured' ? 'success' : 'warning']">
@@ -207,10 +204,6 @@
             <label class="field"><span>自动档位</span>
               <select v-model="aiProviderForm.costTier" class="input-apple" :disabled="aiProviderForm.routingMode !== 'auto'">
                 <option value="low">省钱</option><option value="medium">均衡</option><option value="high">质量</option>
-              </select></label>
-            <label class="field"><span>推理强度</span>
-              <select v-model="aiProviderForm.reasoningEffort" class="input-apple">
-                <option value="auto">自动（按任务）</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option>
               </select></label>
             <label class="field">
               <span>请求超时</span>

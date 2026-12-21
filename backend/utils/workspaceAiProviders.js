@@ -495,7 +495,7 @@ const mapProviderError = (error, provider) => {
   return mapped;
 };
 
-const buildProviderRequest = (provider, messages, temperature, maxTokens, reasoningEffort = 'medium') => {
+const buildProviderRequest = (provider, messages, temperature, maxTokens, reasoningEffort = 'medium', sessionOpts = {}) => {
   const config = normalizeConfig(provider.config || {}, provider.provider, provider.protocol);
   const isResponses = provider.protocol === 'openai_responses';
   const body = isResponses
@@ -520,13 +520,19 @@ const buildProviderRequest = (provider, messages, temperature, maxTokens, reason
   if (!isResponses && hybridThinking) {
     // 默认免费池含 Qwen3 等混合思考模型：非高强度直接关思考，避免推理吃光预算正文为空。
     // LiteLLM drop_params 会丢弃各上游不支持的字段；三套写法分别覆盖硅基/百炼、智谱、模板参数。
-    const enableThinking = reasoningEffort === 'high';
+    const enableThinking = sessionOpts.thinking != null ? !!sessionOpts.thinking : reasoningEffort === 'high';
     body.enable_thinking = enableThinking;
     body.chat_template_kwargs = { enable_thinking: enableThinking };
     body.thinking = { type: enableThinking ? 'enabled' : 'disabled' };
   } else if (cls.reasoning || config.reasoningSupported) {
     if (isResponses) body.reasoning = { effort: reasoningEffort };
     else body.reasoning_effort = reasoningEffort;
+  }
+  if (sessionOpts.webSearch) {
+    // 会话级联网：Responses 用 web_search 工具；Chat 兼容口径带 enable_search/search 参数，
+    // LiteLLM drop_params 与不支持的上游会忽略，回复标注里会说明已请求联网。
+    if (isResponses) body.tools = [...(body.tools || []), { type: 'web_search' }];
+    else { body.enable_search = true; body.web_search = true; }
   }
   const headers = {
     'Content-Type': 'application/json',
@@ -596,8 +602,8 @@ const normalizeModelList = (data) => {
   }).filter(Boolean);
 };
 
-const attemptChatCompletion = async (requestProvider, messages, temperature, maxTokens, timeoutMs, reasoningEffort = 'medium') => {
-  const request = buildProviderRequest(requestProvider, messages, temperature, maxTokens, reasoningEffort);
+const attemptChatCompletion = async (requestProvider, messages, temperature, maxTokens, timeoutMs, reasoningEffort = 'medium', sessionOpts = {}) => {
+  const request = buildProviderRequest(requestProvider, messages, temperature, maxTokens, reasoningEffort, sessionOpts);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs || request.timeoutMs || DEFAULT_TIMEOUT_MS);
   try {
@@ -683,7 +689,7 @@ const buildCandidates = ({ providers, explicitModel, needVision, mode, costTier,
 const requestChatCompletion = async ({
   userId, providerId = null, model = null, messages = [], temperature = 0.35,
   maxTokens = 1000, timeoutMs = null, taskTier = 'medium', reasoningEffort = null,
-  selectionMode = null, costTier = null, strictProvider = false
+  selectionMode = null, costTier = null, strictProvider = false, thinking = null, webSearch = null
 }) => {
   let providers = userId ? await loadByokProviders(userId, strictProvider ? providerId : null) : [];
   if (providerId && !strictProvider) providers.sort((a,b) => (String(b.id)===String(providerId)) - (String(a.id)===String(providerId)));
@@ -692,7 +698,7 @@ const requestChatCompletion = async ({
   const routingPref = (providers.find((x) => x.is_default) || providers[0])?.config?.routing || {};
   const mode = selectionMode || routingPref.mode || 'manual';
   const tier = costTier || routingPref.costTier || 'medium';
-  const effort = resolveEffort(reasoningEffort || routingPref.reasoningEffort || 'auto', taskTier);
+  const effort = thinking === true ? 'high' : thinking === false ? 'low' : resolveEffort(reasoningEffort || 'auto', taskTier); // 会话开关优先，配置不再锁死推理
   const needVision = messagesNeedVision(messages);
   let candidates = buildCandidates({ providers, explicitModel: model, needVision, mode, costTier: tier, taskTier });
   if (mode === 'manual' && candidates.length) candidates = [candidates[0]];
@@ -708,7 +714,7 @@ const requestChatCompletion = async ({
       let result;
       try {
         try {
-          result = await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs, effort);
+          result = await attemptChatCompletion(requestProvider, messages, temperature, budget, timeoutMs, effort, { thinking, webSearch });
         } catch (emptyError) {
           if (emptyError?.code !== 'AI_EMPTY_RESPONSE' || !(emptyError.diagnosis?.truncated || emptyError.diagnosis?.hasReasoningOnly)) throw emptyError;
           // 推理截断兜底：关思考 + 抬预算同候选重试一次
@@ -717,12 +723,12 @@ const requestChatCompletion = async ({
       } catch (error) {
         if (requestProvider.protocol !== 'openai_responses' || !shouldFallbackToChat(error)) throw error;
         const fallbackProvider = { ...requestProvider, protocol: 'openai_chat', config: { ...(requestProvider.config || {}), endpointPath: CHAT_ENDPOINT_SUFFIX, responsePath: 'choices.0.message.content' } };
-        result = await attemptChatCompletion(fallbackProvider, messages, temperature, budget, timeoutMs, effort);
+        result = await attemptChatCompletion(fallbackProvider, messages, temperature, budget, timeoutMs, effort, { thinking, webSearch });
         const hint = `检测到模型「${cand.model}」经 Responses API 无可用返回，已自动改用 Chat Completions 并成功。请到 AI 设置把「上游协议」改为 Chat Completions 后保存。`;
         result = { ...result, protocolFallback: { from: 'openai_responses', to: 'openai_chat', hint }, warning: hint };
       }
       return { ...result,
-        routing: { mode: cand.provider.internal ? 'default-litellm' : mode, costTier: tier, reasoningEffort: effort, taskTier, needVision, model: cand.model, providerName: cand.provider.name, reason: cand.provider.internal ? '默认 LiteLLM 智能路由（多免费 Key）' : mode === 'auto' ? `自动${tier === 'low' ? '省钱' : tier === 'high' ? '质量' : '均衡'}档选模型` : '手动选定模型', fallbackFrom: i ? String(lastError?.message || '上一候选失败') : null } };
+        routing: { mode: cand.provider.internal ? 'default-litellm' : mode, costTier: tier, reasoningEffort: effort, thinking: thinking ?? null, webSearch: !!webSearch, taskTier, needVision, model: cand.model, providerName: cand.provider.name, reason: cand.provider.internal ? '默认 LiteLLM 智能路由（多免费 Key）' : mode === 'auto' ? `自动${tier === 'low' ? '省钱' : tier === 'high' ? '质量' : '均衡'}档选模型` : '手动选定模型', fallbackFrom: i ? String(lastError?.message || '上一候选失败') : null } };
     } catch (error) {
       lastError = error;
       const status = Number(lastError.statusCode || lastError.upstreamStatus || 0);

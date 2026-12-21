@@ -630,6 +630,8 @@ exports.chat = async (req, res, next) => {
     }
 
     const providerId = req.body.providerId || req.body.provider_id || null;
+    const thinking = typeof req.body.thinking === 'boolean' ? req.body.thinking : null;
+    const webSearch = typeof req.body.webSearch === 'boolean' ? req.body.webSearch : (typeof req.body.web_search === 'boolean' ? req.body.web_search : null);
     const model = String(req.body.model || req.body.selectedModel || '').trim() || null;
     const conversationId = Number(req.body.conversationId || req.body.conversation_id) || null;
     const planContext = req.body.context && typeof req.body.context === 'object'
@@ -704,6 +706,8 @@ exports.chat = async (req, res, next) => {
         userId: req.userId,
         providerId,
         model,
+        thinking,
+        webSearch,
         messages: [
           {
             role: 'system',

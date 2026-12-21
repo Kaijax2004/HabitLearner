@@ -1,7 +1,7 @@
 {
   "name": "habit-learner",
-  "version": "1.9.29",
-  "description": "HabitLearner - 习惯追踪与微学习应用",
+  "version": "1.9.30",
+  "description": "HabitLearner - \u4e60\u60ef\u8ffd\u8e2a\u4e0e\u5fae\u5b66\u4e60\u5e94\u7528",
   "type": "module",
   "scripts": {
     "dev": "vite --force",
