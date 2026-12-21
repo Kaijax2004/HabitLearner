@@ -1,13 +1,13 @@
 {
-  "version": "0.10.44",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.44.apk",
+  "version": "0.10.45",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.45.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.44.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.44.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.44.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.45.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.45.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.45.apk"
   ],
-  "notes": "记录编辑冲突不丢字、多选批量、表格增删行列",
+  "notes": "待安排快捷安排、安排日期提醒",
   "force": false,
-  "sha256": "022e433b97cb6868790909140c3d5882b083c597149e507549e5d75216394930",
-  "size": 6601486
+  "sha256": "e2e1f683ff5fd612057dacfed2e0eb6437cd9607ad83a914ba733dc66eb5e067",
+  "size": 6605582
 }
