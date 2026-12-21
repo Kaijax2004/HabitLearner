@@ -1,13 +1,13 @@
 {
-  "version": "0.10.41",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.41.apk",
+  "version": "0.10.42",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.42.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.41.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.41.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.41.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.42.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.42.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.42.apk"
   ],
-  "notes": "v0.10.41",
+  "notes": "登录后微动效：右上角轨道卫星慢转、点阵漂移、同步点呼吸；今日环慢转脉冲；我的页齿轮慢转、未读信封轻晃",
   "force": false,
-  "sha256": "d1cc90255aa9b05a0b6001d24e95186418620b47b2302006fa56b03c20e8a4e5",
-  "size": 6593294
+  "sha256": "5e96b3acc2366e1d367fa803318fd5ec501b150e3849dd9e043ddc9d8988cc40",
+  "size": 6597390
 }
