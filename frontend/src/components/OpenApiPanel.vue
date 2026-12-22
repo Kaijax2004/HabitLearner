@@ -1,31 +1,56 @@
 <template>
   <section class="oa-panel">
     <header>
-      <h3>对外 API / MCP</h3>
-      <p>让外部 AI 只读你的习知；写操作只生成提案，你确认后才落库。MCP 端点 <code>/api/mcp</code>，REST <code>/api/open/v1</code>，令牌放 <code>Authorization: Bearer</code>。</p>
+      <h3>MCP 连接（小爱 / 外部 AI）</h3>
+      <p>让超级小爱、Claude Code、Cursor 等 AI 直接操作习知：读今日、打卡、记收集、排提醒。小爱令牌是 12 个常用工具、写操作直接执行；通用令牌工具更全，写操作先生成提案等你确认。</p>
+      <ol class="oa-steps">
+        <li>选「超级小爱」新建连接，复制带令牌的链接（只显示这一次）</li>
+        <li>手机打开 设置 → 小米澎湃 AI → 超级小爱 → MCP 服务 → 添加，名称填「习知」，服务器 URL 粘贴链接，Auth Token 留空</li>
+        <li>回到小爱对话，顶部模式切到「专家」，然后说「我今天还有什么没做」试试</li>
+      </ol>
     </header>
 
     <div v-if="proposals.length" class="oa-proposals">
       <h4>待确认提案（{{ proposals.length }}）</h4>
       <div v-for="proposal in proposals" :key="proposal.id" class="oa-row">
-        <span class="oa-grow">新增收集：{{ proposal.payload?.content }}<small>来自 {{ proposal.tokenName || '外部 AI' }}</small></span>
+        <span class="oa-grow">{{ proposalLabel(proposal) }}<small>来自 {{ proposal.tokenName || '外部 AI' }}</small></span>
         <button type="button" @click="decide(proposal, true)">确认落库</button>
         <button type="button" class="oa-ghost" @click="decide(proposal, false)">拒绝</button>
       </div>
     </div>
 
     <div class="oa-create">
-      <input v-model="tokenName" type="text" placeholder="令牌名称，如：我的 Muse" maxlength="60" />
-      <button type="button" :disabled="creating" @click="create">{{ creating ? '创建中…' : '新建令牌' }}</button>
+      <select v-model="client" aria-label="客户端">
+        <option value="xiaoai">超级小爱</option>
+        <option value="generic">通用 AI（Claude Code / Cursor 等）</option>
+      </select>
+      <input v-model="tokenName" type="text" :placeholder="client === 'xiaoai' ? '名称，如：我的小爱' : '名称，如：我的 Muse'" maxlength="60" />
+      <button type="button" :disabled="creating" @click="create">{{ creating ? '创建中…' : '新建连接' }}</button>
     </div>
-    <p v-if="freshToken" class="oa-fresh">只显示这一次，请复制保存：<code>{{ freshToken }}</code>
-      <button type="button" class="oa-ghost" @click="copyToken">复制</button>
-    </p>
+    <div v-if="freshToken" class="oa-fresh">
+      <template v-if="freshClient === 'xiaoai'">
+        <p>只显示这一次，复制整条链接粘贴到小爱 MCP 服务的服务器 URL，Auth Token 留空：</p>
+        <code>{{ xiaoaiLink }}</code>
+        <button type="button" class="oa-ghost" @click="copyText(xiaoaiLink, '小爱链接已复制')">复制小爱链接</button>
+      </template>
+      <template v-else>
+        <p>只显示这一次。MCP 地址 <code>https://api.habitlearner.cn/mcp</code>，令牌放 Authorization: Bearer。配置片段：</p>
+        <code>{{ genericConfig }}</code>
+        <button type="button" class="oa-ghost" @click="copyText(genericConfig, '配置已复制')">复制配置</button>
+      </template>
+    </div>
     <div v-for="token in tokens" :key="token.id" class="oa-row">
-      <span class="oa-grow">{{ token.name }}<small>{{ token.scope }} · {{ formatTime(token.createdAt) }}{{ token.lastUsedAt ? ` · 最近使用 ${formatTime(token.lastUsedAt)}` : '' }}</small></span>
+      <span class="oa-grow">{{ token.name }}<small>{{ token.client === 'xiaoai' ? '超级小爱 · 12 工具' : '通用 · 写走提案' }} · {{ formatTime(token.createdAt) }}{{ token.lastUsedAt ? ` · 最近使用 ${formatTime(token.lastUsedAt)}` : '' }}</small></span>
       <button type="button" class="oa-ghost" @click="revoke(token)">吊销</button>
     </div>
-    <p v-if="!tokens.length && !loading" class="oa-hint">还没有令牌。新建后把端点和令牌填进支持 MCP 的 AI 客户端即可。</p>
+    <p v-if="!tokens.length && !loading" class="oa-hint">还没有连接。新建小爱连接后，按上面三步添加到超级小爱即可。</p>
+
+    <div v-if="audit.length" class="oa-audit">
+      <h4>最近调用</h4>
+      <div v-for="(item, i) in audit" :key="i" class="oa-row">
+        <span class="oa-grow">{{ item.tool }}<small>{{ item.tokenName || '外部 AI' }} · {{ formatTime(item.at) }} · {{ item.ok ? '成功' : `失败：${item.error || ''}` }}</small></span>
+      </div>
+    </div>
 
     <div class="oa-push">
       <h4>网页推送（PWA）</h4>
@@ -46,6 +71,9 @@ const { success, error } = useToast()
 const tokens = ref([])
 const proposals = ref([])
 const tokenName = ref('')
+const client = ref('xiaoai')
+const freshClient = ref('xiaoai')
+const audit = ref([])
 const freshToken = ref('')
 const creating = ref(false)
 const loading = ref(true)
@@ -70,6 +98,7 @@ const load = async () => {
     const [tokenRes, pushRes] = await Promise.all([listApiTokens(), getPushStatus().catch(() => null)])
     tokens.value = tokenRes.data?.tokens || []
     proposals.value = tokenRes.data?.proposals || []
+    audit.value = tokenRes.data?.audit || []
     pushStatus.value = pushRes?.data || null
   } catch {
     error('对外 API 状态加载失败')
@@ -82,9 +111,10 @@ onMounted(load)
 const create = async () => {
   creating.value = true
   try {
-    const response = await createApiToken({ name: tokenName.value.trim() || undefined })
+    const response = await createApiToken({ name: tokenName.value.trim() || undefined, client: client.value })
     if (!response.success) throw new Error(response.error || '创建失败')
     freshToken.value = response.data.token
+    freshClient.value = client.value
     tokenName.value = ''
     await load()
   } catch (e) {
@@ -93,8 +123,17 @@ const create = async () => {
     creating.value = false
   }
 }
-const copyToken = async () => {
-  try { await navigator.clipboard.writeText(freshToken.value); success('令牌已复制') } catch { error('复制失败，请手动选中复制') }
+const xiaoaiLink = computed(() => `https://api.habitlearner.cn/mcp?token=${freshToken.value}`)
+const genericConfig = computed(() => JSON.stringify({
+  mcpServers: { habitlearner: { url: 'https://api.habitlearner.cn/mcp', headers: { Authorization: `Bearer ${freshToken.value}` } } }
+}, null, 2))
+const copyText = async (text, message) => {
+  try { await navigator.clipboard.writeText(text); success(message) } catch { error('复制失败，请手动选中复制') }
+}
+const proposalLabel = (proposal) => {
+  const labels = { capture: '新增收集', create_capture: '新增收集', check_in_habit: '习惯打卡', create_record: '新建记录', schedule_task: '安排日程', complete_task: '完成日程', set_top3: '定今日三件事', log_focus: '记录专注' }
+  const detail = proposal.payload?.content || proposal.payload?.title || proposal.payload?.habit_name || ''
+  return `${labels[proposal.kind] || proposal.kind}：${detail}`
 }
 const revoke = async (token) => {
   await deleteApiToken(token.id)
@@ -151,6 +190,10 @@ const enablePush = async () => {
 .oa-panel button{padding:7px 14px;border-radius:999px;border:1px solid rgba(120,113,100,.4);background:transparent;color:inherit;cursor:pointer;font-size:13px}
 .oa-ghost{opacity:.75}
 .oa-create{display:flex;gap:10px;margin:14px 0}
+.oa-steps{font-size:13px;line-height:1.8;opacity:.8;padding-left:18px}
+.oa-create select{padding:10px;border-radius:var(--radius-md);border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;font-size:14px}
+.oa-fresh code{display:block;margin:8px 0;white-space:pre-wrap}
+.oa-audit{margin-top:18px}
 .oa-create input{flex:1;padding:10px 12px;border-radius:var(--radius-md);border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;font-size:14px}
 .oa-fresh{padding:12px;border-radius:var(--radius-md);background:rgba(180,140,60,.14)}
 .oa-hint{opacity:.6}

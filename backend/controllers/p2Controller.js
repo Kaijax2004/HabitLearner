@@ -80,6 +80,7 @@ const globalSearch = async (userId, rawQ, limit = 30) => {
   return { query: rawQ, groups, total: records.length + captureHits.length + cardHits.length + habitHits.length };
 };
 
+exports.globalSearch = globalSearch;
 exports.search = async (req, res, next) => {
   try {
     const data = await globalSearch(req.userId, req.query.q || req.query.keyword || '', Number(req.query.limit) || 30);
@@ -99,7 +100,7 @@ const saveSummary = async (state, patch) => {
   await state.save();
 };
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
-const publicToken = (t) => ({ id: t.id, name: t.name, scope: t.scope, createdAt: t.createdAt, lastUsedAt: t.lastUsedAt || null });
+const publicToken = (t) => ({ id: t.id, name: t.name, scope: t.scope, client: t.client || 'generic', createdAt: t.createdAt, lastUsedAt: t.lastUsedAt || null });
 
 exports.listApiTokens = async (req, res, next) => {
   try {
@@ -108,7 +109,8 @@ exports.listApiTokens = async (req, res, next) => {
     ok(res, {
       tokens: (summary.apiTokens || []).map(publicToken),
       proposals: (summary.apiProposals || []).filter((p) => p.status === 'pending'),
-      mcpEndpoint: '/api/mcp',
+      mcpEndpoint: '/mcp',
+      audit: (summary.mcpAudit || []).slice(-20).reverse(),
       openApiBase: '/api/open/v1'
     });
   } catch (e) { next(e); }
@@ -120,9 +122,13 @@ exports.createApiToken = async (req, res, next) => {
     const tokens = [...((state.summary || {}).apiTokens || [])];
     if (tokens.length >= 10) return fail(res, 400, '令牌最多 10 个，先吊销不用的');
     const raw = `hl_${req.userId}_${crypto.randomBytes(24).toString('base64url')}`;
+    const client = req.body?.client === 'xiaoai' ? 'xiaoai' : 'generic';
     const entry = {
-      id: crypto.randomUUID(), name: trimText(req.body?.name, 60) || '外部 AI',
-      scope: 'read+propose', hash: hashToken(raw), createdAt: new Date().toISOString(), lastUsedAt: null
+      id: crypto.randomUUID(),
+      name: trimText(req.body?.name, 60) || (client === 'xiaoai' ? '超级小爱' : '外部 AI'),
+      // xiaoai：12 工具子集 + 低风险写授权直达；generic：全量工具，写走提案闸
+      scope: client === 'xiaoai' ? 'xiaoai' : 'read+propose',
+      client, hash: hashToken(raw), createdAt: new Date().toISOString(), lastUsedAt: null
     };
     tokens.push(entry);
     await saveSummary(state, { apiTokens: tokens });
@@ -149,18 +155,18 @@ exports.decideProposal = async (req, res, next) => {
     if (!proposal) return fail(res, 404, '提案不存在或已处理');
     const approve = req.body?.approve !== false && req.params.action !== 'reject';
     let created = null;
-    if (approve && proposal.kind === 'capture') {
-      created = await QuickCapture.create({
-        user_id: req.userId, type: 'idea',
-        content: trimText(proposal.payload?.content, 4000),
-        metadata: { source: 'open-api', tokenName: proposal.tokenName || null }
-      });
-      invalidateUserCache(req.userId);
+    if (approve) {
+      const { executeWrite, WRITE_TOOLS } = require('./mcpController');
+      const kind = proposal.kind === 'capture' ? 'create_capture' : proposal.kind;
+      if (!WRITE_TOOLS.includes(kind)) return fail(res, 400, '该提案类型不支持执行');
+      const result = await executeWrite(req.userId, kind, proposal.payload || {});
+      created = result.data;
+      proposal.resultSummary = result.summary;
     }
     proposal.status = approve ? 'approved' : 'rejected';
     proposal.decidedAt = new Date().toISOString();
     await saveSummary(state, { apiProposals: proposals.slice(-50) });
-    ok(res, { proposal, createdId: created?.id || null }, approve ? '已确认并落库' : '已拒绝该提案');
+    ok(res, { proposal, createdId: created?.id || null, result: created }, approve ? '已确认并执行' : '已拒绝该提案');
   } catch (e) { next(e); }
 };
 
@@ -168,7 +174,8 @@ exports.decideProposal = async (req, res, next) => {
 const authApiToken = async (req, res, next) => {
   try {
     const header = String(req.headers.authorization || '');
-    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    const token = (header.startsWith('Bearer ') ? header.slice(7).trim() : header.trim())
+      || trimText(req.query?.token, 200) || trimText(req.headers['x-api-key'], 200);
     const match = /^hl_(\d+)_/.exec(token);
     if (!match) return fail(res, 401, '需要有效的 API 令牌（Bearer hl_…）');
     const userId = Number(match[1]);
@@ -232,47 +239,8 @@ exports.openProposeCapture = async (req, res, next) => {
   }
 };
 
-/* ---------- MCP（Streamable HTTP 最小版，JSON-RPC） ---------- */
-const MCP_TOOLS = [
-  { name: 'search', description: '全域搜索记录/收集/复习卡/习惯', inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] } },
-  { name: 'list_habits', description: '列出习惯', inputSchema: { type: 'object', properties: {} } },
-  { name: 'list_captures', description: '列出待整理收集', inputSchema: { type: 'object', properties: {} } },
-  { name: 'list_due_review_cards', description: '列出到期复习卡（不含答案）', inputSchema: { type: 'object', properties: {} } },
-  { name: 'list_records', description: '列出记录（计划/笔记/备忘）', inputSchema: { type: 'object', properties: {} } },
-  { name: 'propose_capture', description: '提议新增一条收集；需用户在习知内确认后才落库', inputSchema: { type: 'object', properties: { content: { type: 'string' } }, required: ['content'] } }
-];
-
-exports.mcp = async (req, res, next) => {
-  try {
-    const { id, method, params } = req.body || {};
-    const reply = (result) => res.json({ jsonrpc: '2.0', id: id ?? null, result });
-    const replyError = (code, message) => res.json({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
-    if (method === 'initialize') {
-      return reply({
-        protocolVersion: params?.protocolVersion || '2025-03-26',
-        capabilities: { tools: {} },
-        serverInfo: { name: 'habitlearner', version: '1.4.0' }
-      });
-    }
-    if (method === 'notifications/initialized') return res.status(202).end();
-    if (method === 'tools/list') return reply({ tools: MCP_TOOLS });
-    if (method === 'tools/call') {
-      const name = params?.name;
-      const args = params?.arguments || {};
-      let data;
-      if (name === 'search') data = await globalSearch(req.apiUserId, args.q || '', 20);
-      else if (name === 'list_habits') data = await readHabits(req.apiUserId);
-      else if (name === 'list_captures') data = await readCaptures(req.apiUserId);
-      else if (name === 'list_due_review_cards') data = await readDueCards(req.apiUserId);
-      else if (name === 'list_records') data = await readRecords(req.apiUserId);
-      else if (name === 'propose_capture') {
-        data = { proposal: await proposeCapture(req.apiUserId, req.apiToken?.name, args.content), note: '等待用户在习知内确认' };
-      } else return replyError(-32602, `未知工具 ${name}`);
-      return reply({ content: [{ type: 'text', text: JSON.stringify(data) }] });
-    }
-    return replyError(-32601, `不支持的方法 ${method}`);
-  } catch (e) { return next(e); }
-};
+/* ---------- MCP 入口在 mcpController（小爱 12 工具 + 提案闸） ---------- */
+exports.mcp = (req, res, next) => require('./mcpController').mcp(req, res, next);
 
 /* ---------- PWA 推送订阅（VAPID 未配置时如实回报，订阅先存） ---------- */
 exports.pushStatus = async (req, res, next) => {

@@ -31,6 +31,8 @@ const feedbackRoutes = require('./routes/feedback');
 const workbenchRoutes = require('./routes/workbench');
 const socialRoutes = require('./routes/social');
 const openRoutes = require('./routes/open');
+const p2Controller = require('./controllers/p2Controller');
+const mcpController = require('./controllers/mcpController');
 const { uploadDir } = require('./utils/upload');
 
 const app = express();
@@ -181,6 +183,9 @@ app.use(`${API_BASE_PATH}/feedback`, feedbackRoutes);
 app.use(`${API_BASE_PATH}/workbench`, workbenchRoutes);
 app.use(`${API_BASE_PATH}/social`, socialRoutes);
 app.use(`${API_BASE_PATH}`, openRoutes); // /api/open/v1/* + /api/mcp（令牌鉴权）
+// 顶层 /mcp：超级小爱等 MCP 客户端入口（token 可放 URL query，Auth 留空）
+app.post('/mcp', p2Controller.authApiToken, mcpController.mcp);
+app.get('/mcp', (req, res) => res.status(405).json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'MCP 请用 POST' } }));
 
 // 错误处理中间件
 app.use(errorHandler);
