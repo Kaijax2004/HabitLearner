@@ -248,7 +248,7 @@ min-height: 100vh; background: var(--w-bg); color: var(--w-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 :global(.dark .welcome) {
---w-bg: #0c0c0e; --w-ink: var(--paper-white); --w-muted: #b8b4ac; --w-line: rgba(255,255,255,.14);
+--w-bg: #0c0c0e; --w-ink: var(--paper-white); --w-muted: #a1a1aa; --w-line: rgba(255,255,255,.14);
 --w-card: rgba(255,255,255,.05); --w-gold: var(--copper-light); --w-focus: var(--copper-light); --w-dark: var(--paper-white); --w-on-dark: var(--ink);
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);}

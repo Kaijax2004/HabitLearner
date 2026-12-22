@@ -31,7 +31,7 @@ const year = new Date().getFullYear()
   height: calc(var(--site-footer-h, 34px) + env(safe-area-inset-bottom, 0px));
   padding: 0 1rem env(safe-area-inset-bottom, 0px);
   border-top: 1px solid rgba(24, 24, 27, 0.1);
-  background: color-mix(in srgb, var(--paper-warm, #faf7f1) 86%, transparent);
+  background: color-mix(in srgb, var(--paper-warm, #f4f4f5) 86%, transparent);
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
   color: rgba(24, 24, 27, 0.62);
@@ -48,13 +48,13 @@ const year = new Date().getFullYear()
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-:global(.dark) .site-footer {
+:global(html.dark .site-footer) {
   border-top-color: rgba(255, 255, 255, 0.12);
   background: color-mix(in srgb, #0c0c0e 86%, transparent);
-  color: rgba(250, 247, 241, 0.6);
+  color: rgba(250, 250, 250, 0.6);
 }
-:global(.dark) .site-footer-beian:hover {
-  color: rgba(250, 247, 241, 0.95);
+:global(html.dark .site-footer-beian:hover) {
+  color: rgba(250, 250, 250, 0.95);
 }
 @media (max-width: 480px) {
   .site-footer { font-size: 11px; gap: 0.35rem; }

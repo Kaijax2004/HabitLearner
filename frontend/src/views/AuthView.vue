@@ -1156,7 +1156,7 @@ onBeforeUnmount(() => {
     radial-gradient(circle at top left, rgba(217, 205, 189, 0.3), transparent 26%),
     radial-gradient(circle at 50% -8%, rgba(255, 255, 255, 0.68), transparent 32%),
     radial-gradient(circle at bottom right, rgba(226, 216, 202, 0.22), transparent 28%),
-    linear-gradient(135deg, var(--paper-warm) 0%, #f4efe6 46%, var(--paper) 100%);
+    linear-gradient(135deg, var(--paper-warm) 0%, #e4e4e7 46%, var(--paper) 100%);
   font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   color: var(--ink);
 }
@@ -2338,7 +2338,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   border: 1px solid rgba(24, 24, 27, 0.08);
   border-radius: 1.5rem;
-  background: #fffdf9;
+  background: #ffffff;
   padding: 1.75rem 1.5rem 1.4rem;
   box-shadow: var(--shadow-3);
   color: rgb(24 24 27);
@@ -2611,7 +2611,7 @@ onBeforeUnmount(() => {
   color: var(--a-ink);
 }
 .dark .auth-page {
-  --a-bg: #0c0c0e; --a-ink: var(--paper-white); --a-muted: #b8b4ac;
+  --a-bg: #0c0c0e; --a-ink: var(--paper-white); --a-muted: #a1a1aa;
   --a-line: rgba(255,255,255,.14); --a-gold: var(--copper-light); --a-card: rgba(255,255,255,.05);
   background: var(--a-bg);
   color: var(--a-ink);
@@ -2784,7 +2784,7 @@ onBeforeUnmount(() => {
 .wx-qr-card {
   border: 1px solid var(--a-line);
   border-radius: var(--radius-xl);
-  background: #fffdf9;
+  background: #ffffff;
   box-shadow: var(--shadow-3);
 }
 .dark .wx-qr-card { background: #17171a; color: var(--paper-white); }

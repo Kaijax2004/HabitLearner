@@ -7,9 +7,9 @@ const DEFAULT_APPEARANCE = {
   mode: 'system',
   accentColor: '#8f7350',
   backgroundImage: '',
-  backgroundBlur: 10,
+  backgroundBlur: 0,
   backgroundDim: 18,
-  surfaceOpacity: 92,
+  surfaceOpacity: 98,
   radiusScale: 100,
   density: 'comfortable',
   motionLevel: 'balanced'

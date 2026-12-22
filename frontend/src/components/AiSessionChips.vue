@@ -49,7 +49,7 @@ const store = useWorkspaceAiStore()
 .ai-session-chip.active {
   background: var(--ink, #18181b);
   border-color: transparent;
-  color: var(--paper, #faf7f1);
+  color: var(--paper, #ffffff);
 }
 .ai-session-chip:focus-visible {
   outline: 2px solid var(--copper, #b08d57);
@@ -57,10 +57,10 @@ const store = useWorkspaceAiStore()
 }
 :global(.dark) .ai-session-chip {
   border-color: rgba(255, 255, 255, 0.22);
-  color: rgba(250, 247, 241, 0.7);
+  color: rgba(250, 250, 250, 0.7);
 }
 :global(.dark) .ai-session-chip.active {
-  background: var(--paper, #faf7f1);
+  background: var(--paper, #ffffff);
   color: var(--ink, #18181b);
 }
 @media (prefers-reduced-motion: reduce) {

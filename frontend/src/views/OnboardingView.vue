@@ -519,7 +519,7 @@ min-height: 100vh; background: var(--ob-bg); color: var(--ob-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 :global(.dark).onboarding {
---ob-bg: #0c0c0e; --ob-ink: var(--paper-white); --ob-muted: #b8b4ac; --ob-line: rgba(255,255,255,.16);
+--ob-bg: #0c0c0e; --ob-ink: var(--paper-white); --ob-muted: #a1a1aa; --ob-line: rgba(255,255,255,.16);
 --ob-card: rgba(255,255,255,.05); --ob-dark: var(--paper-white); --ob-on-dark: var(--ink);
 }
 .ob-nav { display: flex; justify-content: space-between; align-items: center;

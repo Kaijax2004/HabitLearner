@@ -34,7 +34,7 @@ gap: 6px; padding: 48px 24px; background: var(--nf-bg); color: var(--nf-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 :global(.dark).not-found {
---nf-bg: #0c0c0e; --nf-ink: var(--paper-white); --nf-muted: #b8b4ac; --nf-line: rgba(255,255,255,.2);
+--nf-bg: #0c0c0e; --nf-ink: var(--paper-white); --nf-muted: #a1a1aa; --nf-line: rgba(255,255,255,.2);
 --nf-dark: var(--paper-white); --nf-on-dark: var(--ink);
 }
 .nf-code { font-family: "JetBrains Mono", Consolas, monospace; font-size: 15px; letter-spacing:.4em;

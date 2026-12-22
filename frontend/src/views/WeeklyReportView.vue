@@ -87,7 +87,7 @@ const onCardState = ({ empty, error }) => { showDemo.value = empty || error }
 min-height: 100vh; background: var(--wp-bg); color: var(--wp-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
-:global(.dark).weekly-page { --wp-bg: #0c0c0e; --wp-ink: var(--paper-white); --wp-muted: #b8b4ac; --wp-line: rgba(255,255,255,.16);}
+:global(.dark).weekly-page { --wp-bg: #0c0c0e; --wp-ink: var(--paper-white); --wp-muted: #a1a1aa; --wp-line: rgba(255,255,255,.16);}
 .wp-nav { display: flex; justify-content: space-between; align-items: center;
 padding: 16px clamp(20px, 5vw, 48px); border-bottom: 1px solid var(--wp-line);}
 .wp-brand { display: flex; gap: 10px; align-items: center; color: inherit; text-decoration: none;}
