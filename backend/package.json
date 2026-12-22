@@ -19,7 +19,7 @@
     "unbzip2-stream": "^1.4.3",
     "tar-stream": "^3.1.7"
   },
-  "description": "HabitLearner \u540e\u7aefAPI\u670d\u52a1",
+  "description": "HabitLearner 后端API服务",
   "devDependencies": {
     "nodemon": "^3.0.2"
   },
@@ -48,7 +48,7 @@
     "test:icons": "node test-icon-api.js",
     "test:storage": "node scripts/testObjectStorage.js"
   },
-  "version": "1.9.37",
+  "version": "1.9.38",
   "optionalDependencies": {
     "sherpa-onnx-node": "^2.0.4"
   }
