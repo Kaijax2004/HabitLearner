@@ -733,7 +733,9 @@ const buildCandidates = ({ providers, explicitModel, needVision, mode, costTier,
     const routing = provider.config?.routing || {};
     let models = routing.enabledModels?.length ? routing.enabledModels : [provider.model];
     if (provider.internal) models = [needVision ? provider.visionModel : provider.model];
-    if (explicitModel && pi === 0) models = [explicitModel];
+    // 会话里残留的旧 BYOK 模型名不能串到别的供应商（尤其默认小安只认 xiaoan-default/vision）：
+    // explicitModel 仅当属于该供应商已启用模型/默认模型时才采用，否则忽略并回落供应商自身模型。
+    if (explicitModel && pi === 0 && !provider.internal && (models.includes(explicitModel) || explicitModel === provider.model)) models = [explicitModel];
     models.filter(Boolean).filter((m) => !(routing.excludedModels || []).includes(m)).forEach((model) => {
       const cls = provider.internal ? { vision: needVision, reasoning: true, tier: 'medium', price: 0 } : classifyModel(model);
       if (needVision && !cls.vision && !provider.internal) return;
@@ -776,9 +778,10 @@ const requestChatCompletion = async ({
   const effort = thinking === true ? 'high' : thinking === false ? 'low' : resolveEffort(reasoningEffort || 'auto', taskTier); // 会话开关优先，配置不再锁死推理
   const needVision = messagesNeedVision(messages);
   let candidates = buildCandidates({ providers, explicitModel: model, needVision, mode, costTier: tier, taskTier });
-  if (mode === 'manual' && candidates.length) candidates = [candidates[0]];
   const fallback = defaultAiProvider();
-  if (!explicit && fallback && !isDefaultAiProviderId(providerId)) candidates = candidates.concat(buildCandidates({ providers: [fallback], needVision, mode: 'auto', costTier: tier, taskTier }));
+  const fallbackCandidates = (!explicit && fallback && !isDefaultAiProviderId(providerId)) ? buildCandidates({ providers: [fallback], needVision, mode: 'auto', costTier: tier, taskTier }) : [];
+  if (mode === 'manual' && candidates.length) candidates = [candidates[0], ...fallbackCandidates.filter((c) => !candidates.some((x) => x.provider.internal))];
+  else candidates = candidates.concat(fallbackCandidates);
   if (!candidates.length) throw createAiNotConfiguredError();
   let lastError = null;
   for (let i = 0; i < candidates.length; i++) {

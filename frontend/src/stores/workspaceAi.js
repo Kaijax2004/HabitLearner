@@ -96,6 +96,15 @@ export const useWorkspaceAiStore = defineStore('workspaceAi', () => {
   ))
   const setProviders = (list = []) => {
     providers.value = Array.isArray(list) ? list : []
+    // 供应商被删/切换后清掉残留模型名，避免旧 BYOK 模型串到默认小安（只认 xiaoan-default/vision）
+    const active = providers.value.filter((item) => item?.status === 'active')
+    const current = active.find((item) => String(item.id) === String(selectedProviderId.value))
+      || active.find((item) => item?.is_default) || active[0]
+    if (current?.is_official_default && selectedModel.value && !['xiaoan-default', 'xiaoan-vision'].includes(selectedModel.value)) {
+      selectedModel.value = 'xiaoan-default'; storage.setItem(MODEL_KEY, selectedModel.value)
+      modelOptions.value = [{ id: 'xiaoan-default', value: 'xiaoan-default', label: 'xiaoan-default' }, { id: 'xiaoan-vision', value: 'xiaoan-vision', label: 'xiaoan-vision' }]
+      storage.setItem(MODEL_OPTIONS_KEY, JSON.stringify(modelOptions.value))
+    }
   }
   const loadProviders = async () => {
     const response = await listAiProviders()
