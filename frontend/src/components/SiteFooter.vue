@@ -31,7 +31,7 @@ const year = new Date().getFullYear()
   height: calc(var(--site-footer-h, 34px) + env(safe-area-inset-bottom, 0px));
   padding: 0 1rem env(safe-area-inset-bottom, 0px);
   border-top: 1px solid rgba(24, 24, 27, 0.1);
-  background: color-mix(in srgb, var(--paper-warm, #f4f4f5) 86%, transparent);
+  background: color-mix(in srgb, var(--paper-soft, #f4f4f5) 86%, transparent);
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
   color: rgba(24, 24, 27, 0.62);

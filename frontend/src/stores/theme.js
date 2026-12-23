@@ -3,9 +3,16 @@ import { computed, ref, watch } from 'vue'
 import { useAuthStore } from './auth'
 import { getWorkspaceAppearance, updateWorkspaceAppearance } from '../api/workspace.js'
 
+// 去铜色（2026-12-23）：默认 accent 改黑白灰。旧默认铜色值（含后端
+// DEFAULT_APPEARANCE 仍返回的旧值）一律迁移到新默认；用户自选的其他
+// 颜色（含预设/取色器）不受影响。亮色近黑、暗色在 applyAppearance 里翻近白。
+const LEGACY_ACCENT_COLORS = new Set(['#8f7350', '#7a5f3d', '#c9a877', '#b08d57'])
+const DEFAULT_ACCENT = '#18181b'
+const DARK_DEFAULT_ACCENT = '#fafafa'
+
 const DEFAULT_APPEARANCE = {
   mode: 'system',
-  accentColor: '#8f7350',
+  accentColor: DEFAULT_ACCENT,
   backgroundImage: '',
   backgroundBlur: 0,
   backgroundDim: 18,
@@ -17,7 +24,7 @@ const DEFAULT_APPEARANCE = {
 
 const hexToRgb = (hex) => {
   const value = String(hex || '').replace('#', '')
-  if (!/^[0-9a-f]{6}$/i.test(value)) return { r: 143, g: 115, b: 80 }
+  if (!/^[0-9a-f]{6}$/i.test(value)) return { r: 24, g: 24, b: 27 }
   return {
     r: parseInt(value.slice(0, 2), 16),
     g: parseInt(value.slice(2, 4), 16),
@@ -35,7 +42,10 @@ const normalizeAppearance = (value = {}) => {
   const density = ['compact', 'comfortable', 'roomy'].includes(source.density) ? source.density : DEFAULT_APPEARANCE.density
   const mode = ['light', 'dark', 'system'].includes(source.mode) ? source.mode : DEFAULT_APPEARANCE.mode
   const motionLevel = ['quiet', 'balanced', 'expressive'].includes(source.motionLevel) ? source.motionLevel : DEFAULT_APPEARANCE.motionLevel
-  const accentColor = /^#[0-9a-f]{6}$/i.test(String(source.accentColor || '')) ? source.accentColor : DEFAULT_APPEARANCE.accentColor
+  const rawAccent = String(source.accentColor || '').toLowerCase()
+  const accentColor = /^#[0-9a-f]{6}$/.test(rawAccent) && !LEGACY_ACCENT_COLORS.has(rawAccent)
+    ? rawAccent
+    : DEFAULT_APPEARANCE.accentColor
 
   return {
     mode,
@@ -91,7 +101,14 @@ export const useThemeStore = defineStore('theme', () => {
     if (typeof document === 'undefined') return
 
     const normalized = normalizeAppearance(nextAppearance)
-    const { r, g, b } = hexToRgb(normalized.accentColor)
+    // 默认黑白灰 accent 随明暗翻转（亮近黑/暗近白）；用户自选色原样使用。
+    const effectiveAccent = normalized.accentColor === DEFAULT_ACCENT && isDarkMode.value
+      ? DARK_DEFAULT_ACCENT
+      : normalized.accentColor
+    const { r, g, b } = hexToRgb(effectiveAccent)
+    // accent 作背景时的前景色：按相对亮度选黑/白，避免暗色近白底配白字。
+    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+    const accentForeground = luminance > 0.6 ? '#18181b' : '#ffffff'
     const root = document.documentElement
     const surfaceAlpha = normalized.surfaceOpacity / 100
     const radius = 1.1 * (normalized.radiusScale / 100)
@@ -101,8 +118,9 @@ export const useThemeStore = defineStore('theme', () => {
 
     root.dataset.workbenchDensity = normalized.density
     root.dataset.workbenchMotion = normalized.motionLevel
-    root.style.setProperty('--workbench-accent', normalized.accentColor)
+    root.style.setProperty('--workbench-accent', effectiveAccent)
     root.style.setProperty('--workbench-accent-rgb', `${r} ${g} ${b}`)
+    root.style.setProperty('--workbench-accent-foreground', accentForeground)
     root.style.setProperty('--workbench-surface-alpha', String(surfaceAlpha))
     root.style.setProperty('--workbench-radius', `${radius}rem`)
     root.style.setProperty('--workbench-content-gap', densityGap)

@@ -83,9 +83,9 @@ const toggle = (i) => {
   color: var(--w-muted, var(--ink-soft));
   transition: transform var(--motion-base) var(--ease-out), color var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
-.faq-chevron.open { transform: rotate(180deg); color: var(--w-gold, var(--copper)); }
-.faq-button:hover .faq-chevron { border-color: var(--w-gold, var(--copper)); }
-.faq-button:focus-visible { outline: 2px solid var(--w-focus, var(--copper)); outline-offset: 2px; }
+.faq-chevron.open { transform: rotate(180deg); color: var(--w-accent, var(--accent-strong)); }
+.faq-button:hover .faq-chevron { border-color: var(--w-accent, var(--accent-strong)); }
+.faq-button:focus-visible { outline: 2px solid var(--w-focus, var(--accent-strong)); outline-offset: 2px; }
 .faq-collapse {
   display: grid;
   grid-template-rows: 0fr;

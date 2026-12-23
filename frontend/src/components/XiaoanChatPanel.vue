@@ -607,7 +607,7 @@ onBeforeUnmount(() => abortController?.abort())
 }
 .xiaoan-avatar {
   width: 2.25rem; height: 2.25rem; flex: none; overflow: hidden; background: #050914;
-  border-radius: 50%; border: 1.5px solid var(--copper, #b08d57);
+  border-radius: 50%; border: 1.5px solid var(--accent-strong, #18181b);
   box-shadow: 0 2px 10px rgba(0,0,0,.16);
 }
 .xiaoan-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -653,7 +653,7 @@ onBeforeUnmount(() => abortController?.abort())
   background: var(--workbench-surface-muted, rgba(24,24,27,.04)); font-size: .82rem;
 }
 .xiaoan-ref-badge {
-  border: 1px solid var(--copper, #b08d57); color: var(--copper, #b08d57);
+  border: 1px solid var(--accent-strong, #18181b); color: var(--accent-strong, #18181b);
   border-radius: 999px; padding: .05rem .5rem; font-size: .72rem; font-weight: 700; flex: none;
 }
 .xiaoan-ref-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -672,7 +672,7 @@ onBeforeUnmount(() => abortController?.abort())
   border: 1px solid var(--workbench-border, rgba(24,24,27,.16)); background: transparent;
   color: inherit; border-radius: 999px; padding: .38rem .8rem; font-size: .82rem; cursor: pointer;
 }
-.xiaoan-chips button:hover:not(:disabled) { border-color: var(--copper, #b08d57); color: var(--copper, #b08d57); }
+.xiaoan-chips button:hover:not(:disabled) { border-color: var(--accent-strong, #18181b); color: var(--accent-strong, #18181b); }
 .xiaoan-chips button:disabled { opacity: .5; cursor: default; }
 .xiaoan-msg { max-width: 92%; }
 .xiaoan-msg.is-user { align-self: flex-end; }
@@ -688,7 +688,7 @@ onBeforeUnmount(() => abortController?.abort())
 .xiaoan-msg-body :deep(.chat-h) { margin: .8rem 0 .4rem; font-size: 1rem; }
 .xiaoan-msg-body :deep(.chat-list) { margin: 0 0 .55rem; padding-left: 1.3rem; }
 .xiaoan-msg-body :deep(.chat-quote) {
-  border-left: 3px solid var(--copper, #b08d57); margin: 0 0 .55rem;
+  border-left: 3px solid var(--accent-strong, #18181b); margin: 0 0 .55rem;
   padding-left: .8rem; color: var(--workbench-text-muted, #52525b);
 }
 .xiaoan-msg-body :deep(.chat-code) {
@@ -709,7 +709,7 @@ onBeforeUnmount(() => abortController?.abort())
 .xiaoan-cards { display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem; }
 .xiaoan-card {
   border: 1px solid var(--workbench-border, rgba(24,24,27,.14));
-  border-left: 3px solid var(--copper, #b08d57);
+  border-left: 3px solid var(--accent-strong, #18181b);
   border-radius: .8rem; padding: .7rem .85rem;
   background: var(--workbench-surface-muted, rgba(24,24,27,.03));
 }
@@ -718,7 +718,7 @@ onBeforeUnmount(() => abortController?.abort())
 .xiaoan-card.proposal { border-left-color: #d97706; }
 .xiaoan-card-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .88rem; }
 .xiaoan-card-badge {
-  font-size: .7rem; font-weight: 700; color: var(--copper, #b08d57);
+  font-size: .7rem; font-weight: 700; color: var(--accent-strong, #18181b);
   border: 1px solid currentColor; border-radius: 999px; padding: .05rem .5rem;
 }
 .xiaoan-card-tier { font-size: .72rem; color: var(--workbench-text-muted, #71717a); }
@@ -744,7 +744,7 @@ onBeforeUnmount(() => abortController?.abort())
 .xiaoan-typing { display: inline-flex; gap: .3rem; padding: .4rem 0; }
 .xiaoan-typing i {
   width: .45rem; height: .45rem; border-radius: 50%;
-  background: var(--copper, #b08d57); animation: xiaoan-breathe 1.2s infinite ease-in-out;
+  background: var(--accent-strong, #18181b); animation: xiaoan-breathe 1.2s infinite ease-in-out;
 }
 .xiaoan-typing i:nth-child(2) { animation-delay: .15s; }
 .xiaoan-typing i:nth-child(3) { animation-delay: .3s; }
@@ -770,7 +770,7 @@ onBeforeUnmount(() => abortController?.abort())
   padding: .65rem .8rem; font-size: .93rem; line-height: 1.55; outline: none; box-sizing: border-box;
   max-height: 140px; font-family: inherit;
 }
-.xiaoan-input-row textarea:focus { border-color: var(--copper, #b08d57); }
+.xiaoan-input-row textarea:focus { border-color: var(--accent-strong, #18181b); }
 .xiaoan-send {
   flex: none; border: 0; border-radius: 999px; padding: .6rem 1.1rem;
   background: var(--ink, #18181b); color: var(--paper, #fff);

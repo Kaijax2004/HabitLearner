@@ -6,9 +6,13 @@ shadcn/ui + tweakcn (semantic tokens), Leonardo + chroma.js (contrast
 targets), Open Props (scales), Lucide (icons), Magic UI (motion restraint).
 
 ## Identity
-Warm paper workbench, not a SaaS dashboard. Page `#f7f6f3`, ink `#18181b`,
-one accent: warm bronze `#7a5f3d` (light) / `#c9a877` (dark). No second
-brand hue. Blue/purple gradients are banned.
+Neutral black/white/gray workbench (mobile-aligned, 2026-12-23 去铜色),
+not a SaaS dashboard. Page `#f4f4f5`, ink `#18181b`, one accent:
+near-black `#18181b` (light) / near-white `#fafafa` (dark), soft gray
+`#52525b` / `#a1a1aa`, soft gray fill `#f4f4f5`. Hierarchy from gray
+scale, weight and borders. No warm/brand hue; semantic status colors
+(success/warning/error) and user-picked colors are exempt.
+Blue/purple gradients are banned.
 
 ## Tokens (src/styles/main.css :root, HSL channels)
 Use semantic names, never raw palette in new code:
@@ -18,14 +22,15 @@ Tailwind: `bg-background text-foreground bg-card text-muted-foreground
 border-border ring-ring`. Legacy `--workbench-*` vars alias the same values.
 Radius: `--radius .75rem`; panels 1rem, controls 12px, pills only for
 primary actions/chips. Spacing `--size-1..7` (4px base). Shadows
-`--shadow-1..3`, warm-tinted `rgb(41 37 32)`, never pure-black drop shadows.
+`--shadow-1..3`, zinc-tinted `rgb(24 24 27)`.
 Motion: `--duration-fast 150ms`, `--duration-normal 240ms`,
 `--ease-out cubic-bezier(.16,1,.3,1)`. Respect prefers-reduced-motion.
 
 ## Contrast (WCAG AA, verified)
 Body text >= 4.5:1, large text/icons >= 3:1.
-muted-foreground `#5c5952` = 6.46:1 on page; accent 5.50:1;
-dark muted `#b8b4ac` 9.21:1; dark accent 8.48:1.
+accent `#18181b` on page `#f4f4f5` = 16.1:1; dark accent `#fafafa`
+on `#09090b` = 19.1:1; accent-foreground flips with mode
+(`--workbench-accent-foreground`) so accent-filled controls stay legible.
 Status: success-600 `#15803d`, warning-600 `#b45309`, error-600 `#dc2626`
 (all >= 4.5:1 on white). Status must never be gray-only or color-only:
 pair with icon + text. Placeholder is zinc-500, not zinc-400.

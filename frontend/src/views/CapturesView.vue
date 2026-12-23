@@ -1143,8 +1143,8 @@ onMounted(async () => {
     flex-direction: column;
   }
 }
-.voice-wave{display:flex;align-items:center;gap:3px;height:56px;padding:6px 12px;margin-bottom:8px;border-radius:var(--radius-md);background:rgba(120,113,100,.10)}
+.voice-wave{display:flex;align-items:center;gap:3px;height:56px;padding:6px 12px;margin-bottom:8px;border-radius:var(--radius-md);background:rgba(113,113,122,.10)}
 .voice-wave i{width:4px;border-radius:2px;background:#e5484d;opacity:.92;transition:height .07s linear}
 .voice-wave span{margin-left:8px;font-size:12px;opacity:.65;white-space:nowrap}
-.capture-voice-button{padding:10px;border-radius:var(--radius-md);border:1px dashed rgba(120,113,100,.5);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px}
+.capture-voice-button{padding:10px;border-radius:var(--radius-md);border:1px dashed rgba(113,113,122,.5);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px}
 </style>

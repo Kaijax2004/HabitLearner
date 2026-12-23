@@ -184,23 +184,23 @@ const enablePush = async () => {
 </script>
 
 <style scoped>
-.oa-panel{margin-top:20px;padding:20px;border-radius:var(--radius-lg);border:1px solid rgba(120,113,100,.25)}
+.oa-panel{margin-top:20px;padding:20px;border-radius:var(--radius-lg);border:1px solid rgba(113,113,122,.25)}
 .oa-panel h3{margin:0 0 6px;font-size:17px}
 .oa-panel p{font-size:13px;opacity:.72;line-height:1.6}
 .oa-panel code{font-size:12px;word-break:break-all}
-.oa-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(120,113,100,.18);font-size:14px}
+.oa-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(113,113,122,.18);font-size:14px}
 .oa-grow{flex:1;min-width:0}
 .oa-grow small{display:block;opacity:.55;font-size:12px;margin-top:2px}
-.oa-panel button{padding:7px 14px;border-radius:999px;border:1px solid rgba(120,113,100,.4);background:transparent;color:inherit;cursor:pointer;font-size:13px}
+.oa-panel button{padding:7px 14px;border-radius:999px;border:1px solid rgba(113,113,122,.4);background:transparent;color:inherit;cursor:pointer;font-size:13px}
 .oa-ghost{opacity:.75}
 .oa-create{display:flex;gap:10px;margin:14px 0}
 .oa-steps{font-size:13px;line-height:1.8;opacity:.8;padding-left:18px}
-.oa-create select{padding:10px;border-radius:var(--radius-md);border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;font-size:14px}
+.oa-create select{padding:10px;border-radius:var(--radius-md);border:1px solid rgba(113,113,122,.35);background:transparent;color:inherit;font-size:14px}
 .oa-fresh code{display:block;margin:8px 0;white-space:pre-wrap}
 .oa-audit{margin-top:18px}
-.oa-create input{flex:1;padding:10px 12px;border-radius:var(--radius-md);border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;font-size:14px}
+.oa-create input{flex:1;padding:10px 12px;border-radius:var(--radius-md);border:1px solid rgba(113,113,122,.35);background:transparent;color:inherit;font-size:14px}
 .oa-fresh{padding:12px;border-radius:var(--radius-md);background:rgba(180,140,60,.14)}
 .oa-hint{opacity:.6}
-.oa-push{margin-top:18px;padding-top:14px;border-top:1px solid rgba(120,113,100,.18)}
+.oa-push{margin-top:18px;padding-top:14px;border-top:1px solid rgba(113,113,122,.18)}
 .oa-push h4,.oa-proposals h4{margin:0 0 6px;font-size:14px}
 </style>

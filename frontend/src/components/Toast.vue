@@ -29,7 +29,7 @@
           <AppIcon v-if="type === 'success'" name="check" :size="16" class="text-white" />
           <AppIcon v-else-if="type === 'error'" name="x" :size="16" class="text-white" />
           <AppIcon v-else-if="type === 'warning'" name="warning" :size="16" class="text-white" />
-          <AppIcon v-else name="info" :size="16" class="text-white" />
+          <AppIcon v-else name="info" :size="16" class="text-[var(--workbench-accent-foreground,#ffffff)]" />
         </div>
 
         <div class="flex-1 min-w-0">

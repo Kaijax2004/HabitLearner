@@ -37,8 +37,8 @@ function draw(now) {
   if (!ctx || !width || !height) return
   const t = reduced ? 0 : now / 1000
   const dark = isDark()
-  const dotBase = dark ? '201,168,119' : '122,95,61'
-  const inkBase = dark ? '250,247,241' : '24,24,27'
+  const dotBase = dark ? '250,250,250' : '24,24,27'
+  const inkBase = dark ? '250,250,250' : '24,24,27'
   ctx.clearRect(0, 0, width, height)
 
   // 时间点阵：极淡网格，一道慢波逐个点亮，像打卡被点亮

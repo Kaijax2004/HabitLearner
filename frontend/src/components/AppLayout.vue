@@ -1140,7 +1140,7 @@ export default {
   outline: 2px solid rgb(var(--workbench-accent-rgb) / 0.55);
   outline-offset: 2px;
 }
-.global-search-trigger{padding:6px 12px;border-radius:999px;border:1px solid rgba(120,113,100,.35);background:transparent;color:inherit;font-size:13px;cursor:pointer}
+.global-search-trigger{padding:6px 12px;border-radius:999px;border:1px solid rgba(113,113,122,.35);background:transparent;color:inherit;font-size:13px;cursor:pointer}
 .sync-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.75}
 .sync-status i{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
 .sync-status.offline i{background:#f59e0b}

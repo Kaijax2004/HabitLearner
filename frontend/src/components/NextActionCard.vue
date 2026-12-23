@@ -50,8 +50,8 @@ const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
 <style scoped>
 .next-action { display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  flex-wrap: wrap; border: 1px solid rgb(var(--workbench-accent-rgb, 122 95 61) / .35);
-  background: rgb(var(--workbench-accent-rgb, 122 95 61) / .08);
+  flex-wrap: wrap; border: 1px solid rgb(var(--workbench-accent-rgb, 24 24 27) / .35);
+  background: rgb(var(--workbench-accent-rgb, 24 24 27) / .08);
   border-radius: var(--radius-lg); padding: 14px 16px; color: var(--workbench-text, inherit); }
 .next-action-copy { min-width: 0; display: grid; gap: 2px; }
 .next-action-eyebrow { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .14em;

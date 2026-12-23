@@ -44,7 +44,7 @@ const headline = computed(() => pendingCount.value ? `还有 ${pendingCount.valu
 </script>
 
 <style scoped>
-.battle-board{border:1px solid var(--border,#e5ded2);border-radius:var(--radius-lg);padding:20px;margin:16px 0;background:var(--card,#fffdf8);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.battle-board{border:1px solid var(--border,#e4e4e7);border-radius:var(--radius-lg);padding:20px;margin:16px 0;background:var(--card,#ffffff);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .battle-board:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .bb-focus-tile{border-color:var(--ink) !important}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -52,7 +52,7 @@ header p{margin:0;font-size:12px;letter-spacing:.18em;opacity:.65}
 h2{margin:4px 0 0;font-size:22px}
 .bb-focus{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:var(--white);font-weight:700;cursor:pointer}
 .bb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:10px;margin:16px 0}
-.bb-grid>*{display:grid;gap:2px;text-align:left;padding:14px;border-radius:var(--radius-md);border:1px solid var(--border,#e5ded2);background:transparent;color:inherit;font:inherit}
+.bb-grid>*{display:grid;gap:2px;text-align:left;padding:14px;border-radius:var(--radius-md);border:1px solid var(--border,#e4e4e7);background:transparent;color:inherit;font:inherit}
 .bb-grid button{cursor:pointer}.bb-grid strong{font-size:20px}.bb-grid span{font-size:12px;opacity:.65}
 .bb-blocks{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .bb-blocks li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}

@@ -100,18 +100,18 @@ export default {
         'body': ['14px', { lineHeight: '1.7' }]
       },
       boxShadow: {
-        'xs': '0 1px 2px rgba(41, 37, 32, 0.05)',
-        'sm': '0 1px 2px rgba(41, 37, 32, 0.05), 0 1px 3px rgba(41, 37, 32, 0.04)',
-        'md': '0 2px 4px rgba(41, 37, 32, 0.05), 0 4px 12px rgba(41, 37, 32, 0.06)',
-        'lg': '0 4px 8px rgba(41, 37, 32, 0.05), 0 12px 24px rgba(41, 37, 32, 0.08)',
-        'xl': '0 8px 16px rgba(41, 37, 32, 0.06), 0 16px 32px rgba(41, 37, 32, 0.09)',
-        '2xl': '0 12px 24px rgba(41, 37, 32, 0.08), 0 24px 48px rgba(41, 37, 32, 0.10)',
-        'apple': '0 1px 3px 0 rgba(41, 37, 32, 0.08), 0 1px 2px 0 rgba(41, 37, 32, 0.04)',
-        'apple-md': '0 4px 6px -1px rgba(41, 37, 32, 0.08), 0 2px 4px -1px rgba(41, 37, 32, 0.05)',
-        'apple-lg': '0 4px 8px rgba(41, 37, 32, 0.05), 0 12px 24px rgba(41, 37, 32, 0.08)',
-        'apple-xl': '0 8px 16px rgba(41, 37, 32, 0.06), 0 16px 32px rgba(41, 37, 32, 0.09)',
-        'apple-inner': 'inset 0 2px 4px 0 rgba(41, 37, 32, 0.06)',
-        'apple-glow': '0 0 0 1px rgba(41, 37, 32, 0.08), 0 4px 6px -1px rgba(41, 37, 32, 0.08)'
+        'xs': '0 1px 2px rgba(24, 24, 27, 0.05)',
+        'sm': '0 1px 2px rgba(24, 24, 27, 0.05), 0 1px 3px rgba(24, 24, 27, 0.04)',
+        'md': '0 2px 4px rgba(24, 24, 27, 0.05), 0 4px 12px rgba(24, 24, 27, 0.06)',
+        'lg': '0 4px 8px rgba(24, 24, 27, 0.05), 0 12px 24px rgba(24, 24, 27, 0.08)',
+        'xl': '0 8px 16px rgba(24, 24, 27, 0.06), 0 16px 32px rgba(24, 24, 27, 0.09)',
+        '2xl': '0 12px 24px rgba(24, 24, 27, 0.08), 0 24px 48px rgba(24, 24, 27, 0.10)',
+        'apple': '0 1px 3px 0 rgba(24, 24, 27, 0.08), 0 1px 2px 0 rgba(24, 24, 27, 0.04)',
+        'apple-md': '0 4px 6px -1px rgba(24, 24, 27, 0.08), 0 2px 4px -1px rgba(24, 24, 27, 0.05)',
+        'apple-lg': '0 4px 8px rgba(24, 24, 27, 0.05), 0 12px 24px rgba(24, 24, 27, 0.08)',
+        'apple-xl': '0 8px 16px rgba(24, 24, 27, 0.06), 0 16px 32px rgba(24, 24, 27, 0.09)',
+        'apple-inner': 'inset 0 2px 4px 0 rgba(24, 24, 27, 0.06)',
+        'apple-glow': '0 0 0 1px rgba(24, 24, 27, 0.08), 0 4px 6px -1px rgba(24, 24, 27, 0.08)'
       },
       backdropBlur: {
         'apple': '10px',

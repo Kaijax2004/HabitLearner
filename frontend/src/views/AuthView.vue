@@ -1156,7 +1156,7 @@ onBeforeUnmount(() => {
     radial-gradient(circle at top left, rgba(217, 205, 189, 0.3), transparent 26%),
     radial-gradient(circle at 50% -8%, rgba(255, 255, 255, 0.68), transparent 32%),
     radial-gradient(circle at bottom right, rgba(226, 216, 202, 0.22), transparent 28%),
-    linear-gradient(135deg, var(--paper-warm) 0%, #e4e4e7 46%, var(--paper) 100%);
+    linear-gradient(135deg, var(--paper-soft) 0%, #e4e4e7 46%, var(--paper) 100%);
   font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   color: var(--ink);
 }
@@ -1437,7 +1437,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-xl);
   background:
     linear-gradient(120deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.24)),
-    radial-gradient(circle at 12% 18%, rgba(216, 197, 161, 0.18), transparent 42%);
+    radial-gradient(circle at 12% 18%, rgba(161, 161, 170, 0.18), transparent 42%);
   box-shadow:
     0 28px 60px rgba(24, 24, 27, 0.075),
     inset 0 1px 0 rgba(255, 255, 255, 0.72);
@@ -1456,7 +1456,7 @@ onBeforeUnmount(() => {
   border-color: rgba(255, 255, 255, 0.08);
   background:
     linear-gradient(120deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025)),
-    radial-gradient(circle at 14% 18%, rgba(216, 197, 161, 0.1), transparent 42%),
+    radial-gradient(circle at 14% 18%, rgba(161, 161, 170, 0.1), transparent 42%),
     rgba(16, 16, 18, 0.62);
   box-shadow:
     0 24px 54px rgba(0, 0, 0, 0.26),
@@ -1692,7 +1692,7 @@ onBeforeUnmount(() => {
 .auth-orbit-figure__path {
   inset: 2.45rem;
   border-width: 1px;
-  border-color: rgba(216, 197, 161, 0.62);
+  border-color: rgba(161, 161, 170, 0.62);
   border-right-color: transparent;
   border-top-color: transparent;
   transform: rotate(-18deg);
@@ -1705,7 +1705,7 @@ onBeforeUnmount(() => {
 }
 
 .dark .auth-orbit-figure__path {
-  border-color: rgba(216, 197, 161, 0.5);
+  border-color: rgba(161, 161, 170, 0.5);
   border-right-color: transparent;
   border-top-color: transparent;
 }
@@ -1719,9 +1719,9 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background:
     radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.5), transparent 42%),
-    #d8c5a1;
+    #d4d4d8;
   box-shadow:
-    0 0 0 0.72rem rgba(216, 197, 161, 0.12),
+    0 0 0 0.72rem rgba(161, 161, 170, 0.12),
     0 18px 32px rgba(24, 24, 27, 0.12);
 }
 
@@ -1760,7 +1760,7 @@ onBeforeUnmount(() => {
   height: 0.25rem;
   margin-bottom: 1.65rem;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(24, 24, 27, 0.18), rgba(216, 197, 161, 0.72));
+  background: linear-gradient(90deg, rgba(24, 24, 27, 0.18), rgba(161, 161, 170, 0.72));
 }
 
 .auth-form-shell h2 {
@@ -2605,14 +2605,14 @@ onBeforeUnmount(() => {
 
 /* ===== Sharkode 标杆改版（视觉层覆盖，auth 逻辑不变） ===== */
 .auth-page {
-  --a-bg: var(--paper-warm); --a-ink: var(--ink); --a-muted: var(--ink-soft);
-  --a-line: rgba(24,24,27,.12); --a-gold: var(--copper); --a-card: rgba(255,255,255,.9);
+  --a-bg: var(--paper-soft); --a-ink: var(--ink); --a-muted: var(--ink-soft);
+  --a-line: rgba(24,24,27,.12); --a-accent: var(--accent-strong); --a-card: rgba(255,255,255,.9);
   background: var(--a-bg);
   color: var(--a-ink);
 }
 .dark .auth-page {
   --a-bg: #0c0c0e; --a-ink: var(--paper-white); --a-muted: #a1a1aa;
-  --a-line: rgba(255,255,255,.14); --a-gold: var(--copper-light); --a-card: rgba(255,255,255,.05);
+  --a-line: rgba(255,255,255,.14); --a-accent: var(--accent-on-dark); --a-card: rgba(255,255,255,.05);
   background: var(--a-bg);
   color: var(--a-ink);
 }
@@ -2659,7 +2659,7 @@ onBeforeUnmount(() => {
   background: var(--a-card);
   box-shadow: var(--shadow-3);
 }
-.auth-goal-label { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .18em; color: var(--a-gold); }
+.auth-goal-label { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .18em; color: var(--a-accent); }
 .auth-goal-text {
   margin: 8px 0 0;
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
@@ -2678,7 +2678,7 @@ onBeforeUnmount(() => {
 }
 .auth-feature-index {
   font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 12px; letter-spacing: .14em; color: var(--a-gold);
+  font-size: 12px; letter-spacing: .14em; color: var(--a-accent);
 }
 .auth-feature-card h2 {
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
@@ -2732,7 +2732,7 @@ onBeforeUnmount(() => {
   color: var(--a-ink);
 }
 .auth-mode-option:focus-visible, .auth-method-tab:focus-visible {
-  outline: 2px solid var(--a-gold); outline-offset: 2px;
+  outline: 2px solid var(--a-accent); outline-offset: 2px;
 }
 .field-label { font-size: 12px; letter-spacing: .14em; color: var(--a-muted); }
 .auth-input {
@@ -2745,11 +2745,11 @@ onBeforeUnmount(() => {
   color: var(--a-ink);
   box-shadow: none;
 }
-.auth-input::placeholder { color: #6b665c; }
+.auth-input::placeholder { color: #71717a; }
 .dark .auth-input::placeholder { color: #8f8a80; }
 .auth-input:focus {
-  border-color: var(--a-gold);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--a-gold) 35%, transparent);
+  border-color: var(--a-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--a-accent) 35%, transparent);
   background: var(--a-card);
 }
 .primary-button {
@@ -2769,7 +2769,7 @@ onBeforeUnmount(() => {
   font-size: 15px; font-weight: 600;
 }
 .primary-button:focus-visible, .secondary-button:focus-visible {
-  outline: 2px solid var(--a-gold); outline-offset: 2px;
+  outline: 2px solid var(--a-accent); outline-offset: 2px;
 }
 .auth-social-section { margin-top: 26px; }
 .auth-social-button {
@@ -2778,8 +2778,8 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--a-card) 92%, transparent);
   box-shadow: none; color: var(--a-ink);
 }
-.auth-social-button:hover:not(:disabled) { transform: none; border-color: var(--a-gold); }
-.auth-social-button:focus-visible { outline: 2px solid var(--a-gold); outline-offset: 2px; }
+.auth-social-button:hover:not(:disabled) { transform: none; border-color: var(--a-accent); }
+.auth-social-button:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
 .auth-footer-switch { display: none; }
 .wx-qr-card {
   border: 1px solid var(--a-line);
@@ -2858,7 +2858,7 @@ onBeforeUnmount(() => {
 .auth-logo-ring { position: absolute; inset: -9px; pointer-events: none; }
 .auth-logo-ring i {
   position: absolute; top: 50%; left: 50%; width: 3.5px; height: 3.5px; border-radius: 999px;
-  background: var(--a-gold);
+  background: var(--a-accent);
   transform: rotate(calc(var(--i) * 30deg)) translateY(-27px);
   opacity: .25;
   animation: auth-ring-pulse 2.6s ease-in-out infinite;
@@ -2890,7 +2890,7 @@ onBeforeUnmount(() => {
   transition: transform 220ms var(--ease-out), border-color 220ms ease, box-shadow 220ms ease, background 220ms ease;
 }
 .auth-input:focus { transform: translateY(-2px); }
-.auth-auth-form > div:focus-within .field-label { color: var(--a-gold); }
+.auth-auth-form > div:focus-within .field-label { color: var(--a-accent); }
 .field-label { transition: color 220ms ease; }
 @keyframes auth-social-pop {
   from { opacity: 0; transform: translateY(12px) scale(.92); }

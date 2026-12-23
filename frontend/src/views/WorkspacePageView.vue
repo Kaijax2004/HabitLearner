@@ -590,13 +590,13 @@ onMounted(loadPage)
 }
 .record-toolbar button:hover { color: var(--workbench-text); }
 .record-toolbar .record-xiaoan-btn {
-  margin-left: auto; border: 1px solid var(--copper, #b08d57); color: var(--copper, #b08d57);
+  margin-left: auto; border: 1px solid var(--accent-strong, #18181b); color: var(--accent-strong, #18181b);
   border-radius: 999px; padding: 0.32rem 0.9rem; font-weight: 700;
 }
 .record-xiaoan-btn{display:inline-flex;align-items:center;gap:.45rem}
-.xiaoan-entry-avatar{width:1.55rem;height:1.55rem;border-radius:50%;object-fit:cover;border:1.5px solid var(--copper,#b08d57);background:#050914}
+.xiaoan-entry-avatar{width:1.55rem;height:1.55rem;border-radius:50%;object-fit:cover;border:1.5px solid var(--accent-strong,#18181b);background:#050914}
 .workspace-page-block.xiaoan-highlight {
-  background: color-mix(in srgb, var(--copper, #b08d57) 14%, transparent);
+  background: color-mix(in srgb, var(--accent-strong, #18181b) 14%, transparent);
   border-radius: var(--radius-md);
   transition: background 0.4s ease;
 }

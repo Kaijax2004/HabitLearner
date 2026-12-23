@@ -656,7 +656,7 @@ watch(timeLeft, (newTime) => {
 
 .control-btn--primary {
   background: var(--workbench-accent);
-  color: white;
+  color: var(--workbench-accent-foreground, #ffffff);
   box-shadow: var(--shadow-2);
 }
 

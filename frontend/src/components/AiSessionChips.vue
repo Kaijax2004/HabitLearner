@@ -52,7 +52,7 @@ const store = useWorkspaceAiStore()
   color: var(--paper, #ffffff);
 }
 .ai-session-chip:focus-visible {
-  outline: 2px solid var(--copper, #b08d57);
+  outline: 2px solid var(--accent-strong, #18181b);
   outline-offset: 2px;
 }
 :global(.dark) .ai-session-chip {

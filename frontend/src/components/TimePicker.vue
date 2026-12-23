@@ -665,7 +665,7 @@ onUnmounted(() => {
 
 .time-item--light.time-item--selected {
   background: var(--workbench-accent);
-  color: white;
+  color: var(--workbench-accent-foreground, #ffffff);
   font-weight: 600;
   box-shadow: var(--shadow-2);
 }
@@ -681,7 +681,7 @@ onUnmounted(() => {
 
 .time-item--dark.time-item--selected {
   background: var(--workbench-accent);
-  color: white;
+  color: var(--workbench-accent-foreground, #ffffff);
   font-weight: 600;
   box-shadow: var(--shadow-2);
 }
@@ -766,7 +766,7 @@ onUnmounted(() => {
 
 .time-picker-btn--primary {
   background: var(--workbench-accent);
-  color: white;
+  color: var(--workbench-accent-foreground, #ffffff);
   box-shadow: var(--shadow-2);
 }
 

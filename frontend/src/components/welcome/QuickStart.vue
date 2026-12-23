@@ -73,7 +73,7 @@ const open = ref(false)
 .qs-num {
   display: block;
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
-  font-size: 44px; line-height: 1; color: var(--w-gold, var(--copper));
+  font-size: 44px; line-height: 1; color: var(--w-accent, var(--accent-strong));
 }
 .qs-steps h3 {
   margin: 16px 0 10px; font-size: 21px; letter-spacing: -.01em;
@@ -86,9 +86,9 @@ const open = ref(false)
   border: 0; background: transparent; cursor: pointer; font: inherit;
   font-size: 14px; font-weight: 700; color: var(--w-ink, var(--ink));
   text-decoration: underline; text-underline-offset: 5px;
-  text-decoration-color: rgba(122,95,61,.5);
+  text-decoration-color: color-mix(in srgb, var(--w-accent, var(--accent-strong)) 50%, transparent);
 }
-.qs-toggle:focus-visible { outline: 2px solid var(--w-focus, var(--copper)); outline-offset: 2px; }
+.qs-toggle:focus-visible { outline: 2px solid var(--w-focus, var(--accent-strong)); outline-offset: 2px; }
 .qs-chevron { display: inline-block; transition: transform var(--motion-base) var(--ease-out); }
 .qs-chevron.open { transform: rotate(180deg); }
 .qs-collapse {
@@ -129,7 +129,7 @@ const open = ref(false)
 }
 .qs-btn:hover { opacity: .92; }
 .qs-btn:active { transform: scale(.98); }
-.qs-btn:focus-visible { outline: 2px solid var(--w-focus, var(--copper)); outline-offset: 2px; }
+.qs-btn:focus-visible { outline: 2px solid var(--w-focus, var(--accent-strong)); outline-offset: 2px; }
 .qs-btn-dark { background: var(--w-dark, var(--ink)); color: var(--w-on-dark, var(--paper)); border-color: transparent; }
 .qs-btn-ghost { background: transparent; color: var(--w-ink, var(--ink)); }
 

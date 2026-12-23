@@ -164,9 +164,9 @@ const draft = reactive({ ...themeStore.appearance })
 const previewItems = ['写完脚本第一版', '整理热点来源', '晚上做 3 分钟复盘']
 const brandPresets = [
   {
-    name: 'Warm Desk',
-    description: '温润纸感，适合长期写作。',
-    accentColor: '#8f7350',
+    name: 'Mono Desk',
+    description: '黑白灰，适合长期写作。',
+    accentColor: '#18181b',
     surfaceOpacity: 92,
     radiusScale: 100,
     backgroundBlur: 10,

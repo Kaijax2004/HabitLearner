@@ -513,7 +513,7 @@ onBeforeUnmount(() => clearInterval(loadingTimer))
 
 <style scoped>
 .onboarding {
---ob-bg: var(--paper-warm); --ob-ink: var(--ink); --ob-muted: var(--ink-soft); --ob-line: rgba(24,24,27,.14);
+--ob-bg: var(--paper-soft); --ob-ink: var(--ink); --ob-muted: var(--ink-soft); --ob-line: rgba(24,24,27,.14);
 --ob-card: rgba(255,255,255,.72); --ob-dark: var(--ink); --ob-on-dark: var(--paper);
 min-height: 100vh; background: var(--ob-bg); color: var(--ob-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -534,7 +534,7 @@ font-size: 15px; font-weight: 600; cursor: pointer;}
 .ob-main { max-width: 760px; margin: 0 auto; padding: clamp(32px, 6vw, 64px) clamp(20px, 5vw, 40px) 72px;}
 .ob-progress { list-style: none; display: flex; gap: 8px; margin: 0 0 12px; padding: 0;}
 .ob-progress li { flex: 1; height: 5px; border-radius: 999px; background: var(--ob-line);}
-.ob-progress li.active { background: #d8c5a1;}
+.ob-progress li.active { background: var(--ob-dark);}
 .ob-step-label { font-size: 13px; letter-spacing:.12em; color: var(--ob-muted); margin: 0 0 28px;}
 .ob-main h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 16px;
 font-family: "Iowan Old Style", "Noto Serif SC", "Songti SC", serif;}
@@ -546,7 +546,7 @@ border: 1px solid var(--ob-line); background: var(--ob-card); color: var(--ob-in
 .ob-field { display: grid; gap: 8px; font-size: 14px; font-weight: 600; margin-bottom: 24px;}
 .ob-field input { min-height: 52px; padding: 13px 18px; border-radius: var(--radius-lg); border: 1px solid var(--ob-line);
 background: var(--ob-card); color: var(--ob-ink); font-size: 16px;}
-.ob-field input:focus { outline: 2px solid #d8c5a1; outline-offset: 2px;}
+.ob-field input:focus { outline: 2px solid var(--ob-ink); outline-offset: 2px;}
 .ob-field-label { font-size: 14px; font-weight: 600; margin: 0 0 12px;}
 .ob-options { display: grid; gap: 12px;}
 .ob-option { display: grid; gap: 5px; text-align: left; padding: 18px 20px; border-radius: var(--radius-lg); cursor: pointer;
@@ -606,10 +606,10 @@ animation: ob-pulse 1.4s ease-in-out infinite;}
 border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 14px; margin: 0 0 18px;}
 .ob-celebrate { position: relative; height: 0;}
 .ob-celebrate span { position: absolute; left: calc(var(--i) * 6.5%); top: -6px; width: 8px; height: 8px;
-border-radius: 2px; background: #d8c5a1; opacity: 0; animation: ob-pop 1.1s ease-out forwards;
+border-radius: 2px; background: var(--ob-dark); opacity: 0; animation: ob-pop 1.1s ease-out forwards;
 animation-delay: calc(var(--i) * 45ms);}
 .ob-celebrate span:nth-child(3n) { background: #2e7d50; border-radius: 999px;}
-.ob-celebrate span:nth-child(4n) { background: #b26a00;}
+.ob-celebrate span:nth-child(4n) { background: #a1a1aa;}
 @keyframes ob-pop { 0% { opacity: 0; transform: translateY(0) rotate(0);} 25% { opacity: 1;} 100% { opacity: 0; transform: translateY(46px) rotate(220deg);}}
 .ob-next-cards { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 12px;}
 .ob-next-cards li { display: flex; gap: 14px; align-items: center; border: 1px solid var(--ob-line);

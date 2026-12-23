@@ -186,20 +186,20 @@ try {
 const ctx = canvas.getContext('2d')
 const W = canvas.width
 const H = canvas.height
-ctx.fillStyle = '#f7f2ea'
+ctx.fillStyle = '#f4f4f5'
 ctx.fillRect(0, 0, W, H)
 ctx.fillStyle = '#18181b'
 ctx.fillRect(0, 0, W, 14)
-ctx.fillStyle = '#d8c5a1'
+ctx.fillStyle = '#d4d4d8'
 ctx.beginPath(); ctx.arc(W - 150, 190, 110, 0, Math.PI * 2); ctx.fill()
 
-ctx.fillStyle = '#5f5a52'
+ctx.fillStyle = '#52525b'
 ctx.font = '600 34px "PingFang SC", "Microsoft YaHei", sans-serif'
 ctx.fillText('习知 · HabitLearner', 90, 130)
 ctx.fillStyle = '#18181b'
 ctx.font = '700 84px "Noto Serif SC", "Songti SC", serif'
 ctx.fillText('我的成长周报', 90, 240)
-ctx.fillStyle = '#5f5a52'
+ctx.fillStyle = '#52525b'
 ctx.font = '400 36px "PingFang SC", "Microsoft YaHei", sans-serif'
 ctx.fillText(rangeLabel.value, 90, 310)
 
@@ -212,7 +212,7 @@ ctx.beginPath(); ctx.roundRect(x, y, cellW, 180, 28); ctx.fill()
 ctx.fillStyle = '#18181b'
 ctx.font = '800 58px "PingFang SC", "Microsoft YaHei", sans-serif'
 ctx.fillText(stat.value, x + 36, y + 82)
-ctx.fillStyle = '#5f5a52'
+ctx.fillStyle = '#52525b'
 ctx.font = '400 34px "PingFang SC", "Microsoft YaHei", sans-serif'
 ctx.fillText(stat.label, x + 36, y + 138)
 })
@@ -224,7 +224,7 @@ ctx.font = '600 40px "PingFang SC", "Microsoft YaHei", sans-serif'
 ctx.fillText(`本周最稳：${topHabit.value}`.slice(0, 24), 90, y)
 y += 76
 }
-ctx.fillStyle = '#5f5a52'
+ctx.fillStyle = '#52525b'
 ctx.font = '400 38px "Noto Serif SC", "Songti SC", serif'
 ctx.fillText('计划崩了，也能被捞回来。', 90, Math.min(y + 20, H - 80))
 
@@ -250,7 +250,7 @@ defineExpose({ load})
 <style scoped>
 .weekly-card-wrap { display: grid; gap: 16px; max-width: 560px;}
 .weekly-card { border-radius: var(--radius-xl); padding: 30px; color: var(--ink);
-background: linear-gradient(150deg, #fbf7ef, #f1e8d8); border: 1px solid rgba(24,24,27,.12);
+background: linear-gradient(150deg, #fafafa, #e4e4e7); border: 1px solid rgba(24,24,27,.12);
 box-shadow: var(--shadow-3);}
 .weekly-card header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start;}
 .wc-brand { margin: 0; font-size: 12px; font-weight: 700; letter-spacing:.18em; color: var(--ink-soft);}

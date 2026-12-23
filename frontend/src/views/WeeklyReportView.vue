@@ -83,7 +83,7 @@ const onCardState = ({ empty, error }) => { showDemo.value = empty || error }
 
 <style scoped>
 .weekly-page {
---wp-bg: var(--paper-warm); --wp-ink: var(--ink); --wp-muted: var(--ink-soft); --wp-line: rgba(24,24,27,.14);
+--wp-bg: var(--paper-soft); --wp-ink: var(--ink); --wp-muted: var(--ink-soft); --wp-line: rgba(24,24,27,.14);
 min-height: 100vh; background: var(--wp-bg); color: var(--wp-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }

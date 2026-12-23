@@ -249,28 +249,28 @@ onUnmounted(() => recorder?.cancel())
 .voice-smart-row { display: flex; gap: 0.5rem; }
 .voice-smart-main {
   flex: 1; padding: 0.65rem 1rem; border-radius: var(--radius-md, 0.75rem);
-  border: 1px dashed rgba(120, 113, 100, 0.55); background: transparent;
+  border: 1px dashed rgba(113, 113, 122, 0.55); background: transparent;
   color: inherit; cursor: pointer; font-weight: 700;
 }
 .voice-smart-text {
   padding: 0.65rem 0.8rem; border-radius: var(--radius-md, 0.75rem);
-  border: 1px solid rgba(120, 113, 100, 0.35); background: transparent;
+  border: 1px solid rgba(113, 113, 122, 0.35); background: transparent;
   color: inherit; cursor: pointer; font-size: 0.8rem; opacity: 0.85;
 }
 .voice-smart-main:disabled, .voice-smart-text:disabled { opacity: 0.55; cursor: wait; }
 .voice-smart-wave {
   display: flex; align-items: center; gap: 3px; height: 56px;
   padding: 6px 12px; border-radius: var(--radius-md, 0.75rem);
-  background: rgba(120, 113, 100, 0.10);
+  background: rgba(113, 113, 122, 0.10);
 }
 .voice-smart-wave i { width: 4px; border-radius: 2px; background: #e5484d; opacity: 0.92; transition: height 0.07s linear; }
 .voice-smart-wave span { margin-left: 8px; font-size: 12px; opacity: 0.65; white-space: nowrap; }
 .voice-smart-stage { font-size: 0.75rem; opacity: 0.7; margin: 0; }
 .voice-smart-receipt {
-  border: 1px solid rgba(120, 113, 100, 0.35);
+  border: 1px solid rgba(113, 113, 122, 0.35);
   border-radius: var(--radius-md, 0.75rem);
   padding: 0.8rem 0.9rem; display: grid; gap: 0.45rem;
-  background: rgba(120, 113, 100, 0.06);
+  background: rgba(113, 113, 122, 0.06);
 }
 .voice-smart-receipt-title { margin: 0; font-weight: 700; font-size: 0.92rem; }
 .voice-smart-badge {
@@ -282,7 +282,7 @@ onUnmounted(() => recorder?.cancel())
 .voice-smart-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .voice-smart-actions button {
   padding: 0.4rem 0.85rem; border-radius: 9999px; cursor: pointer;
-  border: 1px solid rgba(120, 113, 100, 0.45); background: transparent;
+  border: 1px solid rgba(113, 113, 122, 0.45); background: transparent;
   color: inherit; font-size: 0.8rem; font-weight: 700;
 }
 .voice-smart-actions button.is-quiet { border-color: transparent; opacity: 0.7; font-weight: 500; }
@@ -291,7 +291,7 @@ onUnmounted(() => recorder?.cancel())
 .voice-smart-edit label { display: grid; gap: 0.25rem; font-size: 0.78rem; opacity: 0.95; }
 .voice-smart-edit input, .voice-smart-edit textarea {
   padding: 0.5rem 0.65rem; border-radius: 0.6rem;
-  border: 1px solid rgba(120, 113, 100, 0.4); background: transparent; color: inherit;
+  border: 1px solid rgba(113, 113, 122, 0.4); background: transparent; color: inherit;
   font-size: 0.88rem; width: 100%; box-sizing: border-box;
 }
 .voice-smart-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }

@@ -71,7 +71,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 
-const tones = ['ink', 'paper', 'bronze']
+const tones = ['ink', 'paper', 'gray']
 const bodies = [
   '目标加天数和每天分钟数，生成习惯、时间块、里程碑和复习卡，确认后直接排好未来 7 天。',
   '断更那天不堆红色数字。先把今天救成最小版保住节奏，其余顺延，不丢事。',
@@ -128,7 +128,7 @@ function toggle(i) {
   position: absolute;
   left: 18px; right: 18px; top: 34px;
   border-radius: var(--radius-md);
-  background: #fffdf8;
+  background: #ffffff;
   color: var(--ink);
   padding: 16px 18px 20px;
   box-shadow: var(--shadow-3);
@@ -138,14 +138,14 @@ function toggle(i) {
 .ac-card:nth-child(2) .ac-paper { transform: rotate(1.4deg) translateY(38px); }
 .ac-card.expanded .ac-paper { transform: rotate(0deg) translateY(-14px); }
 .ac-paper-title {
-  margin: 0 0 12px; font-size: 12px; letter-spacing: .12em; font-weight: 700; color: var(--copper);
+  margin: 0 0 12px; font-size: 12px; letter-spacing: .12em; font-weight: 700; color: var(--ink);
 }
 .ac-week { display: flex; gap: 5px; margin-bottom: 12px; }
 .ac-week span {
   flex: 1; text-align: center; font-size: 11px; padding: 5px 0;
   border-radius: var(--radius-sm); background: rgba(24,24,27,.06); color: var(--ink-soft);
 }
-.ac-week span.lit { background: rgba(122,95,61,.18); color: var(--copper); font-weight: 700; }
+.ac-week span.lit { background: rgba(24,24,27,.10); color: var(--ink); font-weight: 700; }
 .ac-paper-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ac-paper-rows li {
   display: flex; justify-content: space-between; gap: 10px;
@@ -169,9 +169,9 @@ function toggle(i) {
 }
 .ac-bars span {
   flex: 1; border-radius: var(--radius-sm) var(--radius-sm) 2px 2px;
-  background: rgba(122,95,61,.55);
+  background: rgba(24,24,27,.45);
 }
-.ac-bars span:last-child { background: var(--copper); }
+.ac-bars span:last-child { background: var(--ink); }
 
 .ac-panel {
   position: relative;
@@ -180,7 +180,7 @@ function toggle(i) {
   padding: 26px 26px 22px;
   min-height: 44px;
 }
-.ac-panel:focus-visible { outline: 2px solid var(--w-focus, var(--copper)); outline-offset: -2px; }
+.ac-panel:focus-visible { outline: 2px solid var(--w-focus, var(--accent-strong)); outline-offset: -2px; }
 .ac-tab {
   position: absolute; top: -1px; left: 26px;
   width: 64px; height: 10px;
@@ -188,11 +188,11 @@ function toggle(i) {
   background: rgba(24,24,27,.14);
 }
 .ac-card--ink .ac-panel { background: var(--ink); color: var(--paper); }
-.ac-card--ink .ac-tab { background: rgba(250,247,241,.22); }
+.ac-card--ink .ac-tab { background: rgba(250,250,250,.22); }
 .ac-card--paper .ac-panel { background: var(--w-card, rgba(255,255,255,.9)); color: var(--w-ink, var(--ink)); }
-.ac-card--bronze .ac-panel { background: #e6dbc7; color: #2b2113; }
-:global(.dark .ac-card--bronze .ac-panel) { background: #3a3122; color: #f3ead8; }
-:global(.dark .ac-card--ink .ac-panel) { background: #f2ede2; color: var(--ink); }
+.ac-card--gray .ac-panel { background: #e4e4e7; color: #18181b; }
+:global(.dark .ac-card--gray .ac-panel) { background: #27272a; color: #fafafa; }
+:global(.dark .ac-card--ink .ac-panel) { background: #f4f4f5; color: var(--ink); }
 :global(.dark .ac-card--ink .ac-tab) { background: rgba(24,24,27,.18); }
 .ac-index {
   display: block;

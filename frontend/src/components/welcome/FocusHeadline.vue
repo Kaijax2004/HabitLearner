@@ -68,10 +68,10 @@ onBeforeUnmount(stopCycle)
   transition: opacity var(--motion-slow) ease-in-out;
   pointer-events: none;
 }
-.fh-corner.tl { top: -0.04em; left: -0.02em; border-top: 2px solid var(--w-gold); border-left: 2px solid var(--w-gold); }
-.fh-corner.tr { top: -0.04em; right: -0.02em; border-top: 2px solid var(--w-gold); border-right: 2px solid var(--w-gold); }
-.fh-corner.bl { bottom: -0.04em; left: -0.02em; border-bottom: 2px solid var(--w-gold); border-left: 2px solid var(--w-gold); }
-.fh-corner.br { bottom: -0.04em; right: -0.02em; border-bottom: 2px solid var(--w-gold); border-right: 2px solid var(--w-gold); }
+.fh-corner.tl { top: -0.04em; left: -0.02em; border-top: 2px solid var(--w-accent); border-left: 2px solid var(--w-accent); }
+.fh-corner.tr { top: -0.04em; right: -0.02em; border-top: 2px solid var(--w-accent); border-right: 2px solid var(--w-accent); }
+.fh-corner.bl { bottom: -0.04em; left: -0.02em; border-bottom: 2px solid var(--w-accent); border-left: 2px solid var(--w-accent); }
+.fh-corner.br { bottom: -0.04em; right: -0.02em; border-bottom: 2px solid var(--w-accent); border-right: 2px solid var(--w-accent); }
 .fh-word.focused .fh-corner { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .fh-word, .fh-corner { transition: none; }

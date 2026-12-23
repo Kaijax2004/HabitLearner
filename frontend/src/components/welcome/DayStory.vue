@@ -254,7 +254,7 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 .ds-dots { display: inline-flex; gap: 6px; }
 .ds-dots i { width: 10px; height: 10px; border-radius: 999px; background: rgba(24,24,27,.16); }
-.ds-dots i:nth-child(2) { background: var(--w-gold, var(--copper)); opacity: .55; }
+.ds-dots i:nth-child(2) { background: var(--w-accent, var(--accent-strong)); opacity: .55; }
 .ds-clock {
   font-family: "JetBrains Mono", Consolas, monospace;
   font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
@@ -272,7 +272,7 @@ onBeforeUnmount(() => observer?.disconnect())
   transition: opacity var(--motion-slow) var(--ease-out), transform var(--motion-slow) var(--ease-out);
 }
 .ds-scene.active { opacity: 1; transform: none; }
-.ds-kicker { margin: 0; font-size: 12px; letter-spacing: .16em; color: var(--w-gold, var(--copper)); font-weight: 700; }
+.ds-kicker { margin: 0; font-size: 12px; letter-spacing: .16em; color: var(--w-accent, var(--accent-strong)); font-weight: 700; }
 .ds-scene-title {
   margin: 10px 0 24px; font-size: 27px; line-height: 1.25; letter-spacing: -.02em;
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
@@ -301,7 +301,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .ds-ring {
   flex: none; display: grid; place-items: center;
   width: 168px; height: 168px; border-radius: 999px;
-  background: conic-gradient(var(--w-gold, var(--copper)) 62%, rgba(24,24,27,.10) 62%);
+  background: conic-gradient(var(--w-accent, var(--accent-strong)) 62%, rgba(24,24,27,.10) 62%);
   position: relative;
 }
 .ds-ring::before {
@@ -316,7 +316,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .ds-focus-meta p { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
 .ds-focus-meta .ds-dim { font-size: 14px; font-weight: 400; color: var(--w-muted, var(--ink-soft)); line-height: 1.7; }
 .ds-progress { height: 6px; border-radius: 999px; background: rgba(24,24,27,.10); margin-top: 16px; overflow: hidden; }
-.ds-progress span { display: block; height: 100%; border-radius: 999px; background: var(--w-gold, var(--copper)); }
+.ds-progress span { display: block; height: 100%; border-radius: 999px; background: var(--w-accent, var(--accent-strong)); }
 .ds-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .ds-chips span {
   border: 1px solid var(--w-line, rgba(24,24,27,.12)); border-radius: 999px;
@@ -338,7 +338,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .ds-panel-label { margin: 22px 0 0; font-size: 12px; letter-spacing: .14em; color: var(--w-muted, var(--ink-soft)); font-weight: 700; }
 .ds-dots-nav { display: flex; gap: 7px; justify-content: center; padding: 0 0 18px; }
 .ds-dots-nav span { width: 7px; height: 7px; border-radius: 999px; background: rgba(24,24,27,.16); transition: background-color var(--motion-slow) ease; }
-.ds-dots-nav span.lit { background: var(--w-gold, var(--copper)); }
+.ds-dots-nav span.lit { background: var(--w-accent, var(--accent-strong)); }
 
 .ds-steps { list-style: none; margin: 0; padding: 0; }
 .ds-step {
@@ -350,7 +350,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .ds-time {
   margin: 0; font-family: "JetBrains Mono", Consolas, monospace;
   font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
-  color: var(--w-gold, var(--copper)); letter-spacing: .08em;
+  color: var(--w-accent, var(--accent-strong)); letter-spacing: .08em;
 }
 .ds-step h3 {
   margin: 12px 0 12px; font-size: clamp(24px, 3vw, 32px); letter-spacing: -.02em;
@@ -375,7 +375,7 @@ onBeforeUnmount(() => observer?.disconnect())
   }
   .ds-mini-head {
     display: flex; align-items: center; justify-content: space-between;
-    font-size: 12px; letter-spacing: .12em; font-weight: 700; color: var(--w-gold, var(--copper));
+    font-size: 12px; letter-spacing: .12em; font-weight: 700; color: var(--w-accent, var(--accent-strong));
     margin-bottom: 12px;
   }
   .ds-mini ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

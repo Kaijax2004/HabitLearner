@@ -623,7 +623,7 @@ onBeforeUnmount(() => {
 .msg-input-row input { padding: 0.75rem 1.05rem; font-size: 0.98rem; }
 .msg-chat-panel { animation: msg-slide var(--motion-slow) ease both; }
 @keyframes msg-slide { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
-.voice-wave{display:flex;align-items:center;gap:3px;height:54px;padding:6px 12px;border-radius:var(--radius-md);background:rgba(120,113,100,.12)}
+.voice-wave{display:flex;align-items:center;gap:3px;height:54px;padding:6px 12px;border-radius:var(--radius-md);background:rgba(113,113,122,.12)}
 .voice-wave i{width:4px;border-radius:2px;background:#e5484d;opacity:.92;transition:height .07s linear}
 .voice-wave span{margin-left:8px;font-size:12px;opacity:.7;white-space:nowrap}
 

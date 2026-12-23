@@ -35,7 +35,7 @@ const VALID_CAPTURE_STATUSES = ['pending', 'linked', 'archived'];
 const VALID_REVIEW_TYPES = ['daily', 'weekly'];
 const DEFAULT_APPEARANCE = {
   mode: 'system',
-  accentColor: '#8f7350',
+  accentColor: '#18181b',
   backgroundImage: '',
   backgroundBlur: 10,
   backgroundDim: 18,

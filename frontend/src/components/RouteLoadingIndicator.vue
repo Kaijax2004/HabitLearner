@@ -49,7 +49,7 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   height: 100%;
   width: 42%;
   border-radius: 999px;
-  background: var(--workbench-accent, var(--copper-soft));
+  background: var(--workbench-accent, var(--accent-soft));
   animation: route-line 1.1s var(--ease-out) infinite;
 }
 
@@ -90,7 +90,7 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--workbench-accent, var(--accent-soft)) 28%, transparent);
 }
 
 .route-loading-satellite {
@@ -108,8 +108,8 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   height: 5px;
   margin-left: -2.5px;
   border-radius: 999px;
-  background: var(--workbench-accent, var(--copper-soft));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 55%, transparent);
+  background: var(--workbench-accent, var(--accent-soft));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--workbench-accent, var(--accent-soft)) 55%, transparent);
 }
 
 .route-loading-mark {
@@ -157,7 +157,7 @@ const { isRouteLoading, routeLoadingText } = useRouteLoading()
   height: 100%;
   width: 36%;
   border-radius: 999px;
-  background: var(--workbench-accent, var(--copper-soft));
+  background: var(--workbench-accent, var(--accent-soft));
   animation: route-bar 1.2s var(--ease-out) infinite;
 }
 

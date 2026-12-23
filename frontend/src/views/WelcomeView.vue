@@ -242,14 +242,14 @@ const faqs = [
 
 <style scoped>
 .welcome {
---w-bg: var(--paper-warm); --w-ink: var(--ink); --w-muted: var(--ink-soft); --w-line: rgba(24,24,27,.12);
---w-card: rgba(255,255,255,.9); --w-gold: var(--copper); --w-focus: var(--copper); --w-dark: var(--ink); --w-on-dark: var(--paper);
+--w-bg: var(--paper-soft); --w-ink: var(--ink); --w-muted: var(--ink-soft); --w-line: rgba(24,24,27,.12);
+--w-card: rgba(255,255,255,.9); --w-accent: var(--accent-strong); --w-focus: var(--accent-strong); --w-dark: var(--ink); --w-on-dark: var(--paper);
 min-height: 100vh; background: var(--w-bg); color: var(--w-ink);
 font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 :global(.dark .welcome) {
 --w-bg: #0c0c0e; --w-ink: var(--paper-white); --w-muted: #a1a1aa; --w-line: rgba(255,255,255,.14);
---w-card: rgba(255,255,255,.05); --w-gold: var(--copper-light); --w-focus: var(--copper-light); --w-dark: var(--paper-white); --w-on-dark: var(--ink);
+--w-card: rgba(255,255,255,.05); --w-accent: var(--accent-on-dark); --w-focus: var(--accent-on-dark); --w-dark: var(--paper-white); --w-on-dark: var(--ink);
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);}
 .w-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 24px;
@@ -291,7 +291,7 @@ letter-spacing: -.03em; line-height: 1.08;}
 .w-goal-form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 30px;}
 .w-goal-form input { flex: 1 1 260px; min-height: 52px; padding: 13px 20px; border-radius: 999px;
 border: 1px solid rgba(24,24,27,.28); background: var(--w-card); color: var(--w-ink); font-size: 16px;}
-.w-goal-form input::placeholder { color: #6b665c; }
+.w-goal-form input::placeholder { color: #71717a; }
 .w-goal-form input:focus { outline: 2px solid var(--w-focus); outline-offset: 2px;}
 .w-hero-note { margin-top: 14px; font-size: 13px; color: var(--w-muted);}
 .w-hero-secondary { display: flex; gap: 18px; align-items: center; margin-top: 22px; flex-wrap: wrap;}
@@ -338,7 +338,7 @@ grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 40px;}
 .w-final { max-width: 1240px; margin: 24px auto 72px; padding: clamp(44px, 7vw, 80px) clamp(24px, 5vw, 64px);
 border-radius: var(--radius-lg); background: var(--ink); color: var(--paper); text-align: center; width: calc(100% - clamp(40px, 10vw, 112px));}
 .w-final h2 { font-size: clamp(30px, 4.6vw, 52px); margin: 0 0 30px;}
-.w-final p { color: rgba(250,247,241,.72); font-size: 14px; margin-top: 18px;}
+.w-final p { color: rgba(250,250,250,.72); font-size: 14px; margin-top: 18px;}
 .w-footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
 padding: 26px clamp(20px, 5vw, 56px); border-top: 1px solid var(--w-line); font-size: 13px; color: var(--w-muted);}
 @media (max-width: 900px) {
@@ -366,7 +366,7 @@ background: var(--w-dark); color: var(--w-on-dark); font-weight: 800;}
 .w-journey .w-journey-skip { margin-top: 10px; font-size: 13px; border-top: 1px dashed var(--w-line); padding-top: 10px;}
 .w-timeline .w-timeline-next { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--w-ink);}
 .w-final-secondary { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; margin-top: 16px;}
-.w-final-secondary a { color: rgba(250,247,241,.85); font-size: 14px;}
+.w-final-secondary a { color: rgba(250,250,250,.85); font-size: 14px;}
 @media (prefers-reduced-motion: reduce) {.w-demo-card { transform: none;}}
 
 /* ===== P0 首屏样板（覆盖旧 hero 布局，下方区块样式不动） ===== */
@@ -425,7 +425,7 @@ background: var(--w-dark); color: var(--w-on-dark); font-weight: 800;}
   border-top: 0; padding-top: 0; padding-bottom: 14px;
   font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--w-muted);
 }
-.w-table thead th:last-child { color: var(--w-gold); }
+.w-table thead th:last-child { color: var(--w-accent); }
 .w-table tbody th {
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
   font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--w-ink);
@@ -477,6 +477,6 @@ background: var(--w-dark); color: var(--w-on-dark); font-weight: 800;}
     display: block; margin-bottom: 4px;
     font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--w-muted);
   }
-  .w-table td.w-table-us::before { color: var(--w-gold); }
+  .w-table td.w-table-us::before { color: var(--w-accent); }
 }
 </style>

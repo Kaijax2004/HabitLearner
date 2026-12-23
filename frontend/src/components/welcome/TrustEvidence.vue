@@ -76,11 +76,11 @@ const items = [
   color: var(--w-ink, var(--ink));
   text-decoration: underline;
   text-underline-offset: 5px;
-  text-decoration-color: rgba(122,95,61,.55);
+  text-decoration-color: color-mix(in srgb, var(--w-accent, var(--accent-strong)) 55%, transparent);
   transition: opacity var(--motion-fast) ease;
 }
 .te-link:hover { opacity: .72; }
-.te-link:focus-visible { outline: 2px solid var(--w-focus, var(--copper)); outline-offset: 2px; }
+.te-link:focus-visible { outline: 2px solid var(--w-focus, var(--accent-strong)); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   .trust-evidence { grid-template-columns: repeat(2, minmax(0, 1fr)); }

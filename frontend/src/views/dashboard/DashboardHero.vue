@@ -92,9 +92,9 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
   min-width: 0;
   align-content: center;
   gap: 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 38%, var(--workbench-border));
+  border: 1px solid color-mix(in srgb, var(--workbench-accent, var(--accent-soft)) 38%, var(--workbench-border));
   border-radius: calc(var(--workbench-radius) - 0.25rem);
-  background: color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 9%, var(--workbench-surface));
+  background: color-mix(in srgb, var(--workbench-accent, var(--accent-soft)) 9%, var(--workbench-surface));
   padding: 1.15rem 1.25rem;
 }
 
@@ -168,7 +168,7 @@ const completedPriorityCount = computed(() => visiblePriorityItems.value.filter(
 
 .dashboard-priority-chip.is-selected {
   border-color: color-mix(in srgb, var(--workbench-text) 55%, var(--workbench-border));
-  background: color-mix(in srgb, var(--workbench-surface) 84%, var(--workbench-accent, var(--copper-soft)));
+  background: color-mix(in srgb, var(--workbench-surface) 84%, var(--workbench-accent, var(--accent-soft)));
 }
 
 .dashboard-priority-chip span {

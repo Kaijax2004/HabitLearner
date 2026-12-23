@@ -176,7 +176,7 @@ const reviewText = computed(() => {
 }
 
 .dashboard-review-card.is-evening {
-  border-color: color-mix(in srgb, var(--workbench-accent, var(--copper-soft)) 45%, var(--workbench-border));
+  border-color: color-mix(in srgb, var(--workbench-accent, var(--accent-soft)) 45%, var(--workbench-border));
 }
 
 .dashboard-review-state {

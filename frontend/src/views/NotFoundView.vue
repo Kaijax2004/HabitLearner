@@ -27,7 +27,7 @@ const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 <style scoped>
 .not-found {
---nf-bg: var(--paper-warm); --nf-ink: var(--ink); --nf-muted: var(--ink-soft); --nf-line: rgba(24,24,27,.16);
+--nf-bg: var(--paper-soft); --nf-ink: var(--ink); --nf-muted: var(--ink-soft); --nf-line: rgba(24,24,27,.16);
 --nf-dark: var(--ink); --nf-on-dark: var(--paper);
 min-height: 100vh; display: grid; place-content: center; justify-items: center; text-align: center;
 gap: 6px; padding: 48px 24px; background: var(--nf-bg); color: var(--nf-ink);

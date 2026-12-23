@@ -51,7 +51,7 @@ defineEmits(['update:goal', 'submit'])
   padding: clamp(56px, 8vw, 96px) clamp(24px, 5vw, 64px) clamp(64px, 8vw, 104px);
   border-radius: var(--radius-xl);
   background:
-    radial-gradient(rgba(250,247,241,.13) 1.1px, transparent 1.2px) 0 0 / 30px 30px,
+    radial-gradient(rgba(250,250,250,.13) 1.1px, transparent 1.2px) 0 0 / 30px 30px,
     var(--ink);
   color: var(--paper);
   text-align: center;
@@ -69,11 +69,11 @@ defineEmits(['update:goal', 'submit'])
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1px solid rgba(201,168,119,.34);
+  border: 1px solid rgba(250,250,250,.34);
 }
 .fc-ring--inner {
   inset: 16% 12%;
-  border-color: rgba(201,168,119,.2);
+  border-color: rgba(250,250,250,.2);
 }
 .fc-core {
   position: absolute;
@@ -82,7 +82,7 @@ defineEmits(['update:goal', 'submit'])
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: rgba(201,168,119,.8);
+  background: rgba(250,250,250,.8);
   transform: translate(-50%, -50%);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -98,7 +98,7 @@ defineEmits(['update:goal', 'submit'])
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .22em;
-  color: rgba(250,247,241,.62);
+  color: rgba(250,250,250,.62);
 }
 .final-cta h2 {
   margin: 0;
@@ -115,12 +115,12 @@ defineEmits(['update:goal', 'submit'])
   max-width: 640px;
   margin: 38px auto 0;
   padding: 6px;
-  border: 1px solid rgba(250,247,241,.28);
+  border: 1px solid rgba(250,250,250,.28);
   border-radius: 999px;
-  background: rgba(250,247,241,.96);
+  background: rgba(250,250,250,.96);
   box-shadow: var(--shadow-3);
 }
-.fc-form:focus-within { outline: 2px solid var(--copper-light); outline-offset: 3px; }
+.fc-form:focus-within { outline: 2px solid var(--accent-on-dark); outline-offset: 3px; }
 .fc-form input {
   flex: 1 1 auto;
   min-width: 0;
@@ -132,7 +132,7 @@ defineEmits(['update:goal', 'submit'])
   color: var(--ink);
   font-size: 16px;
 }
-.fc-form input::placeholder { color: #6b665c; }
+.fc-form input::placeholder { color: #71717a; }
 .fc-form input:focus { outline: none; }
 .fc-btn {
   flex: none;
@@ -151,12 +151,12 @@ defineEmits(['update:goal', 'submit'])
 }
 .fc-btn:hover { opacity: .88; }
 .fc-btn:active { transform: scale(.98); }
-.fc-btn:focus-visible { outline: 2px solid var(--copper-light); outline-offset: 2px; }
+.fc-btn:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: 2px; }
 .fc-note {
   margin: 20px 0 0;
   font-size: 13px;
   letter-spacing: .04em;
-  color: rgba(250,247,241,.68);
+  color: rgba(250,250,250,.68);
 }
 .fc-secondary {
   display: flex;
@@ -170,14 +170,14 @@ defineEmits(['update:goal', 'submit'])
   align-items: center;
   min-height: 44px;
   font-size: 14px;
-  color: rgba(250,247,241,.85);
+  color: rgba(250,250,250,.85);
   text-decoration: underline;
   text-underline-offset: 5px;
-  text-decoration-color: rgba(201,168,119,.55);
+  text-decoration-color: rgba(250,250,250,.55);
   transition: opacity var(--motion-fast) ease;
 }
 .fc-secondary a:hover { opacity: .75; }
-.fc-secondary a:focus-visible { outline: 2px solid var(--copper-light); outline-offset: 2px; }
+.fc-secondary a:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: 2px; }
 .fc-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 640px) {
   .fc-form { flex-direction: column; align-items: stretch; border-radius: var(--radius-xl); padding: 8px; }
