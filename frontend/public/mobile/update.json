@@ -1,13 +1,13 @@
 {
-  "version": "0.10.47",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.47.apk",
+  "version": "0.10.48",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.48.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.47.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.47.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.47.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.48.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.48.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.48.apk"
   ],
-  "notes": "语音智能收集，小组件重设计",
+  "notes": "修复小组件载入问题；AI供应商可删除",
   "force": false,
-  "sha256": "dc7139dd703c566b44ed373f9e8d302f50b2d2b62e6ee5314194cf8ffe6fa6ca",
+  "sha256": "c9d742ae800fcfaab6acbd6fd596ef5d9c0d585c3cfc691b63013e31f3ddb5b2",
   "size": 6635350
 }
