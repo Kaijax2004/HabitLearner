@@ -187,7 +187,7 @@
         class="xiaoan-fab"
         title="问小安：生成大纲直接插入当前计划"
         @click="xiaoanOpen = true"
-      >问小安</button>
+      ><img class="xiaoan-entry-avatar" src="/xiaoan-avatar-128.webp" alt="" /><span>问小安</span></button>
       <XiaoanChatPanel
         :open="xiaoanOpen"
         :page-ref="xiaoanPageRef"
@@ -6280,7 +6280,8 @@ onBeforeUnmount(() => {
 .plan-new-line{color:var(--notion-faint);font-size:16px;padding:3px 0 3px 64px}
 .plan-new-line:hover{color:var(--notion-muted)}
 @media(max-width:640px){.plan-editor-surface{padding:16px 16px 30vh!important}.plan-new-line{padding-left:0}}
-.xiaoan-fab{position:fixed;right:1.25rem;bottom:1.5rem;z-index:70;border:1px solid var(--copper,#b08d57);color:var(--copper,#b08d57);background:var(--workbench-surface,#fff);border-radius:999px;padding:.6rem 1.15rem;font-weight:700;font-size:.9rem;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.14)}
+.xiaoan-fab{position:fixed;right:1.25rem;bottom:1.5rem;z-index:70;display:inline-flex;align-items:center;gap:.55rem;border:1px solid var(--copper,#b08d57);color:var(--copper,#b08d57);background:var(--workbench-surface,#fff);border-radius:999px;padding:.35rem 1rem .35rem .35rem;font-weight:700;font-size:.9rem;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.14)}
+.xiaoan-entry-avatar{width:2rem;height:2rem;border-radius:50%;object-fit:cover;border:1.5px solid var(--copper,#b08d57);background:#050914}
 .xiaoan-fab:hover{transform:translateY(-1px)}
 .plan-row.xiaoan-flash{background:color-mix(in srgb,var(--copper,#b08d57) 16%,transparent)!important;transition:background .4s ease}
 </style>

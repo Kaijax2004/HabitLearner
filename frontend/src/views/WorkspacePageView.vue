@@ -31,7 +31,7 @@
             <button type="button" :disabled="busy" @click="makeAiReviewCards()">{{ busyAction === 'cards' ? 'AI 生成中…' : 'AI 生成复习卡' }}</button>
           </template>
           <button v-if="page.source_plan_id" type="button" @click="router.push(`/plan/${page.source_plan_id}`)">打开计划编辑器</button>
-          <button type="button" class="record-xiaoan-btn" @click="xiaoanOpen = !xiaoanOpen">{{ xiaoanOpen ? '收起小安' : '问小安' }}</button>
+          <button type="button" class="record-xiaoan-btn" @click="xiaoanOpen = !xiaoanOpen"><img class="xiaoan-entry-avatar" src="/xiaoan-avatar-128.webp" alt="" /><span>{{ xiaoanOpen ? '收起小安' : '问小安' }}</span></button>
         </div>
 
         <section v-if="children.length" class="record-children">
@@ -593,6 +593,8 @@ onMounted(loadPage)
   margin-left: auto; border: 1px solid var(--copper, #b08d57); color: var(--copper, #b08d57);
   border-radius: 999px; padding: 0.32rem 0.9rem; font-weight: 700;
 }
+.record-xiaoan-btn{display:inline-flex;align-items:center;gap:.45rem}
+.xiaoan-entry-avatar{width:1.55rem;height:1.55rem;border-radius:50%;object-fit:cover;border:1.5px solid var(--copper,#b08d57);background:#050914}
 .workspace-page-block.xiaoan-highlight {
   background: color-mix(in srgb, var(--copper, #b08d57) 14%, transparent);
   border-radius: var(--radius-md);

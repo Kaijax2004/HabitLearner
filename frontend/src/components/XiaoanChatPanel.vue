@@ -15,7 +15,7 @@
       @pointerdown="startResize"
     />
     <header class="xiaoan-head">
-      <div class="xiaoan-avatar" aria-hidden="true">安</div>
+      <div class="xiaoan-avatar" aria-hidden="true"><img src="/xiaoan-avatar-128.webp" srcset="/xiaoan-avatar-128.webp 128w, /xiaoan-avatar-256.webp 256w, /xiaoan-avatar.webp 512w" sizes="32px" alt="" /></div>
       <div class="xiaoan-head-main">
         <strong>小安</strong>
         <label class="xiaoan-provider" title="当前供应商（与设置页同一状态）">
@@ -64,7 +64,7 @@
 
     <div ref="messagesEl" class="xiaoan-messages" @scroll="onMessagesScroll">
       <div v-if="!messages.length && !sending" class="xiaoan-empty">
-        <div class="xiaoan-avatar large" aria-hidden="true">安</div>
+        <div class="xiaoan-avatar large" aria-hidden="true"><img src="/xiaoan-avatar-256.webp" srcset="/xiaoan-avatar-128.webp 128w, /xiaoan-avatar-256.webp 256w, /xiaoan-avatar.webp 512w" sizes="64px" alt="" /></div>
         <p>{{ statusLine || '问小安：安排、打卡、生成计划，或直接说要改当前页哪里。' }}</p>
         <div class="xiaoan-chips">
           <button v-for="chip in chips" :key="chip.label" type="button" @click="send(chip.text)">{{ chip.label }}</button>
@@ -606,11 +606,12 @@ onBeforeUnmount(() => abortController?.abort())
   padding: .8rem .9rem; border-bottom: 1px solid var(--workbench-border, rgba(24,24,27,.12));
 }
 .xiaoan-avatar {
-  width: 2rem; height: 2rem; flex: none; display: grid; place-items: center;
-  border-radius: 50%; border: 1px solid var(--copper, #b08d57);
-  color: var(--copper, #b08d57); font-weight: 700; font-size: .85rem;
+  width: 2.25rem; height: 2.25rem; flex: none; overflow: hidden; background: #050914;
+  border-radius: 50%; border: 1.5px solid var(--copper, #b08d57);
+  box-shadow: 0 2px 10px rgba(0,0,0,.16);
 }
-.xiaoan-avatar.large { width: 3rem; height: 3rem; font-size: 1.1rem; margin: 0 auto; }
+.xiaoan-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.xiaoan-avatar.large { width: 4rem; height: 4rem; margin: 0 auto; }
 .xiaoan-head-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
 .xiaoan-provider select {
   max-width: 100%; border: 0; background: transparent; padding: 0;
