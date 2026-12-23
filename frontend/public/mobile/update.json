@@ -1,13 +1,13 @@
 {
-  "version": "0.10.49",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.49.apk",
+  "version": "0.10.50",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.50.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.49.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.49.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.49.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.50.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.50.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.50.apk"
   ],
-  "notes": "AI供应商选择与MCP说明",
+  "notes": "小安v2",
   "force": false,
-  "sha256": "b2758a1bf3a0ccf087a66371a3605b6f258aa06240b28718a590a88763722e6d",
-  "size": 6639225
+  "sha256": "4dff481df61e12bb12d5f15e91bf9251be1908cc424494b76aa346fb253dc8ed",
+  "size": 6656073
 }
