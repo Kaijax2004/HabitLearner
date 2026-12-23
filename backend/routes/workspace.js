@@ -76,6 +76,7 @@ router.post('/ai/run', workspaceAiController.run);
 router.post('/voice/transcribe', voiceTranscribeController.transcribe);
 router.post('/voice/warmup', voiceTranscribeController.warmup);
 router.get('/ai-providers', workspaceAiProviderController.listProviders);
+router.put('/ai-providers/selection', workspaceAiProviderController.updateSelection);
 router.post('/ai-providers/models', workspaceAiProviderController.listProviderModels);
 router.post('/ai-providers', workspaceAiProviderController.saveProvider);
 router.put('/ai-providers/:id', workspaceAiProviderController.updateProvider);

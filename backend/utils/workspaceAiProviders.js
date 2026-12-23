@@ -1,4 +1,4 @@
-const { WorkspaceAiProvider } = require('../models');
+const { WorkspaceAiProvider, WorkspaceState } = require('../models');
 const { encryptSecret, decryptSecret } = require('./secretBox');
 const { validatePublicHttpUrl, safeFetch } = require('./ssrf');
 // 所有上游请求走 safeFetch：发请求前 DNS 校验 + 重定向逐跳校验，防 SSRF/DNS rebinding
@@ -339,6 +339,25 @@ const publicDefaultAiProvider = (isDefault = false) => {
   return { ...sanitizeProvider(d), is_default: Boolean(isDefault), accessMode: 'pure_api', has_api_key: true };
 };
 const isDefaultAiProviderId = (id) => ['default-litellm', 'official-default'].includes(String(id || '').trim());
+const getAiSelection = async (userId) => {
+  const state = userId ? await WorkspaceState.findOne({ where: { user_id: userId } }).catch(() => null) : null;
+  const sel = state?.summary?.aiSelection || {};
+  return { currentProviderId: sel.currentProviderId || null, defaultModelMode: sel.defaultModelMode === 'manual' ? 'manual' : 'auto', defaultModel: String(sel.defaultModel || '').trim() };
+};
+const saveAiSelection = async (userId, patch = {}) => {
+  const [state] = await WorkspaceState.findOrCreate({ where: { user_id: userId }, defaults: { summary: {} } });
+  const prev = state.summary?.aiSelection || {};
+  const next = { ...prev, ...patch };
+  await state.update({ summary: { ...(state.summary || {}), aiSelection: next } });
+  return next;
+};
+let litellmModelsCache = { at: 0, models: [] };
+const listDefaultAiModels = async () => {
+  if (Date.now() - litellmModelsCache.at < 300000 && litellmModelsCache.models.length) return litellmModelsCache.models;
+  const d = defaultAiProvider(); if (!d) return [];
+  try { const r = await requestProviderModels(d); litellmModelsCache = { at: Date.now(), models: r.models.map((m) => m.id) }; } catch { /* 回落 xiaoan-default */ }
+  return litellmModelsCache.models;
+};
 const messagesNeedVision = (messages = []) => JSON.stringify(messages).includes('image_url') || JSON.stringify(messages).includes('"type":"image"');
 const resolveEffort = (effort, taskTier) => effort && effort !== 'auto' ? effort : taskTier === 'small' ? 'low' : taskTier === 'large' ? 'high' : 'medium';
 
@@ -732,10 +751,14 @@ const buildCandidates = ({ providers, explicitModel, needVision, mode, costTier,
   providers.forEach((provider, pi) => {
     const routing = provider.config?.routing || {};
     let models = routing.enabledModels?.length ? routing.enabledModels : [provider.model];
-    if (provider.internal) models = [needVision ? provider.visionModel : provider.model];
+    if (provider.internal) {
+      if (needVision) models = [provider.visionModel];
+      else if (provider.defaultModelMode === 'manual' && provider.defaultModel) models = [provider.defaultModel, provider.model];
+      else models = [...new Set([...(provider.availableModels || []).filter((m) => m !== provider.visionModel), provider.model])];
+    }
     // 会话里残留的旧 BYOK 模型名不能串到别的供应商（尤其默认小安只认 xiaoan-default/vision）：
     // explicitModel 仅当属于该供应商已启用模型/默认模型时才采用，否则忽略并回落供应商自身模型。
-    if (explicitModel && pi === 0 && !provider.internal && (models.includes(explicitModel) || explicitModel === provider.model)) models = [explicitModel];
+    if (explicitModel && pi === 0 && models.includes(explicitModel)) models = [explicitModel, ...models.filter((m) => m !== explicitModel)];
     models.filter(Boolean).filter((m) => !(routing.excludedModels || []).includes(m)).forEach((model) => {
       const cls = provider.internal ? { vision: needVision, reasoning: true, tier: 'medium', price: 0 } : classifyModel(model);
       if (needVision && !cls.vision && !provider.internal) return;
@@ -765,9 +788,20 @@ const requestChatCompletion = async ({
   const attemptTimeout = () => Math.min(timeoutMs || DEFAULT_TIMEOUT_MS, Math.max(remainingMs(), 0));
   const attempts = [];
   let providers = userId && !isDefaultAiProviderId(providerId) ? await loadByokProviders(userId, strictProvider ? providerId : null) : [];
+  const selection = await getAiSelection(userId);
+  const applySelection = async (prov) => {
+    if (!prov?.internal) return prov;
+    prov.defaultModelMode = selection.defaultModelMode; prov.defaultModel = selection.defaultModel;
+    if (selection.defaultModelMode === 'auto') prov.availableModels = await listDefaultAiModels();
+    return prov;
+  };
   if (isDefaultAiProviderId(providerId)) {
     const fallback = defaultAiProvider();
-    if (fallback) providers = [fallback];
+    if (fallback) providers = [await applySelection(fallback)];
+  } else if (!providerId && !strictProvider) {
+    // 当前供应商明确选择：有 BYOK 默认才用它，否则只用小安，填了 BYOK 不自动切换
+    const current = providers.find((x) => x.is_default);
+    providers = current ? [current] : [];
   }
   if (providerId && !strictProvider) providers.sort((a,b) => (String(b.id)===String(providerId)) - (String(a.id)===String(providerId)));
   const explicit = !!strictProvider;
@@ -778,9 +812,9 @@ const requestChatCompletion = async ({
   const effort = thinking === true ? 'high' : thinking === false ? 'low' : resolveEffort(reasoningEffort || 'auto', taskTier); // 会话开关优先，配置不再锁死推理
   const needVision = messagesNeedVision(messages);
   let candidates = buildCandidates({ providers, explicitModel: model, needVision, mode, costTier: tier, taskTier });
-  const fallback = defaultAiProvider();
+  const fallback = defaultAiProvider(); if (fallback) await applySelection(fallback);
   const fallbackCandidates = (!explicit && fallback && !isDefaultAiProviderId(providerId)) ? buildCandidates({ providers: [fallback], needVision, mode: 'auto', costTier: tier, taskTier }) : [];
-  if (mode === 'manual' && candidates.length) candidates = [candidates[0], ...fallbackCandidates.filter((c) => !candidates.some((x) => x.provider.internal))];
+  if (mode === 'manual' && candidates.length && !candidates[0].provider.internal) candidates = [candidates[0], ...fallbackCandidates];
   else candidates = candidates.concat(fallbackCandidates);
   if (!candidates.length) throw createAiNotConfiguredError();
   let lastError = null;
@@ -1040,6 +1074,6 @@ module.exports = {
   defaultAiStatus,
   defaultAiProvider,
   publicDefaultAiProvider,
-  isDefaultAiProviderId,
+  isDefaultAiProviderId, getAiSelection, saveAiSelection, listDefaultAiModels,
   _internals: { readAnyProviderText, normalizeModelList, isReasoningModel, effectiveMaxTokens, diagnoseEmptyResponse, buildEmptyResponseHint, shouldFallbackToChat, resolveAiScene, isTransientAiError }
 };

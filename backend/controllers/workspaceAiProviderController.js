@@ -10,7 +10,7 @@ const {
   defaultAiStatus,
   defaultAiProvider,
   publicDefaultAiProvider,
-  isDefaultAiProviderId
+  isDefaultAiProviderId, getAiSelection, saveAiSelection
 } = require('../utils/workspaceAiProviders');
 const { recordWorkspaceEvent } = require('../utils/workspaceOps');
 
@@ -57,7 +57,7 @@ const listProviders = async (req, res, next) => {
       data: {
         providers: sanitizedProviders,
         defaultProvider,
-        defaultAi: defaultAiStatus(),
+        defaultAi: defaultAiStatus(), selection: await getAiSelection(req.userId), currentProviderId: defaultProvider?.id || 'default-litellm',
         status: (defaultProvider || defaultAiStatus().configured) ? 'configured' : 'not_configured',
         catalog: providerCatalog()
       },
@@ -264,7 +264,28 @@ const listProviderModels = async (req, res) => {
   }
 };
 
-module.exports = {
+const updateSelection = async (req, res, next) => {
+  try {
+    const { currentProviderId, defaultModelMode, defaultModel } = req.body || {};
+    if (currentProviderId !== undefined) {
+      if (isDefaultAiProviderId(currentProviderId)) {
+        await WorkspaceAiProvider.update({ is_default: false }, { where: { user_id: req.userId } });
+      } else {
+        const target = await WorkspaceAiProvider.findOne({ where: { id: Number(currentProviderId), user_id: req.userId, status: 'active' } });
+        if (!target) return res.status(404).json({ success: false, error: '供应商不存在或已停用。', code: 404 });
+        await WorkspaceAiProvider.update({ is_default: false }, { where: { user_id: req.userId } });
+        await target.update({ is_default: true });
+      }
+    }
+    const selection = await saveAiSelection(req.userId, {
+      ...(currentProviderId !== undefined ? { currentProviderId: String(currentProviderId) } : {}),
+      ...(defaultModelMode !== undefined ? { defaultModelMode: defaultModelMode === 'manual' ? 'manual' : 'auto' } : {}),
+      ...(defaultModel !== undefined ? { defaultModel: String(defaultModel || '').trim().slice(0, 120) } : {})
+    });
+    res.json({ success: true, data: { selection }, message: '当前供应商已保存', code: 200 });
+  } catch (e) { next(e); }
+};
+module.exports = { updateSelection,
   deleteProvider,
   listProviderModels,
   listProviders,

@@ -20,6 +20,22 @@
 
 
       
+      <section class="provider-card">
+        <div class="card-head"><div><p class="eyebrow">当前供应商</p><h2>选哪个用哪个</h2><p>填了 BYOK 不会自动切换，只有在这里选并保存才生效。</p></div></div>
+        <label v-for="provider in displayProviders" :key="provider.id" class="check-card">
+          <input type="radio" :value="String(provider.id)" v-model="selection.currentProviderId" />
+          <span><strong>{{ provider.name }}</strong><small>{{ provider.is_official_default ? '默认小安 · LiteLLM' : provider.model }}</small></span>
+        </label>
+        <div class="form-section">
+          <label class="field"><span>默认小安模型选择</span>
+            <select v-model="selection.defaultModelMode" class="input-apple"><option value="auto">自动调用可用模型</option><option value="manual">自己选择已配入模型</option></select></label>
+          <label v-if="selection.defaultModelMode === 'manual'" class="field"><span>已配入模型</span>
+            <select v-model="selection.defaultModel" class="input-apple"><option v-for="m in defaultAiModels" :key="m.id" :value="m.id">{{ m.id }}</option></select></label>
+          <button type="button" class="ghost-button" @click="loadDefaultAiModels">拉取小安可用模型</button>
+          <button type="button" class="primary-button" @click="saveSelection">保存当前选择</button>
+          <small>手动模型失效时自动回落 xiaoan-default。</small>
+        </div>
+      </section>
       <section v-if="aiProviderStatus !== 'configured'" class="provider-card wizard-card">
         <div class="card-head">
           <div>
@@ -211,7 +227,7 @@
             <label class="check-card">
               <input v-model="aiProviderForm.is_default" type="checkbox" />
               <span>
-                <strong>设为默认 小安 模型引擎</strong>
+                <strong>保存后设为当前供应商</strong>
                 <small>默认模型引擎会被今日页、计划页和 小安 工作流编排优先使用。</small>
               </span>
             </label>
@@ -299,7 +315,8 @@ import {
   listAiProviders,
   saveAiProvider,
   testAiProvider,
-  updateAiProvider
+  updateAiProvider,
+  updateAiSelection
 } from '@/api/workspace.js'
 import { useToast } from '@/composables/useToast'
 import { useWorkspaceAiStore } from '@/stores/workspaceAi.js'
@@ -318,6 +335,8 @@ const aiProviderCatalog = ref({})
 const aiProviderStatus = ref('not_configured')
 const aiProviderModels = ref([])
 const defaultAi = ref({ configured: false, model: 'xiaoan-default', visionModel: 'xiaoan-vision' })
+const selection = ref({ currentProviderId: 'default-litellm', defaultModelMode: 'auto', defaultModel: 'xiaoan-default' })
+const defaultAiModels = ref([{ id: 'xiaoan-default' }, { id: 'xiaoan-vision' }])
 const lastDebugInfo = ref('')
 const voiceForm = ref({ voiceTranscribeSource: 'self', voicePolish: 'rule', transcribeModel: '' })
 const isSavingVoice = ref(false)
@@ -334,7 +353,7 @@ const aiProviderForm = ref({
   voicePolish: 'rule',
   timeoutMs: 15000,
   apiKey: '',
-  is_default: true,
+  is_default: false,
   routingMode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: []
 })
 
@@ -404,7 +423,7 @@ const recommendedPresets = [
   { name: 'OpenAI 官方', model: 'gpt-4o-mini', base_url: 'https://api.openai.com/v1', accessMode: 'official_api', protocol: 'openai_chat', note: '效果稳，需官方 Key' }
 ]
 const applyRecommendedPreset = (preset) => {
-  aiProviderForm.value = { ...aiProviderForm.value, id: null, name: preset.name, accessMode: preset.accessMode, protocol: preset.protocol, base_url: preset.base_url, model: preset.model, is_default: true }
+  aiProviderForm.value = { ...aiProviderForm.value, id: null, name: preset.name, accessMode: preset.accessMode, protocol: preset.protocol, base_url: preset.base_url, model: preset.model, is_default: false }
 }
 const resetAiProviderForm = () => {
   aiProviderModels.value = []
@@ -421,7 +440,7 @@ const resetAiProviderForm = () => {
     voicePolish: 'rule',
     timeoutMs: 15000,
     apiKey: '',
-    is_default: aiProviders.value.length === 0,
+    is_default: false,
     routingMode: 'auto', costTier: 'medium', reasoningEffort: 'auto', enabledModels: []
   }
 }
@@ -484,6 +503,7 @@ const loadAiProviders = async () => {
     workspaceAiStore.setProviders(aiProviders.value)
     aiProviderCatalog.value = payload.catalog || {}
     defaultAi.value = payload.defaultAi || payload.catalog?.defaultAi || defaultAi.value
+    selection.value = { currentProviderId: String(payload.currentProviderId || 'default-litellm'), defaultModelMode: payload.selection?.defaultModelMode || 'auto', defaultModel: payload.selection?.defaultModel || 'xiaoan-default' }
     aiProviderStatus.value = payload.status || (aiProviders.value.some((provider) => provider.is_default) ? 'configured' : 'not_configured')
 
     const defaultProvider = aiProviders.value.find((provider) => provider.is_default && provider.status === 'active')
@@ -691,6 +711,8 @@ const disableAiProvider = async (provider) => {
 
 const supply = ref(null); const supplyBusy = ref(false); const supplyMsg = ref('')
 const supplyForm = ref({ managedEnabled: false, monthlyCap: 100, dailyCap: 20, smallModelFirst: true, batchOnly: false, cacheEnabled: true })
+const loadDefaultAiModels = async () => { const r = await listAiProviderModels({ id: 'default-litellm' }); if (r?.success && r.data?.models?.length) { defaultAiModels.value = r.data.models; if (!defaultAiModels.value.some((m) => m.id === selection.value.defaultModel)) selection.value.defaultModel = defaultAiModels.value[0].id } }
+const saveSelection = async () => { const r = await updateAiSelection(selection.value); if (r?.success) { success('当前供应商已保存'); await loadAiProviders() } }
 const loadSupply = async () => {
   try {
     const r = await getAiSupply(); supply.value = r.data
