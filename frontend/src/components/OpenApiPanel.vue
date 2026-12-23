@@ -10,6 +10,7 @@
         <li>不要让小爱自己写 mcpservers.json 配置文件，猜格式会连不上；必须在系统设置 MCP 服务里手动添加</li>
       </ol>
       <button type="button" class="oa-ghost" @click="copyText(xiaoaiPrompt, '小爱提示词已复制，整段发给小爱即可')">复制小爱提示词（整段说明）</button>
+      <router-link class="oa-ghost" to="/settings/mcp">打开 MCP 说明页（可复制整段 / 下载 md）</router-link>
     </header>
 
     <div v-if="proposals.length" class="oa-proposals">

@@ -31,6 +31,7 @@ const routes = [
   { path: '/u/:username', name: 'UserProfile', component: () => import('@/views/GrowthProfileView.vue'), meta: { requiresAuth: true, loadingText: '正在加载成长主页' } },
   { path: '/settings', name: 'Settings', component: () => import('@/views/ProfileView.vue'), meta: { requiresAuth: true, loadingText: '正在加载设置' } },
   { path: '/settings/appearance', name: 'AppearanceSettings', component: () => import('@/views/AppearanceSettingsView.vue'), meta: { requiresAuth: true } },
+  { path: '/settings/mcp', name: 'McpGuide', component: () => import('@/views/McpGuideView.vue'), meta: { requiresAuth: true } },
   { path: '/settings/ai', name: 'AiProviderSettings', component: () => import('@/views/AiProviderSettingsView.vue'), meta: { requiresAuth: true } },
   // 旧深链保留一版重定向
   { path: '/profile/appearance', redirect: '/settings/appearance' },
