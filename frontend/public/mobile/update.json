@@ -1,13 +1,13 @@
 {
-  "version": "0.10.53",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.53.apk",
+  "version": "0.10.54",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.54.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.53.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.53.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.53.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.54.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.54.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.54.apk"
   ],
-  "notes": "修复v0.10.52闪退",
+  "notes": "今日计划已完成默认隐藏，可展开恢复",
   "force": false,
-  "sha256": "0ecce9388e7be69f5bb222cde0db7bbdbb818e01d1dc932c17a3c55cb3a376b6",
-  "size": 7871175
+  "sha256": "bbb4b3b919a37012c6af27b7613f843a95194f0a16482d8326d338e9190f0dba",
+  "size": 7699143
 }
