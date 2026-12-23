@@ -1,13 +1,13 @@
 {
-  "version": "0.10.50",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.50.apk",
+  "version": "0.10.51",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.51.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.50.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.50.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.50.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.51.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.51.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.51.apk"
   ],
-  "notes": "小安v2",
+  "notes": "小安头像与小组件黑白重做",
   "force": false,
-  "sha256": "4dff481df61e12bb12d5f15e91bf9251be1908cc424494b76aa346fb253dc8ed",
-  "size": 6656073
+  "sha256": "dbb0555b0616a902a493b1051cf95c4e0d3430e7bc55db41473871f6b339fb9e",
+  "size": 8424221
 }
