@@ -81,6 +81,28 @@ const ensureNotificationSettings = async (userId, options = {}) => {
   await ensureNewUserDefaults(userId, options).catch(() => null);
 };
 
+// 登录回调提速：非关键副作用（头像转存/IP 定位/通知设置播种/登录日志）后台执行，
+// 不阻塞发 token/回跳。后台任务各自吞错并记日志，绝不产生 unhandled rejection。
+const runInBackground = (label, task) => {
+  setImmediate(() => {
+    Promise.resolve()
+      .then(task)
+      .catch((err) => Logger.warn('Background auth task failed', { label, error: err?.message || String(err) }));
+  });
+};
+
+// 响应发出后 req 可能被回收：后台任务只用这份快照（IP/UA/定位头），不持有原 req。
+const snapshotRequest = (req) => ({
+  headers: { ...(req?.headers || {}) },
+  ip: req?.ip || null,
+  socket: { remoteAddress: req?.socket?.remoteAddress || null }
+});
+
+const scheduleRecordLogin = (req, userId, provider, successFlag = true, reason = null) => {
+  const snapshot = snapshotRequest(req);
+  runInBackground('recordLogin', () => recordLogin(snapshot, userId, provider, successFlag, reason));
+};
+
 const isPlaceholderEmail = (email) => /^social\+.+@social\.habitlearner\.cn$/i.test(String(email || '').trim());
 
 const hasBoundEmail = (user) => Boolean(
@@ -439,6 +461,59 @@ const transferSocialAvatar = async (provider, socialUid, avatarUrl, existingAvat
   }
 };
 
+// 社交登录的后台收尾：头像转存到自有存储、IP 定位、通知设置/新手播种、登录日志。
+// 登录时先落第三方热链头像与旧定位，后台完成后用「条件更新」替换——
+// 仅当字段仍是登录时写入的值才覆盖，用户期间改了头像/新登录改了定位都不会被旧任务冲掉。
+const scheduleSocialLoginBackground = ({
+  reqSnapshot, provider, socialUid, userId, identityId,
+  profileAvatar, identityAvatarAtLogin, userAvatarAtLogin,
+  previousLocation, needsLocation, seedStarter
+}) => {
+  runInBackground('socialLoginBackground', async () => {
+    const jobs = [
+      ensureNotificationSettings(userId, seedStarter ? { seedStarter: true } : {}),
+      recordLogin(reqSnapshot, userId, provider, true)
+    ];
+
+    if (needsLocation) {
+      jobs.push((async () => {
+        const location = await resolveRequestLocation(reqSnapshot, previousLocation || '');
+        if (location && location !== previousLocation) {
+          await User.update(
+            { lastLoginLocation: location },
+            { where: { id: userId, lastLoginLocation: previousLocation || null } }
+          );
+        }
+      })());
+    }
+
+    if (profileAvatar && !isOwnAvatarUrl(identityAvatarAtLogin)) {
+      jobs.push((async () => {
+        const storedAvatar = await transferSocialAvatar(provider, socialUid, profileAvatar, identityAvatarAtLogin);
+        if (!storedAvatar || storedAvatar === profileAvatar) return; // 转存失败/未启用：保留热链
+        await UserSocialIdentity.update(
+          { avatar: storedAvatar },
+          { where: { id: identityId, avatar: identityAvatarAtLogin || null } }
+        );
+        // 用户头像当时用的正是这条热链才替换为自有 URL；自定义头像不动
+        if (userAvatarAtLogin && userAvatarAtLogin === profileAvatar) {
+          await User.update(
+            { avatar: storedAvatar },
+            { where: { id: userId, avatar: profileAvatar } }
+          );
+        }
+      })());
+    }
+
+    const results = await Promise.allSettled(jobs);
+    results.forEach((result) => {
+      if (result.status === 'rejected') {
+        Logger.warn('Social login background job failed', { provider, error: result.reason?.message || String(result.reason) });
+      }
+    });
+  });
+};
+
 const upsertSocialIdentity = async (provider, profile = {}, req = null, options = {}) => {
   const socialUid = String(profile.social_uid || '').trim();
   if (!socialUid) {
@@ -454,9 +529,13 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
   let user = identity ? await User.findByPk(identity.user_id) : null;
   const profileNickname = String(profile.nickname || '').trim();
   const profileAvatar = String(profile.faceimg || profile.avatar || '').trim();
-  const profileLocation = String(profile.location || await resolveRequestLocation(req) || '').trim();
+  // 提速：IP 定位（最长 ~1.2s）与头像转存（最长 8s+上传）不再串行阻塞回调，
+  // 先用资料自带定位/第三方热链头像落库，后台完成后再条件更新（见 scheduleSocialLoginBackground）。
+  const profileLocation = String(profile.location || '').trim();
   const profileIp = String(profile.ip || getRequestIp(req) || '').trim();
-  const storedAvatar = await transferSocialAvatar(provider, socialUid, profileAvatar, identity?.avatar || null);
+  const immediateAvatar = isOwnAvatarUrl(identity?.avatar)
+    ? identity.avatar
+    : (profileAvatar || identity?.avatar || null);
 
   if (user && isDeletedUser(user)) {
     const error = new Error('该账户已注销，无法继续登录');
@@ -499,13 +578,15 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
     }
   }
 
+  let isNewUser = false;
   if (!user) {
+    isNewUser = true;
     user = await User.create({
       username: null,
       nickname: profileNickname || null,
       email: null,
       password: null,
-      avatar: storedAvatar || null,
+      avatar: immediateAvatar || null,
       emailVerifiedAt: null,
       lastLoginAt: new Date(),
       lastLoginProvider: provider,
@@ -517,7 +598,7 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
       privacyPolicyAcceptedAt: null,
       status: 'pending_profile'
     });
-    await ensureNotificationSettings(user.id, { seedStarter: true });
+    // 通知设置/新手播种改后台执行（seedStarter 标记在下方统一调度）
 
     identity = await UserSocialIdentity.create({
       user_id: user.id,
@@ -528,7 +609,7 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
 
   identity.access_token = null; // 聚合登录 token 用完即弃，不落库
   identity.nickname = profileNickname || identity.nickname || null;
-  identity.avatar = storedAvatar || identity.avatar || null;
+  identity.avatar = immediateAvatar || identity.avatar || null;
   identity.gender = profile.gender || identity.gender || null;
   identity.location = profile.location || identity.location || null;
   identity.ip = profile.ip || identity.ip || null;
@@ -544,12 +625,25 @@ const upsertSocialIdentity = async (provider, profile = {}, req = null, options 
   if (!user.nickname && profileNickname) {
     user.nickname = profileNickname;
   }
-  if (storedAvatar && (!user.avatar || user.avatar === profileAvatar)) {
-    user.avatar = storedAvatar;
+  if (immediateAvatar && (!user.avatar || user.avatar === profileAvatar)) {
+    user.avatar = immediateAvatar;
   }
   await user.save();
-  await ensureNotificationSettings(user.id);
-  await recordLogin(req, user.id, provider, true);
+
+  // 头像转存/IP 定位/通知设置播种/登录日志全部后台收尾，不阻塞发 token 与回跳
+  scheduleSocialLoginBackground({
+    reqSnapshot: snapshotRequest(req),
+    provider,
+    socialUid,
+    userId: user.id,
+    identityId: identity.id,
+    profileAvatar,
+    identityAvatarAtLogin: identity.avatar || null,
+    userAvatarAtLogin: user.avatar || null,
+    previousLocation: user.lastLoginLocation || null,
+    needsLocation: !profileLocation,
+    seedStarter: isNewUser
+  });
 
   return { user, identity };
 };
@@ -564,7 +658,12 @@ const ensureJuheConfig = () => {
   }
 };
 
-const requestJuhe = async (params, fallbackMessage) => {
+// 聚合登录请求超时：start 实测最慢约 6s（GitHub），给足余量但不无限挂起；
+// 超时返回可读错误让用户重试，错误信息不带 URL（URL 内含 appkey）。
+const JUHE_START_TIMEOUT_MS = Math.max(3000, Number(process.env.JUHE_LOGIN_START_TIMEOUT_MS || 10000));
+const JUHE_CALLBACK_TIMEOUT_MS = Math.max(3000, Number(process.env.JUHE_LOGIN_CALLBACK_TIMEOUT_MS || 12000));
+
+const requestJuhe = async (params, fallbackMessage, timeoutMs = JUHE_START_TIMEOUT_MS) => {
   ensureJuheConfig();
   const url = new URL(getJuheConnectUrl());
   Object.entries(params).forEach(([key, value]) => {
@@ -573,12 +672,21 @@ const requestJuhe = async (params, fallbackMessage) => {
     }
   });
 
-  const response = await fetchCompat(url.toString(), {
-    method: 'GET',
-    headers: { Accept: 'application/json' }
-  });
-
-  return readJuheResult(response, fallbackMessage);
+  try {
+    const response = await fetchCompat(url.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    return await readJuheResult(response, fallbackMessage);
+  } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      const timeoutError = new Error('快捷登录服务响应超时，请稍后重试');
+      timeoutError.statusCode = 504;
+      throw timeoutError;
+    }
+    throw err;
+  }
 };
 
 // state 不依赖跨域 cookie：透传到回调 URL 路径 /callback/<stateJWT>，聚合回调追加 ?type&code 不影响路径
@@ -596,7 +704,7 @@ const fetchJuheUserProfile = async ({ provider, code }) => requestJuhe({
   appkey: JUHE_LOGIN_APPKEY,
   type: provider,
   code
-}, '聚合登录用户信息获取失败');
+}, '聚合登录用户信息获取失败', JUHE_CALLBACK_TIMEOUT_MS);
 
 const countLoginMethods = async (userId, userOverride = null) => {
   const user = userOverride || await User.findByPk(userId);
@@ -1365,19 +1473,19 @@ exports.handleJuheCallback = async (req, res, next) => {
     const state = String(req.params.state || req.query.state || readCookie(req, 'habitlearner_social_state') || '').trim();
     const decodedState = verifySocialState(state);
     if (!decodedState) {
-      await recordLogin(req, null, normalizeProvider(req.query.type) || 'social', false, 'state_expired');
+      scheduleRecordLogin(req, null, normalizeProvider(req.query.type) || 'social', false, 'state_expired');
       return redirectToFrontendAuth(res, { error: '快捷登录状态已过期，请重新登录' });
     }
 
     const code = String(req.query.code || '').trim();
     const callbackProvider = normalizeProvider(req.query.type);
     if (!code || !callbackProvider) {
-      await recordLogin(req, decodedState.userId, decodedState.provider, false, 'bad_callback');
+      scheduleRecordLogin(req, decodedState.userId, decodedState.provider, false, 'bad_callback');
       return redirectAuthResult(res, decodedState.platform, { error: '快捷登录回调参数不完整' });
     }
 
     if (callbackProvider !== decodedState.provider) {
-      await recordLogin(req, decodedState.userId, callbackProvider, false, 'provider_mismatch');
+      scheduleRecordLogin(req, decodedState.userId, callbackProvider, false, 'provider_mismatch');
       return redirectAuthResult(res, decodedState.platform, { error: '快捷登录类型不匹配，请重新登录' });
     }
 
@@ -1394,7 +1502,7 @@ exports.handleJuheCallback = async (req, res, next) => {
         socialUid
       });
       if (!identity) {
-        await recordLogin(req, decodedState.userId, callbackProvider, false, 'unlink_mismatch');
+        scheduleRecordLogin(req, decodedState.userId, callbackProvider, false, 'unlink_mismatch');
         return redirectAuthResult(res, decodedState.platform, { error: '第三方身份验证不匹配，解绑已取消' });
       }
 
@@ -1422,7 +1530,7 @@ exports.handleJuheCallback = async (req, res, next) => {
         socialUid
       });
       if (!identity) {
-        await recordLogin(req, decodedState.userId, callbackProvider, false, 'delete_mismatch');
+        scheduleRecordLogin(req, decodedState.userId, callbackProvider, false, 'delete_mismatch');
         return redirectAuthResult(res, decodedState.platform, { error: '第三方身份验证不匹配，注销已取消' });
       }
 
@@ -1464,7 +1572,7 @@ exports.handleJuheCallback = async (req, res, next) => {
       profile: JSON.stringify(buildSocialIdentityPayload(identity, user))
     });
   } catch (err) {
-    await recordLogin(req, null, normalizeProvider(req.query.type) || 'social', false, String(err.message || 'social_failed').slice(0, 80));
+    scheduleRecordLogin(req, null, normalizeProvider(req.query.type) || 'social', false, String(err.message || 'social_failed').slice(0, 80));
     Logger.error('Juhe social callback error', { error: err.message, query: req.query });
     return redirectToFrontendAuth(res, { error: err.message || '快捷登录失败' });
   }

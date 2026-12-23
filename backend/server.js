@@ -127,11 +127,24 @@ app.use('/uploads', express.static(uploadDir, {
   }
 }));
 
-// 健康检查
+// 健康检查：DB authenticate 结果短缓存（默认 5s）+ 并发合并，避免探活打爆连接池；
+// 失败不缓存，下一次请求立即重试，能及时感知恢复。
+const HEALTH_CACHE_MS = Math.max(0, Number(process.env.HEALTH_CACHE_MS || 5000));
+let healthCacheUntil = 0;
+let healthInflight = null;
+const checkDatabase = () => {
+  if (Date.now() < healthCacheUntil) return Promise.resolve();
+  if (!healthInflight) {
+    healthInflight = sequelize.authenticate()
+      .then(() => { healthCacheUntil = Date.now() + HEALTH_CACHE_MS; })
+      .finally(() => { healthInflight = null; });
+  }
+  return healthInflight;
+};
+
 const healthCheck = async (req, res) => {
   try {
-    // 检查数据库连接
-    await sequelize.authenticate();
+    await checkDatabase();
     
     res.json({ 
       status: 'ok', 
