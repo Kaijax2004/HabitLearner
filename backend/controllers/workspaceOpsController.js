@@ -333,6 +333,40 @@ const applyUndoOps = async (userId, ops, transaction) => {
   return applied;
 };
 
+/* 内置小安回执撤销复用：按 eventId 反转 AI 落库 undo.ops；已撤销幂等返回 */
+const rollbackEventById = async (userId, eventId) => {
+  const event = await WorkspaceEvent.findOne({ where: { id: Number(eventId), user_id: userId } });
+  if (!event) throw Object.assign(new Error('事件不存在'), { statusCode: 404 });
+  if (event.status === 'rolled_back') return { event: serialize(event), applied: 0, undone: true, alreadyUndone: true };
+  const undoOps = event.payload?.undo?.ops;
+  if (!Array.isArray(undoOps) || !undoOps.length) {
+    throw Object.assign(new Error('这次落库没有可撤销描述'), { statusCode: 400 });
+  }
+  const applied = await sequelize.transaction(async (transaction) => {
+    const count = await applyUndoOps(userId, undoOps, transaction);
+    event.status = 'rolled_back';
+    await event.save({ transaction });
+    return count;
+  });
+  const rollback = await recordWorkspaceEvent({
+    userId,
+    clientMutationId: `rollback_${event.id}_${Date.now()}`,
+    eventType: 'workspace.assistant_action.rollback',
+    entityType: 'assistant_action',
+    entityId: event.entity_id,
+    action: 'rollback',
+    riskLevel: 'medium',
+    payload: { rollbackOf: event.id, applied },
+    metadata: { source: 'xiaoan_undo' }
+  }).catch(() => null);
+  if (rollback?.event) {
+    event.rollback_event_id = rollback.event.id;
+    await event.save().catch(() => {});
+  }
+  invalidateUserCache(userId);
+  return { event: serialize(event), applied, undone: true };
+};
+
 const rollbackEvent = async (req, res, next) => {
   try {
     const event = await WorkspaceEvent.findOne({
@@ -614,6 +648,7 @@ module.exports = {
   listMemories,
   listState,
   rollbackEvent,
+  rollbackEventById,
   updateDecision,
   updateMemory
 };

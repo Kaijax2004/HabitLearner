@@ -11,7 +11,6 @@ const {
 } = require('../models');
 const { invalidateUserCache } = require('../utils/cache');
 const { loadBootstrapSnapshot } = require('../utils/bootstrapSnapshots');
-const { parseSaveBaseline, isStaleUpdatedAt, sendConflict } = require('../utils/saveConflict');
 
 const BLOCK_TYPES = new Set([
   'text',
@@ -375,25 +374,6 @@ exports.updatePage = async (req, res, next) => {
     const page = await getOwnedPage(req.params.id, req.userId);
     if (!page) return fail(res, 404, '页面不存在');
 
-    // 冲突不丢字：带 baseUpdatedAt 且服务端页已更新 → 409 + 对方版页数据；
-    // 不带基线（旧客户端）/ force（保留我的）不检查；提交值与服务端一致不误报。
-    const baseline = parseSaveBaseline(req.body);
-    if (!baseline.force && baseline.baseUpdatedAt !== undefined
-      && isStaleUpdatedAt(baseline.baseUpdatedAt, page.updatedAt)) {
-      const normalized = normalizePagePayload(req.body);
-      const identical = (req.body.title === undefined || normalized.title === page.title)
-        && (req.body.icon === undefined || normalized.icon === (page.icon || null))
-        && (req.body.slug === undefined || normalized.slug === (page.slug || null));
-      if (!identical) {
-        return sendConflict(res, {
-          code: 'EDITOR_PAGE_CONFLICT',
-          message: '页面已被其他设备修改，请选择保留哪一版',
-          server: serialize(page),
-          baseUpdatedAt: baseline.baseUpdatedAt
-        });
-      }
-    }
-
     if (req.body.parent_id !== undefined) {
       const nextParentId = req.body.parent_id || null;
       if (nextParentId && !(await getOwnedPage(nextParentId, req.userId))) {
@@ -531,78 +511,27 @@ exports.updateBlock = async (req, res, next) => {
     const block = await getOwnedBlock(req.params.id, req.userId);
     if (!block) return fail(res, 404, '块不存在');
 
-    if (req.body.type !== undefined && !BLOCK_TYPES.has(String(req.body.type))) {
-      return fail(res, 400, '计划块类型不合法');
-    }
-    if (req.body.parent_id !== undefined && req.body.parent_id) {
-      const parentBlock = await WorkspaceBlock.findOne({
-        where: { id: req.body.parent_id, page_id: block.page_id }
-      });
-      if (!parentBlock || String(parentBlock.id) === String(block.id)) return fail(res, 400, '父块不合法');
+    if (req.body.expectedVersion !== undefined && Number(req.body.expectedVersion) !== block.version) {
+      return res.status(409).json({ success: false, error: '块版本已变化，请刷新后重试', code: 'EDITOR_VERSION_CONFLICT' });
     }
 
-    const nextType = req.body.type !== undefined ? String(req.body.type) : block.type;
-    const nextContent = req.body.content !== undefined ? (req.body.content || {}) : block.content;
-    const nextPosition = req.body.position !== undefined
-      ? (Number(req.body.position) || block.position)
-      : block.position;
-    const nextParentId = req.body.parent_id !== undefined ? (req.body.parent_id || null) : block.parent_id;
-
-    // 冲突不丢字：带 expectedVersion 且与服务端 version 不一致 → 409 +
-    // 对方版块数据（data.server），客户端三选后带对方 version 重发；
-    // 不带基线（旧客户端）/ force（保留我的）不检查；提交内容与服务端
-    // 完全一致（重试/回声）不误报，直接按成功返回当前版。
-    const baseline = parseSaveBaseline(req.body);
-    const hasBaseline = !baseline.force && baseline.expectedVersion !== undefined;
-    const expectedVersion = hasBaseline ? Number(baseline.expectedVersion) : null;
-    if (hasBaseline && Number.isFinite(expectedVersion) && expectedVersion !== block.version) {
-      const identical = nextType === block.type
-        && JSON.stringify(nextContent) === JSON.stringify(block.content || {})
-        && nextPosition === block.position
-        && String(nextParentId || '') === String(block.parent_id || '');
-      if (identical) {
-        return res.json({ success: true, data: serialize(block), message: '块已更新', code: 200 });
-      }
-      return sendConflict(res, {
-        code: 'EDITOR_VERSION_CONFLICT',
-        message: '这一块已被其他设备修改，请选择保留哪一版',
-        server: serialize(block),
-        expectedVersion
-      });
+    if (req.body.type !== undefined) {
+      if (!BLOCK_TYPES.has(String(req.body.type))) return fail(res, 400, '计划块类型不合法');
+      block.type = String(req.body.type);
     }
-
-    if (hasBaseline && Number.isFinite(expectedVersion)) {
-      // 原子比对：WHERE version=基线，避免两端同时保存时先查后写漏检。
-      const [affected] = await WorkspaceBlock.update({
-        type: nextType,
-        content: nextContent,
-        position: nextPosition,
-        parent_id: nextParentId,
-        version: expectedVersion + 1
-      }, { where: { id: block.id, version: expectedVersion } });
-      if (!affected) {
-        const current = await getOwnedBlock(req.params.id, req.userId);
-        return sendConflict(res, {
-          code: 'EDITOR_VERSION_CONFLICT',
-          message: '这一块已被其他设备修改，请选择保留哪一版',
-          server: current ? serialize(current) : serialize(block),
-          expectedVersion
+    if (req.body.content !== undefined) block.content = req.body.content || {};
+    if (req.body.position !== undefined) block.position = Number(req.body.position) || block.position;
+    if (req.body.parent_id !== undefined) {
+      if (req.body.parent_id) {
+        const parentBlock = await WorkspaceBlock.findOne({
+          where: { id: req.body.parent_id, page_id: block.page_id }
         });
+        if (!parentBlock || String(parentBlock.id) === String(block.id)) return fail(res, 400, '父块不合法');
       }
-      block.type = nextType;
-      block.content = nextContent;
-      block.position = nextPosition;
-      block.parent_id = nextParentId;
-      block.version = expectedVersion + 1;
-      block.updatedAt = new Date();
-    } else {
-      block.type = nextType;
-      block.content = nextContent;
-      block.position = nextPosition;
-      block.parent_id = nextParentId;
-      block.version += 1;
-      await block.save();
+      block.parent_id = req.body.parent_id || null;
     }
+    block.version += 1;
+    await block.save();
 
     if (block.legacy_block_id) {
       const legacyBlock = await PlanBlock.findByPk(block.legacy_block_id);
@@ -660,11 +589,8 @@ exports.reorderBlocks = async (req, res, next) => {
 
     await Promise.all(ids.map(async (id, index) => {
       const block = blocks.find((item) => String(item.id) === String(id));
-      // 只改 position 不 bump version：version 是正文基线，重排后本端
-      // 下一次保存带旧 version 不应假冲突（updatedAt 仍会刷新，
-      // 记录 sync_token 靠它感知顺序变化）。
       await WorkspaceBlock.update(
-        { position: index + 1 },
+        { position: index + 1, version: WorkspaceBlock.sequelize.literal('version + 1') },
         { where: { id, page_id: page.id } }
       );
       if (block?.legacy_block_id) {

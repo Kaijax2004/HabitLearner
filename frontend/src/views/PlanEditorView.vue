@@ -88,10 +88,6 @@
           @delete="deleteCurrentPlan"
           @title-enter="blocks.length ? focusBlockById(blocks[0].id, 0) : createFirstBlock()"
         />
-        <div v-if="currentSaveConflict && !currentSaveConflict.show" class="save-conflict-banner">
-          <span>有保存冲突待处理，你这边的修改还没同步。</span>
-          <button type="button" @click="currentSaveConflict.show = true">处理冲突</button>
-        </div>
         <div v-if="isLoading" class="plan-editor-loading" aria-live="polite">
           <div class="plan-loading-title"></div>
           <div class="plan-loading-line w-11/12"></div>
@@ -185,6 +181,22 @@
       </div>
       </div>
 
+      <button
+        v-if="!xiaoanOpen"
+        type="button"
+        class="xiaoan-fab"
+        title="问小安：生成大纲直接插入当前计划"
+        @click="xiaoanOpen = true"
+      >问小安</button>
+      <XiaoanChatPanel
+        :open="xiaoanOpen"
+        :page-ref="xiaoanPageRef"
+        source="web-panel"
+        @close="xiaoanOpen = false"
+        @inserted="onXiaoanInserted"
+        @locate="onXiaoanLocate"
+        @changed="onXiaoanChanged"
+      />
       <PlanEditorAiPanel
         v-if="aiPanel.show"
         :state="aiWorkspaceState"
@@ -375,34 +387,17 @@
       :unscheduled-type-filter="unscheduledTypeFilter"
       :unscheduled-type-options="unscheduledTypeOptions"
       :unscheduled-empty-text="unscheduledEmptyText"
-      :quick-scheduling-ids="quickSchedulingIds"
-      :batch-scheduling="batchScheduling"
       :get-block-text-content="getBlockTextContent"
       :block-type-label="blockTypeLabel"
       @close-unscheduled="showUnscheduledPanel = false"
       @update-search="unscheduledSearch = $event"
       @update-type="unscheduledTypeFilter = $event"
       @schedule="openScheduleDialogFromShelf"
-      @quick-schedule="quickScheduleBlock"
-      @batch-quick-schedule="batchQuickScheduleBlocks"
       @close-dialog="closeScheduleDialog"
       @submit="submitScheduleDialog"
     />
 
 
-    <SaveConflictDialog
-      :show="Boolean(currentSaveConflict?.show)"
-      :busy="Boolean(currentSaveConflict?.busy)"
-      :server-title="currentSaveConflict?.kind === 'plan' ? (currentSaveConflict.server?.title || '') : ''"
-      :server-text="currentSaveConflict?.kind === 'block' ? blockTextOf(currentSaveConflict.server) : ''"
-      :server-updated-at="currentSaveConflict?.server?.updatedAt || ''"
-      :mine-title="currentSaveConflict?.kind === 'plan' ? title : ''"
-      :mine-text="currentSaveConflict?.kind === 'block' ? blockTextOf({ content: currentSaveConflict.minePayload?.content }) : ''"
-      @keep-mine="resolveSaveConflict('keep-mine')"
-      @use-server="resolveSaveConflict('use-server')"
-      @merge="resolveSaveConflict('merge')"
-      @close="currentSaveConflict.show = false"
-    />
   </AppLayout>
 </template>
 
@@ -421,21 +416,8 @@ import PlanEditorPageTree from '@/views/plan/PlanEditorPageTree.vue'
 import PlanEditorSchedulePanel from '@/views/plan/PlanEditorSchedulePanel.vue'
 import PlanEditorAiComposer from '@/views/plan/PlanEditorAiComposer.vue'
 import PlanEditorAiPanel from '@/views/plan/PlanEditorAiPanel.vue'
+import XiaoanChatPanel from '@/components/XiaoanChatPanel.vue'
 import AutoFormatPreview from '@/components/AutoFormatPreview.vue'
-import SaveConflictDialog from '@/components/SaveConflictDialog.vue'
-import {
-  blockTextOf,
-  conflictServerOf,
-  isOfflineFailure,
-  mergeBlockContent,
-  saveStatusText as formatSaveStatusText
-} from '@/utils/saveConflict.js'
-import {
-  clearStashedConflict,
-  flushOfflineQueue,
-  queueOffline,
-  readStashedConflicts
-} from '@/composables/useOfflineQueue.js'
 import {
   NON_FORMATABLE_TYPES,
   autoBlockText,
@@ -467,7 +449,6 @@ import {
   reorderEditorBlocks
 } from '@/api/editor'
 import { createScheduleBlock, listScheduleBlocks } from '@/api/scheduleBlocks'
-import { formatSlotLabel, slotAtOffset, todayStartTime } from '@/utils/schedulePresets'
 import {
   listAiProviderModels,
   listAiProviders,
@@ -532,11 +513,6 @@ const hoveredBlockId = ref(null)
 const selectedBlockIds = ref(new Set())
 const blockSelection = ref({ active: false, anchorIndex: -1, lastIndex: -1, mode: 'replace' })
 const saveStatus = ref('saved')
-const lastSavedAt = ref(null)
-const planBaselineUpdatedAt = ref(null)
-const saveConflicts = ref([]) // [{show,busy,kind:'block'|'plan',blockId,minePayload,server}]
-const currentSaveConflict = computed(() => saveConflicts.value[0] || null)
-const offlineQueuedCount = ref(0)
 const pendingBlockIds = ref(new Set())
 const planMetaDirty = ref(false)
 let planMetaSaveTimer = null
@@ -559,8 +535,6 @@ const scheduleDialog = ref({
 })
 const scheduleBlocks = ref([])
 const scheduleBlocksLoading = ref(false)
-const quickSchedulingIds = ref([])
-const batchScheduling = ref(false)
 const showUnscheduledPanel = ref(false)
 const showLeftRailDrawer = ref(false)
 const unscheduledSearch = ref('')
@@ -568,6 +542,34 @@ const unscheduledTypeFilter = ref('all')
 const dragState = ref({ draggingId: null, draggingIds: [], fromIndex: -1, overIndex: -1, position: 'after' })
 const commandMenu = ref({ show: false, mode: 'insert-after', index: null, top: 0, left: 0, query: '', selectedCategory: 'all', highlight: 0 })
 const aiPanel = ref({ show: false, tab: 'chat' })
+// 小安 v2 记录页聊天抽屉（与编辑器同屏；旧 AI 工作区保留生图/视频）
+const xiaoanOpen = ref(localStorage.getItem('xiaoanPanelOpen') === '1')
+watch(xiaoanOpen, (open) => localStorage.setItem('xiaoanPanelOpen', open ? '1' : '0'))
+const xiaoanPageRef = computed(() => ({
+  pageId: editorPageId.value || null,
+  planId: Number(planId.value) || null,
+  pageType: 'plan',
+  title: title.value.trim(),
+  blockCount: blocks.value.length
+}))
+const onXiaoanInserted = async (cards = []) => {
+  await loadPlan()
+  const ids = cards.flatMap((c) => c.entity?.blockIds || c.entity?.createdBlockIds || [])
+  const target = ids[0] || blocks.value[blocks.value.length - 1]?.id
+  if (target) {
+    await nextTick()
+    const row = document.querySelector(`.plan-row[data-block-id="${String(target)}"]`)
+    row?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    row?.classList.add('xiaoan-flash')
+    setTimeout(() => row?.classList.remove('xiaoan-flash'), 2600)
+  }
+}
+const onXiaoanLocate = (card) => onXiaoanInserted([card])
+const onXiaoanChanged = async (data) => {
+  if ((data?.cards || []).some((c) => ['fill_plan_outline', 'insert_page_blocks', 'summarize_page', 'split_page_tasks'].includes(c.action))) {
+    await onXiaoanInserted(data.cards)
+  }
+}
 const aiChatMessages = ref([])
 const aiChatDraft = ref('')
 const aiChatLoading = ref(false)
@@ -1810,26 +1812,19 @@ const isCustomPlanType = computed(() => planType.value === 'custom')
 
 const documentWordCount = computed(() => blocks.value.reduce((sum, block) => sum + getBlockTextContent(block).replace(/\s/g, '').length, 0))
 
-// 双端同文案：已保存 HH:mm / 保存中… / 离线，联网自动同步
-const effectiveSaveStatus = computed(() => {
-  if (currentSaveConflict.value) return 'conflict'
-  if (offlineQueuedCount.value > 0 && saveStatus.value !== 'saving') return 'offline'
-  return saveStatus.value
-})
-const saveStatusText = computed(() => formatSaveStatusText(effectiveSaveStatus.value, lastSavedAt.value))
+const saveStatusText = computed(() => ({
+  saved: '已保存',
+  saving: '保存中',
+  unsaved: '未保存',
+  error: '保存失败'
+}[saveStatus.value] || '已保存'))
 
 const saveDotClass = computed(() => ({
   saved: 'bg-zinc-950 dark:bg-white',
   saving: 'bg-zinc-400',
   unsaved: 'bg-amber-500',
-  offline: 'bg-amber-500',
-  conflict: 'bg-red-500',
   error: 'bg-red-500'
-}[effectiveSaveStatus.value] || 'bg-zinc-500'))
-
-watch(saveStatus, (value, previous) => {
-  if (value === 'saved' && previous && previous !== 'saved') lastSavedAt.value = new Date()
-})
+}[saveStatus.value] || 'bg-zinc-500'))
 
 const hasUnsavedChanges = computed(() => saveStatus.value !== 'saved' || pendingBlockIds.value.size > 0 || planMetaDirty.value)
 
@@ -2056,8 +2051,6 @@ const planMetaSnapshot = () => JSON.stringify({
 })
 
 const refreshSaveStatus = () => {
-  if (currentSaveConflict.value) { saveStatus.value = 'conflict'; return }
-  if (offlineQueuedCount.value > 0) { saveStatus.value = 'offline'; return }
   saveStatus.value = (pendingBlockIds.value.size || planMetaDirty.value) ? 'unsaved' : 'saved'
 }
 
@@ -2079,7 +2072,6 @@ const flushPlanMetaSave = async () => {
   const saved = await syncPlan()
   planMetaSaveInFlight = false
   if (!saved) {
-    if (currentSaveConflict.value) { saveStatus.value = 'conflict'; return false }
     saveStatus.value = 'error'
     showError('计划信息保存失败', { description: lastPlanMetaError.value || '标题、状态或截止日期未能保存，请重试。' })
     return false
@@ -3234,97 +3226,25 @@ const clearActiveBlock = (blockId) => {
 
 const isEditorDocument = computed(() => Boolean(editorPageId.value))
 
-// ---- 冲突不丢字：块保存带 expectedVersion、计划信息带 baseUpdatedAt ----
-// 409 时弹三选（看对方版 / 保留我的 / 合并按块取新）；离线进本机队列，
-// 联网自动同步，补发撞 409 留档后同样弹三选。
-const openSaveConflict = (next) => {
-  const key = next.kind === 'block' ? `block-${next.blockId}` : 'plan'
-  const existing = saveConflicts.value.find((item) => (
-    (item.kind === 'block' ? `block-${item.blockId}` : 'plan') === key
-  ))
-  if (existing) {
-    existing.minePayload = next.minePayload ?? existing.minePayload
-    existing.server = next.server
-    existing.show = true
-  } else {
-    saveConflicts.value = [...saveConflicts.value, { show: true, busy: false, ...next }]
-  }
-  saveStatus.value = 'conflict'
-}
+const updatePersistedBlock = async (block, payload) => {
+  if (!block) return { success: false, error: '块不存在' }
 
-const dropSaveConflict = (target) => {
-  saveConflicts.value = saveConflicts.value.filter((item) => item !== target)
-  if (target.kind === 'block') clearStashedConflict(`editor-block-${target.blockId}`)
-  else clearStashedConflict(`plan-meta-${planId.value}`)
-}
-
-const openStashedSaveConflicts = () => {
-  readStashedConflicts().forEach((item) => {
-    if (item.dedupeKey === `plan-meta-${planId.value}`) {
-      openSaveConflict({ kind: 'plan', minePayload: item.body, server: item.server })
-    } else if (blocks.value.some((block) => item.dedupeKey === `editor-block-${block.id}`)) {
-      openSaveConflict({
-        kind: 'block',
-        blockId: Number(item.dedupeKey.replace('editor-block-', '')),
-        minePayload: item.body,
-        server: item.server
-      })
-    }
-  })
-}
-
-const blockSaveChains = new Map()
-const updatePersistedBlock = (block, payload) => {
-  if (!block) return Promise.resolve({ success: false, error: '块不存在' })
   if (!isEditorDocument.value) {
     return planStore.updateBlock(block.id, payload, planId.value)
   }
-  // 同块串行：连打时后一笔等前一笔落库并用新 version，不自冲突
-  const previous = blockSaveChains.get(String(block.id)) || Promise.resolve()
-  const run = previous.then(async () => {
-    const held = saveConflicts.value.find((item) => item.kind === 'block' && String(item.blockId) === String(block.id))
-    if (held && payload.expectedVersion === undefined) {
-      held.minePayload = { ...(held.minePayload || {}), ...payload }
-      return { success: false, code: 'SAVE_CONFLICT_HELD', error: '有冲突待处理' }
-    }
-    const nextPayload = { ...payload }
-    if (nextPayload.order !== undefined && nextPayload.position === undefined) {
-      nextPayload.position = nextPayload.order
-      delete nextPayload.order
-    }
-    if (nextPayload.expectedVersion === undefined && Number.isFinite(Number(block.version))) {
-      nextPayload.expectedVersion = Number(block.version)
-    }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      queueOffline({ method: 'PUT', path: `/editor/blocks/${block.id}`, body: nextPayload, dedupeKey: `editor-block-${block.id}` })
-      offlineQueuedCount.value += 1
-      saveStatus.value = 'offline'
-      return { success: false, queued: true, code: 0, error: '离线，联网自动同步' }
-    }
-    const response = await updateEditorBlock(block.id, nextPayload)
-    const server = conflictServerOf(response)
-    if (server) {
-      openSaveConflict({ kind: 'block', blockId: block.id, minePayload: nextPayload, server })
-      return response
-    }
-    if (isOfflineFailure(response)) {
-      queueOffline({ method: 'PUT', path: `/editor/blocks/${block.id}`, body: nextPayload, dedupeKey: `editor-block-${block.id}` })
-      offlineQueuedCount.value += 1
-      saveStatus.value = 'offline'
-      return { ...response, queued: true }
-    }
-    if (response.success && response.data) {
-      // 只同步版本元数据，不用旧响应覆盖正在输入的正文
-      block.version = response.data.version
-      block.updatedAt = response.data.updatedAt
-      block.position = response.data.position ?? block.position
-      block.order = response.data.position || block.order
-      if (nextPayload.type !== undefined) block.type = response.data.type || block.type
-    }
-    return response
-  })
-  blockSaveChains.set(String(block.id), run.catch(() => {}))
-  return run
+
+  const nextPayload = { ...payload }
+  if (nextPayload.order !== undefined && nextPayload.position === undefined) {
+    nextPayload.position = nextPayload.order
+    delete nextPayload.order
+  }
+  const response = await updateEditorBlock(block.id, nextPayload)
+  if (response.success && response.data) {
+    Object.assign(block, response.data, {
+      order: response.data.position || block.order
+    })
+  }
+  return response
 }
 
 const createPersistedBlock = async (type, content, index) => {
@@ -3367,127 +3287,16 @@ const syncPlan = async () => {
     saveStatus.value = 'error'
     return false
   }
-  const payload = {
+  const res = await planStore.updatePlan(planId.value, {
     title: title.value.trim() || '无标题',
     status: status.value,
     priority: priority.value,
     type: planType.value,
     custom_type_name: planType.value === 'custom' ? customTypeName.value.trim() : null,
-    due_date: dueDate.value || null,
-    ...(planBaselineUpdatedAt.value ? { baseUpdatedAt: planBaselineUpdatedAt.value } : {})
-  }
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    queueOffline({ method: 'PUT', path: `/plans/${planId.value}`, body: payload, dedupeKey: `plan-meta-${planId.value}` })
-    offlineQueuedCount.value += 1
-    saveStatus.value = 'offline'
-    lastPlanMetaError.value = ''
-    return true // 已进离线队列，联网自动同步
-  }
-  const res = await planStore.updatePlan(planId.value, payload)
-  const server = conflictServerOf(res)
-  if (server) {
-    openSaveConflict({ kind: 'plan', minePayload: payload, server })
-    lastPlanMetaError.value = ''
-    return false
-  }
-  if (isOfflineFailure(res)) {
-    queueOffline({ method: 'PUT', path: `/plans/${planId.value}`, body: payload, dedupeKey: `plan-meta-${planId.value}` })
-    offlineQueuedCount.value += 1
-    saveStatus.value = 'offline'
-    lastPlanMetaError.value = ''
-    return true
-  }
-  if (res.success && res.data?.updatedAt) planBaselineUpdatedAt.value = res.data.updatedAt
+    due_date: dueDate.value || null
+  })
   lastPlanMetaError.value = res.success ? '' : (res.error || '')
   return !!res.success
-}
-
-const applyServerPlanMeta = (server, { keepMineTitle = false } = {}) => {
-  if (!server) return
-  if (!keepMineTitle) title.value = server.title || title.value
-  status.value = normalizePlanForEditor(server).status
-  priority.value = server.priority || priority.value
-  planType.value = normalizePlanForEditor(server).type
-  customTypeName.value = String(server.custom_type_name || '').trim()
-  dueDate.value = String(server.due_date || '').slice(0, 10)
-  planBaselineUpdatedAt.value = server.updatedAt || planBaselineUpdatedAt.value
-}
-
-// 冲突三选：keep-mine 带对方基线重发 / use-server 采用对方 /
-// merge 块按行合并、计划保留我的标题其余取对方
-const resolveSaveConflict = async (choice) => {
-  const current = currentSaveConflict.value
-  if (!current || current.busy) return
-  current.busy = true
-  try {
-    if (current.kind === 'plan') {
-      if (choice === 'use-server') {
-        applyServerPlanMeta(current.server)
-        planMetaDirty.value = false
-        dropSaveConflict(current)
-      } else if (choice === 'merge') {
-        applyServerPlanMeta(current.server, { keepMineTitle: true })
-        dropSaveConflict(current)
-        planMetaDirty.value = true
-        await flushPlanMetaSave()
-      } else {
-        planBaselineUpdatedAt.value = current.server?.updatedAt || planBaselineUpdatedAt.value
-        dropSaveConflict(current)
-        planMetaDirty.value = true
-        await flushPlanMetaSave()
-      }
-    } else {
-      const block = blocks.value.find((item) => String(item.id) === String(current.blockId))
-      if (choice === 'use-server') {
-        if (block && current.server) {
-          block.type = current.server.type || block.type
-          block.content = current.server.content || {}
-          block.version = current.server.version
-          block.updatedAt = current.server.updatedAt
-          block.__pendingPayload = null
-          pendingBlockIds.value.delete(block.id)
-        }
-        dropSaveConflict(current)
-      } else {
-        const minePayload = current.minePayload || {}
-        const content = choice === 'merge'
-          ? mergeBlockContent(minePayload.content, current.server?.content)
-          : minePayload.content
-        if (block) block.content = content
-        dropSaveConflict(current)
-        const response = await updatePersistedBlock(block || { id: current.blockId }, {
-          ...minePayload,
-          content,
-          expectedVersion: current.server?.version
-        })
-        if (response.success && block) {
-          block.__pendingPayload = null
-          pendingBlockIds.value.delete(block.id)
-        }
-      }
-    }
-    refreshSaveStatus()
-    if (saveStatus.value === 'saved') lastSavedAt.value = new Date()
-  } finally {
-    if (currentSaveConflict.value) currentSaveConflict.value.busy = false
-  }
-}
-
-const handleSaveOnline = async () => {
-  await flushOfflineQueue()
-  window.setTimeout(() => {
-    openStashedSaveConflicts()
-    if (!currentSaveConflict.value) {
-      offlineQueuedCount.value = 0
-      refreshSaveStatus()
-      if (saveStatus.value === 'saved') lastSavedAt.value = new Date()
-    }
-  }, 600)
-}
-const handleSaveOffline = () => {
-  if (!currentSaveConflict.value && (pendingBlockIds.value.size || planMetaDirty.value)) {
-    saveStatus.value = 'offline'
-  }
 }
 
 const persistCurrentOrder = async () => {
@@ -3629,8 +3438,6 @@ const loadPlan = async () => {
     if (bootstrapResponse.success && bootstrapResponse.data?.page) {
       const bootstrap = bootstrapResponse.data
       const plan = normalizePlanForEditor(bootstrap.plan || {})
-      planBaselineUpdatedAt.value = plan.updatedAt || bootstrap.page?.updatedAt || null
-      lastSavedAt.value = plan.updatedAt || bootstrap.page?.updatedAt || null
       title.value = plan.title || ''
       status.value = plan.status || 'not_started'
       priority.value = plan.priority || 'medium'
@@ -3669,8 +3476,6 @@ const loadPlan = async () => {
         return
       }
 
-      planBaselineUpdatedAt.value = plan.updatedAt || null
-      lastSavedAt.value = plan.updatedAt || null
       title.value = plan.title || ''
       status.value = plan.status || 'not_started'
       priority.value = plan.priority || 'medium'
@@ -3698,7 +3503,6 @@ const loadPlan = async () => {
     planMetaDirty.value = false
     if (planMetaSaveTimer) { window.clearTimeout(planMetaSaveTimer); planMetaSaveTimer = null }
     saveStatus.value = 'saved'
-    openStashedSaveConflicts()
     editorHistory.reset(getEditorHistorySnapshot())
     runWhenIdle(() => {
       if (currentLoadSeq !== planLoadSeq) return
@@ -3733,7 +3537,6 @@ const savePendingBlocks = async () => {
     clearBlockSaveTimer(block)
     const payload = block.__pendingPayload || { content: block.content }
     const res = await updatePersistedBlock(block, payload)
-    if (res.queued || res.code === 'SAVE_CONFLICT_HELD' || conflictServerOf(res)) return true
     if (!res.success) throw new Error(res.error || '保存失败')
     block.__pendingPayload = null
     pendingBlockIds.value.delete(blockId)
@@ -3756,10 +3559,8 @@ const saveEverything = async () => {
   const blocksSaved = await savePendingBlocks()
   const planSaved = planMetaDirty.value ? await flushPlanMetaSave() : await syncPlan()
   const orderSaved = await persistCurrentOrder()
-  if (currentSaveConflict.value) saveStatus.value = 'conflict'
-  else if (offlineQueuedCount.value > 0) saveStatus.value = 'offline'
-  else saveStatus.value = blocksSaved && planSaved && orderSaved ? 'saved' : 'error'
-  return blocksSaved && planSaved && orderSaved && !currentSaveConflict.value
+  saveStatus.value = blocksSaved && planSaved && orderSaved ? 'saved' : 'error'
+  return blocksSaved && planSaved && orderSaved
 }
 
 let historyRecordTimer = null
@@ -3789,13 +3590,9 @@ const updateBlockContent = (block, value, extraPayload = {}) => {
       const payload = block.__pendingPayload || { content: block.content }
       const res = await updatePersistedBlock(block, payload)
       if (res.success) {
-        if (block.__pendingPayload === payload) block.__pendingPayload = null
-        if (!block.__pendingPayload) pendingBlockIds.value.delete(block.id)
-        refreshSaveStatus()
-      } else if (res.queued) {
-        saveStatus.value = 'offline'
-      } else if (currentSaveConflict.value) {
-        saveStatus.value = 'conflict'
+        block.__pendingPayload = null
+        pendingBlockIds.value.delete(block.id)
+        saveStatus.value = (pendingBlockIds.value.size || planMetaDirty.value) ? 'unsaved' : 'saved'
       } else {
         saveStatus.value = 'error'
       }
@@ -4356,8 +4153,7 @@ const openScheduleDialog = (block) => {
     blockId: block.id,
     title: blockTitle,
     date: getTodayDateKey(),
-    // 默认预填今天下一个半点，弹窗里点确认即可；太晚则留空（不限时段）
-    startTime: todayStartTime() || '',
+    startTime: '',
     durationMinutes: 60,
     isSubmitting: false
   }
@@ -4381,98 +4177,6 @@ const closeScheduleDialog = () => {
   }
 }
 
-// 自定义弹窗 / 快捷按钮 / 批量安排共用同一条创建路径，保证口径一致
-const createScheduleForBlock = (block, { title: slotTitle, date, startTime, durationMinutes }) => createScheduleBlock({
-  source_type: 'plan_block',
-  plan_id: planId.value,
-  // block.id is the WorkspaceBlock id in the editor; the schedule API
-  // validates plan_block_id against PlanBlock, so send the mirrored id
-  // and let the backend resolve the workspace block as a fallback.
-  plan_block_id: getPlanBlockId(block),
-  workspace_block_id: editorPageId.value ? block.id : null,
-  title: String(slotTitle || '').trim().slice(0, 255),
-  scheduled_date: date,
-  start_time: startTime || null,
-  duration_minutes: Math.min(Math.max(Number(durationMinutes || 60), 5), 480)
-})
-
-const blockScheduleTitle = (block) => (getBlockTextContent(block) || title.value || '未命名计划块').trim().slice(0, 120)
-
-// 待安排池一键安排：预设自带日期/时间/时长，不开弹窗；池子保持打开方便连续安排
-const quickScheduleBlock = async ({ block, preset } = {}) => {
-  if (!block || !preset || batchScheduling.value) return
-  if (String(block.id).startsWith('temp-')) {
-    showError('安排失败', { description: '请先等待当前块保存完成' })
-    return
-  }
-  if (quickSchedulingIds.value.some((id) => String(id) === String(block.id))) return
-  quickSchedulingIds.value = [...quickSchedulingIds.value, block.id]
-  try {
-    const response = await createScheduleForBlock(block, {
-      title: blockScheduleTitle(block),
-      date: preset.date,
-      startTime: preset.startTime,
-      durationMinutes: preset.durationMinutes
-    })
-    if (!response.success) {
-      showError('安排失败', { description: response.error || '请稍后重试' })
-      return
-    }
-    const slot = formatSlotLabel(preset.date, preset.startTime, preset.durationMinutes)
-    if (response.data?.conflict_count) {
-      showInfo(`已安排到 ${slot}，但时间有重叠`, { description: '可以到计划日程视图改期或缩短时长。' })
-    } else {
-      showSuccess(`已安排到 ${slot}`)
-    }
-    await loadPlanScheduleBlocks()
-  } finally {
-    quickSchedulingIds.value = quickSchedulingIds.value.filter((id) => String(id) !== String(block.id))
-  }
-}
-
-// 批量安排：从预设时段起按时长依次排开，避免全部挤在同一时间；逐个创建、汇总汇报
-const batchQuickScheduleBlocks = async ({ blocks: selected, preset } = {}) => {
-  const list = (selected || []).filter((block) => block && !String(block.id).startsWith('temp-'))
-  if (!list.length || !preset || batchScheduling.value) return
-  batchScheduling.value = true
-  let succeeded = 0
-  let conflicts = 0
-  let firstError = ''
-  try {
-    for (const [index, block] of list.entries()) {
-      const slot = slotAtOffset(preset, index)
-      const response = await createScheduleForBlock(block, {
-        title: blockScheduleTitle(block),
-        date: slot.date,
-        startTime: slot.startTime,
-        durationMinutes: slot.durationMinutes
-      })
-      if (response.success) {
-        succeeded += 1
-        if (response.data?.conflict_count) conflicts += 1
-      } else if (!firstError) {
-        firstError = response.error || '请稍后重试'
-      }
-    }
-    await loadPlanScheduleBlocks()
-    const firstSlot = formatSlotLabel(preset.date, preset.startTime, preset.durationMinutes)
-    if (succeeded === list.length && !conflicts) {
-      showSuccess(`已批量安排 ${succeeded} 个计划块`, { description: `从 ${firstSlot} 起依次排开` })
-    } else if (succeeded > 0) {
-      showInfo(`已安排 ${succeeded}/${list.length} 个计划块`, {
-        description: [
-          conflicts ? `${conflicts} 个与已有日程时间重叠` : '',
-          firstError ? `失败原因：${firstError}` : ''
-        ].filter(Boolean).join('；')
-      })
-    } else {
-      showError('批量安排失败', { description: firstError || '请稍后重试' })
-    }
-  } finally {
-    batchScheduling.value = false
-  }
-}
-
 const submitScheduleDialog = async () => {
   const dialog = scheduleDialog.value
   const block = blocks.value.find((item) => String(item.id) === String(dialog.blockId))
@@ -4493,12 +4197,20 @@ const submitScheduleDialog = async () => {
     return
   }
 
+  const durationMinutes = Math.min(Math.max(Number(dialog.durationMinutes || 60), 5), 480)
   scheduleDialog.value.isSubmitting = true
-  const response = await createScheduleForBlock(block, {
-    title: scheduledTitle,
-    date: dialog.date,
-    startTime: dialog.startTime,
-    durationMinutes: dialog.durationMinutes
+  const response = await createScheduleBlock({
+    source_type: 'plan_block',
+    plan_id: planId.value,
+    // block.id is the WorkspaceBlock id in the editor; the schedule API
+    // validates plan_block_id against PlanBlock, so send the mirrored id
+    // and let the backend resolve the workspace block as a fallback.
+    plan_block_id: getPlanBlockId(block),
+    workspace_block_id: editorPageId.value ? block.id : null,
+    title: scheduledTitle.slice(0, 255),
+    scheduled_date: dialog.date,
+    start_time: dialog.startTime || null,
+    duration_minutes: durationMinutes
   })
   scheduleDialog.value.isSubmitting = false
 
@@ -5215,8 +4927,6 @@ onMounted(() => {
   document.addEventListener('keydown', editorKeyboard.handleKeydown)
   window.addEventListener('resize', onResize)
   window.addEventListener('click', onWindowClick)
-  window.addEventListener('online', handleSaveOnline)
-  window.addEventListener('offline', handleSaveOffline)
   removeKeydownListener = () => document.removeEventListener('keydown', onKeydown)
   removeSelectionChangeListener = () => document.removeEventListener('selectionchange', onSelectionChange)
   removeMousemoveListener = () => document.removeEventListener('mousemove', onEditorMousemove)
@@ -5241,30 +4951,10 @@ onBeforeUnmount(() => {
   if (removeEditorHistoryKeydown) removeEditorHistoryKeydown()
   if (removeResizeListener) removeResizeListener()
   if (removeClickListener) removeClickListener()
-  window.removeEventListener('online', handleSaveOnline)
-  window.removeEventListener('offline', handleSaveOffline)
 })
 </script>
 
 <style scoped>
-.save-conflict-banner {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  margin-bottom: 0.75rem;
-  border: 1px solid #f59e0b;
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.9rem;
-  font-size: 0.86rem;
-}
-.save-conflict-banner button {
-  border: 0;
-  background: transparent;
-  font-weight: 700;
-  color: inherit;
-  cursor: pointer;
-  padding: 0;
-}
 .plan-editor-workbench {
   display: grid;
   grid-template-columns: minmax(170px, 0.18fr) minmax(0, 1fr) minmax(220px, 0.24fr);
@@ -6590,5 +6280,7 @@ onBeforeUnmount(() => {
 .plan-new-line{color:var(--notion-faint);font-size:16px;padding:3px 0 3px 64px}
 .plan-new-line:hover{color:var(--notion-muted)}
 @media(max-width:640px){.plan-editor-surface{padding:16px 16px 30vh!important}.plan-new-line{padding-left:0}}
-
+.xiaoan-fab{position:fixed;right:1.25rem;bottom:1.5rem;z-index:70;border:1px solid var(--copper,#b08d57);color:var(--copper,#b08d57);background:var(--workbench-surface,#fff);border-radius:999px;padding:.6rem 1.15rem;font-weight:700;font-size:.9rem;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.14)}
+.xiaoan-fab:hover{transform:translateY(-1px)}
+.plan-row.xiaoan-flash{background:color-mix(in srgb,var(--copper,#b08d57) 16%,transparent)!important;transition:background .4s ease}
 </style>

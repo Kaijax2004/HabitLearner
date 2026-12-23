@@ -14,7 +14,6 @@ const {
 } = require('../models');
 const { invalidateUserCache } = require('../utils/cache');
 const { generateJson } = require('../utils/aiSupply');
-const { parseSaveBaseline, isStaleUpdatedAt, recordSyncToken, sendConflict } = require('../utils/saveConflict');
 
 const PAGE_TYPES = ['plan', 'note', 'memo'];
 const isPageType = (value) => PAGE_TYPES.includes(value);
@@ -59,8 +58,7 @@ const serializeRecord = (page, blocks) => {
     pinned: Boolean(json.pinned),
     updated_at: json.updatedAt || null,
     created_at: json.createdAt || null,
-    // 冲突基线：全量保存时原样带回 baseSyncToken，服务端据此判冲突
-    ...(blocks ? { sync_token: recordSyncToken(json, blocks), summary: pagePreview(blocks), preview: pagePreview(blocks) } : {})
+    ...(blocks ? { summary: pagePreview(blocks), preview: pagePreview(blocks) } : {})
   };
 };
 
@@ -319,60 +317,12 @@ exports.getRecord = async (req, res, next) => {
 // content/blocks 为正文全量替换；增量块编辑走现有 editor 接口。
 exports.updateRecord = async (req, res, next) => {
   try {
-    let page = await getOwnedPage(req.params.id, req.userId);
+    const page = await getOwnedPage(req.params.id, req.userId);
     if (!page || page.status === 'archived') return fail(res, 404, '记录不存在');
 
-    // 冲突不丢字：全量保存（标题/正文）带基线时在事务内锁行比对——
-    // baseSyncToken 与当前指纹不一致，或 baseUpdatedAt 早于服务端
-    // updatedAt → 409 + 对方版（data.server 含 blocks 与新 sync_token），
-    // 客户端三选后带对方版基线（或 force）重发。不带基线（旧客户端）、
-    // 只改 pinned/properties/parent_id、提交内容与服务端一致时不误报。
-    const baseline = parseSaveBaseline(req.body);
-    let conflict = null;
-
     await sequelize.transaction(async (transaction) => {
-      const locked = await WorkspacePage.findOne({
-        where: { id: page.id, user_id: req.userId },
-        transaction,
-        ...(transaction.LOCK ? { lock: transaction.LOCK.UPDATE } : {})
-      });
-      if (locked) page = locked;
-      const currentBlocks = await loadBlocks(page.id, transaction);
-
-      const wantsContent = req.body.title !== undefined
-        || typeof req.body.content === 'string'
-        || Array.isArray(req.body.blocks);
-      if (!baseline.force && wantsContent
-        && (baseline.baseSyncToken !== undefined || baseline.baseUpdatedAt !== undefined)) {
-        const currentToken = recordSyncToken(page, currentBlocks);
-        const stale = (baseline.baseSyncToken !== undefined
-            && String(baseline.baseSyncToken) !== currentToken)
-          || (baseline.baseSyncToken === undefined
-            && isStaleUpdatedAt(baseline.baseUpdatedAt, page.updatedAt));
-        if (stale) {
-          const incomingTexts = Array.isArray(req.body.blocks)
-            ? req.body.blocks.map((block) => blockText(block))
-            : (typeof req.body.content === 'string' ? paragraphsOf(req.body.content) : null);
-          const identical = (req.body.title === undefined
-              || (trimText(req.body.title, 255) || '无标题') === page.title)
-            && (incomingTexts === null
-              || JSON.stringify(incomingTexts) === JSON.stringify(currentBlocks.map((block) => blockText(block))));
-          if (!identical) {
-            conflict = {
-              server: {
-                ...serializeRecord(page, currentBlocks),
-                blocks: currentBlocks.map(serialize)
-              },
-              baseUpdatedAt: baseline.baseUpdatedAt,
-              baseSyncToken: baseline.baseSyncToken
-            };
-            return;
-          }
-        }
-      }
-
-      if (wantsContent) {
-        pushHistory(page, snapshotOf(page, currentBlocks, 'edit'));
+      if (req.body.title !== undefined || typeof req.body.content === 'string' || Array.isArray(req.body.blocks)) {
+        pushHistory(page, snapshotOf(page, await loadBlocks(page.id, transaction), 'edit'));
       }
       if (req.body.title !== undefined) page.title = trimText(req.body.title, 255) || '无标题';
       if (req.body.pinned !== undefined) page.pinned = Boolean(req.body.pinned);
@@ -412,14 +362,6 @@ exports.updateRecord = async (req, res, next) => {
         await appendBlocks(page, items.length ? items : [{ type: 'text', text: '' }], transaction);
       }
     });
-
-    if (conflict) {
-      return sendConflict(res, {
-        code: 'RECORD_CONFLICT',
-        message: '这条记录已被其他设备修改，请选择保留哪一版',
-        ...conflict
-      });
-    }
 
     const blocks = await loadBlocks(page.id);
     invalidateUserCache(req.userId);

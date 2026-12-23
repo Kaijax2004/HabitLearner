@@ -367,6 +367,57 @@ const proposeWrite = async (userId, tokenName, name, args) => {
   return proposal;
 };
 
+/* 读工具（内置小安与外部 MCP 同源）：返回 {summary, data}，未知工具抛错 */
+const READ_TOOLS = ['get_today', 'list_habits', 'search', 'list_due_review_cards', 'get_week_stats', 'list_captures', 'list_records'];
+const executeRead = async (userId, name, args = {}) => {
+  if (name === 'get_today') return readToday(userId);
+  if (name === 'get_week_stats') return readWeekStats(userId);
+  if (name === 'list_habits') {
+    const habits = await habitsWithToday(userId);
+    const pending = habits.filter((h) => !h.doneToday);
+    return {
+      summary: habits.length
+        ? `共 ${habits.length} 个习惯，今天已打卡 ${habits.length - pending.length} 个${pending.length ? `，还差 ${pending.map((h) => h.name).join('、')}` : ''}。`
+        : '还没有习惯。',
+      data: { habits }
+    };
+  }
+  if (name === 'search') {
+    const { globalSearch } = require('./p2Controller');
+    const data = await globalSearch(userId, args.q || '', 20);
+    return { summary: data.total ? `找到 ${data.total} 条相关内容。` : '没有找到相关内容。', data };
+  }
+  if (name === 'list_due_review_cards') {
+    const cards = await ReviewCard.findAll({
+      where: { user_id: userId, next_review_date: { [Op.lte]: dayKey() } },
+      order: [['next_review_date', 'ASC']], limit: 50
+    });
+    return {
+      summary: cards.length ? `今天有 ${cards.length} 张复习卡到期：${cards.slice(0, 5).map((c) => c.title).join('、')}。` : '今天没有到期的复习卡。',
+      data: { cards: cards.map((c) => ({ id: c.id, title: c.title, question: c.question, next_review_date: String(c.next_review_date).slice(0, 10) })) }
+    };
+  }
+  if (name === 'list_captures') {
+    const captures = await QuickCapture.findAll({ where: { user_id: userId, status: 'pending' }, order: [['createdAt', 'DESC']], limit: 50 });
+    return { summary: `收集箱待整理 ${captures.length} 条。`, data: { captures: captures.map((c) => ({ id: c.id, content: c.content, createdAt: c.createdAt })) } };
+  }
+  if (name === 'list_records') {
+    const records = await WorkspacePage.findAll({ where: { user_id: userId, status: 'active' }, order: [['updatedAt', 'DESC']], limit: 50 });
+    return { summary: `共 ${records.length} 条记录。`, data: { records: records.map((p) => ({ id: p.id, title: p.title, page_type: p.page_type, updatedAt: p.updatedAt })) } };
+  }
+  throw Object.assign(new Error(`未知读工具 ${name}`), { statusCode: 400, rpcCode: -32602 });
+};
+/* 内置小安直达工具层：读直达、低风险写直落（回执即确认）；权限边界与小爱令牌一致 */
+const executeToolInternal = async (userId, name, args = {}) => {
+  if (READ_TOOLS.includes(name)) return executeRead(userId, name, args);
+  if (WRITE_TOOLS.includes(name)) return executeWrite(userId, name, args);
+  throw Object.assign(new Error(`未知工具 ${name}`), { statusCode: 400, rpcCode: -32602 });
+};
+exports.READ_TOOLS = READ_TOOLS;
+exports.executeRead = executeRead;
+exports.executeToolInternal = executeToolInternal;
+exports.readToday = readToday;
+
 const callTool = async (req, name, args = {}) => {
   const userId = req.apiUserId;
   const scope = req.apiToken?.scope || 'read+propose';
@@ -380,37 +431,8 @@ const callTool = async (req, name, args = {}) => {
     if (hit) return { summary: hit.summary, data: hit.data, idempotentReplay: true };
   }
   let result;
-  if (name === 'get_today') result = await readToday(userId);
-  else if (name === 'get_week_stats') result = await readWeekStats(userId);
-  else if (name === 'list_habits') {
-    const habits = await habitsWithToday(userId);
-    const pending = habits.filter((h) => !h.doneToday);
-    result = {
-      summary: habits.length
-        ? `共 ${habits.length} 个习惯，今天已打卡 ${habits.length - pending.length} 个${pending.length ? `，还差 ${pending.map((h) => h.name).join('、')}` : ''}。`
-        : '还没有习惯。',
-      data: { habits }
-    };
-  } else if (name === 'search') {
-    const { globalSearch } = require('./p2Controller');
-    const data = await globalSearch(userId, args.q || '', 20);
-    result = { summary: data.total ? `找到 ${data.total} 条相关内容。` : '没有找到相关内容。', data };
-  } else if (name === 'list_due_review_cards') {
-    const cards = await ReviewCard.findAll({
-      where: { user_id: userId, next_review_date: { [Op.lte]: dayKey() } },
-      order: [['next_review_date', 'ASC']], limit: 50
-    });
-    result = {
-      summary: cards.length ? `今天有 ${cards.length} 张复习卡到期：${cards.slice(0, 5).map((c) => c.title).join('、')}。` : '今天没有到期的复习卡。',
-      data: { cards: cards.map((c) => ({ id: c.id, title: c.title, question: c.question, next_review_date: String(c.next_review_date).slice(0, 10) })) }
-    };
-  } else if (name === 'list_captures') {
-    const captures = await QuickCapture.findAll({ where: { user_id: userId, status: 'pending' }, order: [['createdAt', 'DESC']], limit: 50 });
-    result = { summary: `收集箱待整理 ${captures.length} 条。`, data: { captures: captures.map((c) => ({ id: c.id, content: c.content, createdAt: c.createdAt })) } };
-  } else if (name === 'list_records') {
-    const records = await WorkspacePage.findAll({ where: { user_id: userId, status: 'active' }, order: [['updatedAt', 'DESC']], limit: 50 });
-    result = { summary: `共 ${records.length} 条记录。`, data: { records: records.map((p) => ({ id: p.id, title: p.title, page_type: p.page_type, updatedAt: p.updatedAt })) } };
-  } else if (name === 'propose_capture') {
+  if (READ_TOOLS.includes(name)) result = await executeRead(userId, name, args);
+  else if (name === 'propose_capture') {
     const proposal = await proposeWrite(userId, req.apiToken?.name, 'create_capture', { content: args.content });
     result = { summary: '已生成提案，等你在习知里确认后落库。', data: { proposalId: proposal.id, pending: true } };
   } else if (WRITE_TOOLS.includes(name)) {

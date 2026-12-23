@@ -1040,4 +1040,8 @@ exports.chat = async (req, res, next) => {
 };
 
 module.exports.buildAssistantContext = buildAssistantContext;
+// 小安 v2 复用：动作规范化（真实 id 校验）与回复防 JSON 外露，不另写一套
+module.exports.normalizeAssistantActionPlan = normalizeAssistantActionPlan;
+module.exports.sanitizeAssistantReply = sanitizeAssistantReply;
+module.exports.parseAssistantJson = parseAssistantJson;
 module.exports._internals = { CONTEXT_BUDGETS, pickScene, budgetHistory, trimWorkspaceContext, trimPlanContext };

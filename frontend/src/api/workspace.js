@@ -64,3 +64,70 @@ export const updateAiSelection = (payload) => api.put('/workspace/ai-providers/s
 export const testAiProvider = (id) => api.post(`/workspace/ai-providers/${id}/test`)
 export const runWorkspaceAi = (payload) => api.post('/workspace/ai/run', payload)
 export const transcribeVoice = (payload) => api.post('/workspace/voice/transcribe', payload)
+// 小安 v2 内置对话（与手机端同一 API 契约）
+export const getXiaoanStatus = (params = {}) => api.get('/workspace/xiaoan/status', params)
+export const listXiaoanConversations = (params = {}) => api.get('/workspace/xiaoan/conversations', params)
+export const createXiaoanConversation = (payload = {}) => api.post('/workspace/xiaoan/conversations', payload)
+export const getXiaoanConversation = (id) => api.get(`/workspace/xiaoan/conversations/${id}`)
+export const updateXiaoanConversation = (id, payload) => api.put(`/workspace/xiaoan/conversations/${id}`, payload)
+export const deleteXiaoanConversation = (id) => api.delete(`/workspace/xiaoan/conversations/${id}`)
+export const sendXiaoanMessage = (conversationId, payload) => (conversationId
+  ? api.post(`/workspace/xiaoan/conversations/${conversationId}/messages`, payload)
+  : api.post('/workspace/xiaoan/chat', payload))
+export const regenerateXiaoanMessage = (id, payload = {}) => api.post(`/workspace/xiaoan/conversations/${id}/regenerate`, payload)
+export const undoXiaoanCard = (conversationId, cardId) => api.post(`/workspace/xiaoan/conversations/${conversationId}/cards/${cardId}/undo`)
+export const decideXiaoanProposal = (conversationId, cardId, approve) => api.post(`/workspace/xiaoan/conversations/${conversationId}/cards/${cardId}/${approve ? 'confirm' : 'reject'}`)
+export const editXiaoanCard = (conversationId, cardId, payload) => api.put(`/workspace/xiaoan/conversations/${conversationId}/cards/${cardId}`, payload)
+
+// SSE 准流式发送：onEvent(event, data)；signal 可中止（停止按钮）。返回 done 数据。
+export const streamXiaoanMessage = async (conversationId, payload, { onEvent, signal } = {}) => {
+  const { API_BASE_URL } = await import('../utils/apiBase.js')
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('token') : ''
+  const path = conversationId
+    ? `/workspace/xiaoan/conversations/${conversationId}/messages?stream=1`
+    : '/workspace/xiaoan/chat?stream=1'
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+    signal
+  })
+  if (!response.ok || !response.body) {
+    const data = await response.json().catch(() => null)
+    throw new Error(data?.error || `小安请求失败（${response.status}）`)
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let done = null
+  let streamError = null
+  for (;;) {
+    const { value, done: finished } = await reader.read()
+    if (finished) break
+    buffer += decoder.decode(value, { stream: true })
+    let idx = buffer.indexOf('\n\n')
+    while (idx >= 0) {
+      const chunk = buffer.slice(0, idx)
+      buffer = buffer.slice(idx + 2)
+      const event = (chunk.match(/^event:\s*(.+)$/m) || [])[1] || 'message'
+      const dataLine = (chunk.match(/^data:\s*(.+)$/m) || [])[1]
+      if (dataLine) {
+        try {
+          const data = JSON.parse(dataLine)
+          if (event === 'done') done = data
+          if (event === 'error') streamError = data
+          onEvent?.(event, data)
+        } catch { /* 半包忽略，等下一帧 */ }
+      }
+      idx = buffer.indexOf('\n\n')
+    }
+  }
+  if (streamError) throw Object.assign(new Error(streamError.error || '小安暂时没处理成功'), { code: streamError.code })
+  if (!done) throw new Error('小安回复中断，已生成部分保留，可重试。')
+  return done
+}

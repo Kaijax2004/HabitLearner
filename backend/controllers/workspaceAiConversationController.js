@@ -12,8 +12,42 @@ const normalizePlanId = (value) => {
 
 // 待确认动作随消息保存：所有 assistant_action 可回放，payload 限长防膨胀
 const ALLOWED_ACTIONS = new Set(['create_habit','create_plan','fill_plan_outline','create_capture','save_review','complete_today_schedule_block','schedule_plan_block_today','start_focus_session','create_review_cards','classify_captures','rescue_habit','apply_review_adjustment','schedule_blocks','update_blocks','summarize_page','split_page_tasks']);
+// 小安 v2 回执/提案卡随消息持久化（跨端一致）：只保留白名单字段，undo 描述符限长
+const CARD_STATUSES = new Set(['done', 'pending', 'failed', 'undone', 'rejected', 'confirmed']);
+const normalizeReceiptCard = (card) => {
+  if (!card || !['receipt', 'proposal'].includes(card.type)) return null;
+  const str = (v, n) => String(v || '').slice(0, n);
+  const undo = card.undo && typeof card.undo === 'object' && JSON.stringify(card.undo).length <= 4000
+    ? card.undo : null;
+  const payload = card.payload && typeof card.payload === 'object' && JSON.stringify(card.payload).length <= 4000
+    ? card.payload : undefined;
+  const entity = card.entity && typeof card.entity === 'object' && JSON.stringify(card.entity).length <= 2000
+    ? card.entity : undefined;
+  return {
+    id: str(card.id, 64),
+    type: card.type,
+    kind: str(card.kind, 40),
+    action: str(card.action, 60) || undefined,
+    tool: str(card.tool, 60) || undefined,
+    label: str(card.label, 40),
+    title: str(card.title, 160),
+    summary: str(card.summary, 500),
+    status: CARD_STATUSES.has(card.status) ? card.status : 'done',
+    tier: ['A', 'B', 'C'].includes(card.tier) ? card.tier : undefined,
+    needsReview: Boolean(card.needsReview) || undefined,
+    providerLabel: str(card.providerLabel, 120) || undefined,
+    undoable: Boolean(card.undoable && undo),
+    undo,
+    payload,
+    entity,
+    error: str(card.error, 300) || undefined,
+    createdAt: card.createdAt || undefined
+  };
+};
+
 const normalizeMessageActions = (actions) => {
   if (!Array.isArray(actions)) return undefined;
+  const cards = actions.map(normalizeReceiptCard).filter(Boolean).slice(0, 6);
   const normalized = actions
     .filter((action) => action?.type === 'assistant_action' && ALLOWED_ACTIONS.has(action?.action))
     .slice(0, 4)
@@ -35,7 +69,8 @@ const normalizeMessageActions = (actions) => {
       };
     })
     .filter(Boolean);
-  return normalized.length ? normalized : undefined;
+  const all = [...cards, ...normalized].slice(0, 8);
+  return all.length ? all : undefined;
 };
 
 const normalizeRouting = (routing) => {
@@ -63,6 +98,7 @@ const normalizeMessages = (messages) => {
       model: message.model ? String(message.model).slice(0, 120) : null,
       routing: normalizeRouting(message.routing),
       source: message.source ? String(message.source).slice(0, 40) : null,
+      providerLabel: message.providerLabel ? String(message.providerLabel).slice(0, 120) : null,
       actions: normalizeMessageActions(message.actions)
     }))
     .filter((message) => message.content)

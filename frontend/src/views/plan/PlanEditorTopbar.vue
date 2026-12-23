@@ -2,7 +2,10 @@
   <header class="plan-editor-topbar mb-4 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2 text-sm">
-        <EditorSaveStatus :text="saveStatusText" />
+        <span class="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
+          <span class="h-2 w-2 rounded-full" :class="saveDotClass"></span>
+          <span>{{ saveStatusText }}</span>
+        </span>
         <span class="text-xs text-muted-foreground">{{ blockCount }} 块 · {{ wordCount }} 字</span>
         <span
           v-if="selectedBlockCount"
@@ -91,7 +94,6 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
 import { formatDisplayDate } from '@/utils/date'
-import EditorSaveStatus from '@/components/editor/EditorSaveStatus.vue'
 
 const props = defineProps({
   planId: { type: [String, Number, null], default: null },

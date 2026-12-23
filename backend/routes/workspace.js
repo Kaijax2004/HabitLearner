@@ -8,6 +8,7 @@ const workspaceAssistantActionController = require('../controllers/workspaceAssi
 const workspaceAiController = require('../controllers/workspaceAiController');
 const workspaceAiConversationController = require('../controllers/workspaceAiConversationController');
 const recordsController = require('../controllers/recordsController');
+const xiaoanController = require('../controllers/xiaoanController');
 const voiceTranscribeController = require('../controllers/voiceTranscribeController');
 const p2Controller = require('../controllers/p2Controller');
 const authMiddleware = require('../middleware/auth');
@@ -72,6 +73,20 @@ router.get('/assistant/conversations/:id', workspaceAiConversationController.get
 router.post('/assistant/conversations', workspaceAiConversationController.create);
 router.put('/assistant/conversations/:id', workspaceAiConversationController.update);
 router.delete('/assistant/conversations/:id', workspaceAiConversationController.remove);
+// 小安 v2 内置对话（今日条/小组件/记录页生成/网页面板共用；收集页不加）
+router.get('/xiaoan/status', xiaoanController.status);
+router.get('/xiaoan/conversations', xiaoanController.listConversations);
+router.post('/xiaoan/conversations', xiaoanController.createConversation);
+router.delete('/xiaoan/conversations', xiaoanController.clearConversations);
+router.get('/xiaoan/conversations/:id', xiaoanController.getConversation);
+router.put('/xiaoan/conversations/:id', xiaoanController.updateConversation);
+router.delete('/xiaoan/conversations/:id', xiaoanController.removeConversation);
+router.post('/xiaoan/conversations/:id/messages', xiaoanController.sendMessage);
+router.post('/xiaoan/chat', xiaoanController.sendMessage);
+router.post('/xiaoan/conversations/:id/regenerate', xiaoanController.regenerate);
+router.post('/xiaoan/conversations/:id/cards/:cardId/undo', xiaoanController.undoCardAction);
+router.post('/xiaoan/conversations/:id/cards/:cardId/:decision(confirm|reject)', xiaoanController.decideProposal);
+router.put('/xiaoan/conversations/:id/cards/:cardId', xiaoanController.editCardAction);
 router.post('/ai/run', workspaceAiController.run);
 router.post('/voice/transcribe', voiceTranscribeController.transcribe);
 router.post('/voice/warmup', voiceTranscribeController.warmup);
