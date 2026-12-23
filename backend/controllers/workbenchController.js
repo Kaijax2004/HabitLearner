@@ -436,3 +436,32 @@ exports.getGrowth = async (req, res, next) => {
     });
   } catch (e) { next(e); }
 };
+
+// 语音智能收集（阶段1）：说完就落、回执即确认，撤销/改时间/编辑内容无二次确认
+const smartCaptureService = require('../utils/smartCaptureService');
+const smartFail = (res, e) => res.status(e.statusCode || 500).json({
+  success: false, error: e.message || '智能安排失败', message: e.message || '智能安排失败，原文可先收进收集箱', code: e.statusCode || 500
+});
+exports.voiceSmartCapture = async (req, res, next) => {
+  try {
+    const data = await smartCaptureService.smartCapture(req.userId, {
+      transcript: req.body.transcript || req.body.content || req.body.text,
+      transcriptRaw: req.body.transcript_raw || req.body.transcriptRaw || null,
+      source: ['mobile', 'web', 'widget'].includes(req.body.source) ? req.body.source : 'web',
+      idempotencyKey: req.body.idempotency_key || req.body.idempotencyKey || null
+    });
+    ok(res, data, data.receipt_text);
+  } catch (e) { if (e.statusCode) return smartFail(res, e); next(e); }
+};
+exports.undoSmartCapture = async (req, res, next) => {
+  try {
+    const data = await smartCaptureService.undoSmart(req.userId, Number(req.params.id));
+    ok(res, data, data.receipt_text);
+  } catch (e) { if (e.statusCode) return smartFail(res, e); next(e); }
+};
+exports.updateSmartCapture = async (req, res, next) => {
+  try {
+    const data = await smartCaptureService.updateSmart(req.userId, Number(req.params.id), req.body || {});
+    ok(res, data, data.receipt_text);
+  } catch (e) { if (e.statusCode) return smartFail(res, e); next(e); }
+};

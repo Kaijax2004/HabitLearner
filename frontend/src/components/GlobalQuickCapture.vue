@@ -41,6 +41,10 @@
           ></textarea>
         </div>
 
+        <div class="mt-4">
+          <VoiceSmartCapture source="web" @done="onSmartDone" @text="onVoiceText" />
+        </div>
+
         <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
           <p class="text-xs text-muted-foreground">快捷键：Ctrl + Shift + C 打开，Ctrl/⌘ + Enter 保存。</p>
           <div class="flex gap-2">
@@ -61,6 +65,7 @@ import { useRouter } from 'vue-router'
 import { createQuickCapture } from '@/api/workspace.js'
 import { useToast } from '@/composables/useToast'
 import { queueOffline } from '@/composables/useOfflineQueue.js'
+import VoiceSmartCapture from '@/components/VoiceSmartCapture.vue'
 
 const router = useRouter()
 const { success, error } = useToast()
@@ -109,6 +114,12 @@ const submit = async () => {
   draft.type = 'idea'
   closePanel()
   success('已加入收集箱', { description: '稍后可以转计划、复盘、学习笔记或轨道沉淀。' })
+}
+
+// 语音智能安排：回执卡停留在弹窗内（撤销/改时间/编辑），不自动关窗挡操作
+const onSmartDone = () => {}
+const onVoiceText = (result) => {
+  draft.content = (draft.content ? `${draft.content.trim()} ` : '') + result.text
 }
 
 const goToCaptures = () => {

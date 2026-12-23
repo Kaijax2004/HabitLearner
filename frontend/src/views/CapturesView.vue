@@ -47,13 +47,7 @@
               placeholder="例如：把今天的学习收获转成一个 20 分钟行动"
             ></textarea>
 
-            <div v-if="voiceState === 'recording'" class="voice-wave" aria-label="正在录音">
-              <i v-for="(h, i) in voiceBars" :key="i" :style="{ height: h + 'px' }"></i>
-              <span>正在听…说话波形会动</span>
-            </div>
-            <button class="capture-voice-button w-full" type="button" @click="toggleVoice">
-              {{ voiceState === 'recording' ? '录音中…点一下结束（60 秒内）' : voiceState === 'transcribing' ? '转写整理中…' : voiceState === 'requesting' ? '申请麦克风权限中…请在弹窗点「允许」' : voiceState === 'unsupported' ? '此浏览器不支持语音速记' : '语音速记（说完自动整理成文）' }}
-            </button>
+            <VoiceSmartCapture source="web" @text="onVoiceTextOnly" @done="onVoiceSmartDone" />
             <div v-if="lastVoice" class="flex items-center gap-2 text-xs">
               <span class="text-muted-foreground">已智能整理</span>
               <button type="button" class="underline" @click="toggleVoiceRaw">{{ voiceShowRaw ? '看整理后' : '看原文' }}</button>
@@ -294,7 +288,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import BaseCard from '@/components/BaseCard.vue'
@@ -314,7 +308,7 @@ import { getHabits } from '@/api/habits.js'
 import { organizeCapture, batchOrganizeCaptures, batchArchiveCaptures } from '@/api/workbench.js'
 import { listPlans } from '@/api/plans.js'
 import { useToast } from '@/composables/useToast'
-import { ensureMicrophonePermission, isCloudRecordingSupported, startCloudRecording, transcribeCloudAudioFull, prewarmVoice } from '@/utils/voice.js'
+import VoiceSmartCapture from '@/components/VoiceSmartCapture.vue'
 
 const router = useRouter()
 const { success, successWithUndo, error } = useToast()
@@ -341,21 +335,19 @@ const draft = reactive({
   type: 'idea',
   content: ''
 })
-// 语音速记（v1.9.0）：录音 → 自托管转写（可在 AI 设置换自己的 AI）→ 智能整理成文
-const voiceState = ref('idle') // idle|requesting|recording|transcribing|unsupported
+// 语音智能安排（v1.9.39）：VoiceSmartCapture 组件负责录音→转写→智能落库；只转文字回填输入框
 const lastVoice = ref(null) // { rawText, polishedText, base }
 const voiceShowRaw = ref(false)
-const voiceStageText = ref('')
-const voiceBars = ref(Array.from({ length: 28 }, () => 4))
-let voiceLevelAt = 0
-const onVoiceLevel = (level) => {
-  const now = Date.now()
-  if (now - voiceLevelAt < 70) return
-  voiceLevelAt = now
-  voiceBars.value = [...voiceBars.value.slice(1), 5 + Math.round(level * 38)]
-}
-let cloudRecorder = null
 let voiceBase = ''
+
+const onVoiceTextOnly = (result) => {
+  voiceBase = draft.content ? `${draft.content.trim()} ` : ''
+  lastVoice.value = { rawText: result.rawText || result.text, polishedText: result.polishedText || result.text, base: voiceBase }
+  voiceShowRaw.value = false
+  appendVoiceText(result.text)
+  success('已转成文字，确认后加入收集箱')
+}
+const onVoiceSmartDone = async () => { await loadCaptures() }
 
 const toggleVoiceRaw = () => {
   if (!lastVoice.value) return
@@ -366,64 +358,6 @@ const toggleVoiceRaw = () => {
 const appendVoiceText = (text) => {
   draft.content = (voiceBase + text).slice(0, 1200)
 }
-
-const finishCloudRecording = async (recordedPromise) => {
-  voiceState.value = 'transcribing'
-  try {
-    const recorded = await recordedPromise
-    const result = await transcribeCloudAudioFull(recorded, null, (stageName, extra) => {
-      if (stageName === 'recorded') voiceStageText.value = '语音已录入'
-      else if (stageName === 'transcribing') voiceStageText.value = extra?.total > 1 ? `正在转成文字 ${extra.done}/${extra.total}` : '正在转成文字…'
-      // 真流式：转写原文先上屏，润色 delta 逐字替换进输入框
-      else if (stageName === 'transcribed') { voiceStageText.value = '智能整理中…'; if (extra?.rawText) appendVoiceText(extra.rawText) }
-      else if (stageName === 'polishing') { voiceStageText.value = extra?.mode === 'ai' ? 'AI 润色中…' : '智能整理中…'; if (extra?.delta) appendVoiceText(extra.delta) }
-      else if (stageName === 'done') voiceStageText.value = '完成'
-    })
-    lastVoice.value = { rawText: result.rawText || result.text, polishedText: result.polishedText || result.text, base: voiceBase }
-    voiceShowRaw.value = false
-    appendVoiceText(result.text)
-    voiceState.value = 'idle'
-    success('已转成文字，确认后加入收集箱')
-  } catch (e) {
-    voiceState.value = 'idle'
-    error(e.message || '转写失败', { description: e.hint || '请重试，或用输入法语音键输入' })
-  } finally {
-    cloudRecorder = null
-  }
-}
-
-const startCloudVoice = async () => {
-  if (!isCloudRecordingSupported()) {
-    voiceState.value = 'unsupported'
-    error('此浏览器不支持录音', { description: '可用 Chrome/Edge 打开本站，或用手机端 App / 输入法语音键' })
-    return
-  }
-  voiceBase = draft.content ? `${draft.content.trim()} ` : ''
-  try {
-    prewarmVoice()
-    voiceBars.value = Array.from({ length: 28 }, () => 4)
-    cloudRecorder = await startCloudRecording({ maxMs: 60000, onAutoStop: (p) => finishCloudRecording(p), onLevel: onVoiceLevel })
-    voiceState.value = 'recording'
-  } catch (e) {
-    voiceState.value = 'idle'
-    error('录音启动失败', { description: e.message || '请确认麦克风权限后重试，或用输入法语音键' })
-  }
-}
-
-const toggleVoice = async () => {
-  if (voiceState.value === 'recording') { const r = cloudRecorder; if (r) finishCloudRecording(r.stop()); return }
-  if (voiceState.value === 'requesting' || voiceState.value === 'transcribing') return
-  voiceState.value = 'requesting'
-  const perm = await ensureMicrophonePermission()
-  if (!perm.ok) { voiceState.value = 'idle'; error(perm.title, { description: perm.description }); return }
-  voiceState.value = 'idle'
-  await startCloudVoice()
-}
-
-onUnmounted(() => {
-  cloudRecorder?.cancel()
-})
-
 
 const statusFilters = [
   { label: '待处理', value: 'pending' },
@@ -900,7 +834,6 @@ const confirmBatchClassify = async () => {
 }
 
 onMounted(async () => {
-  prewarmVoice()
   await Promise.all([loadCaptures(), loadConversionTargets()])
 })
 </script>

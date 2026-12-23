@@ -1,5 +1,5 @@
 // 习知 PWA Service Worker：离线壳缓存 + 通知点击 + Web Push 接收
-const CACHE = 'habitlearner-shell-v6'
+const CACHE = 'habitlearner-shell-v7'
 const SHELL = ['/', '/site.webmanifest', '/favicon.png']
 
 self.addEventListener('install', (event) => {

@@ -184,6 +184,14 @@ const executeWrite = async (userId, name, args = {}) => {
   if (name === 'create_capture') {
     const content = trimText(args.content, 4000);
     if (!content) throw Object.assign(new Error('content 不能为空，请告诉我要记什么'), { statusCode: 400 });
+    if (args.smart === true || args.smart === 'true') {
+      const { smartCapture } = require('../utils/smartCaptureService');
+      const r = await smartCapture(userId, {
+        transcript: content, source: 'mcp',
+        idempotencyKey: args.idempotency_key || null
+      });
+      return { summary: r.receipt_text, data: { id: r.capture_id, tier: r.tier, intent: r.intent, linked: r.linked, provider: r.provider, needs_review: r.needs_review } };
+    }
     const created = await QuickCapture.create({
       user_id: userId, type: 'idea', content,
       metadata: { source: 'mcp' }
@@ -203,6 +211,27 @@ const executeWrite = async (userId, name, args = {}) => {
   }
   if (name === 'schedule_task') {
     const title = trimText(args.title, 255);
+    const naturalText = trimText(args.text || args.content || args.natural_language, 4000);
+    // 自然语言整句（传 text，或 title 本身带日期/时间且没传 date）走与 App 内同一套智能抽取落库；
+    // 结构化 title+date/time 行为不变。
+    const looksNatural = !args.date && /(今天|今晚|明天|后天|周[一二三四五六日天]|星期[一二三四五六日天]|\d+月\d+[日号]|(上午|下午|晚上|早上|中午)?\s*[\d一二三四五六七八九十]+\s*点|提前.+提醒|提醒我)/.test(title);
+    if (naturalText || looksNatural) {
+      const { smartCapture } = require('../utils/smartCaptureService');
+      const r = await smartCapture(userId, {
+        transcript: naturalText || title, source: 'mcp',
+        idempotencyKey: args.idempotency_key || null
+      });
+      return {
+        summary: r.receipt_text,
+        data: {
+          id: r.linked?.id || null, capture_id: r.capture_id, tier: r.tier, intent: r.intent,
+          title: r.extraction?.title || title, date: r.extraction?.date || null,
+          startTime: r.extraction?.time || null,
+          reminderMinutesBefore: r.extraction?.reminder_minutes_before ?? null,
+          provider: r.provider, needs_review: r.needs_review
+        }
+      };
+    }
     if (!title) throw Object.assign(new Error('title 不能为空，请告诉我要安排什么事'), { statusCode: 400 });
     const date = parseDateArg(args.date);
     if (!date) throw Object.assign(new Error('date 没听懂，请用 2026-12-24 或「明天」'), { statusCode: 400 });
@@ -291,9 +320,9 @@ const XIAOAI_TOOLS = [
   tool('get_today', '用户问「今天还有什么没做/今天安排/日程/打卡情况」时调用。返回今日三件事、习惯打卡、日程、复习到期、收集待整理。', {}, [], true),
   tool('list_habits', '用户问「我的习惯/哪些习惯没打卡/坚持多少天」时调用。', {}, [], true),
   tool('check_in_habit', '用户说「打卡/我跑完步了/习惯完成了」时调用。传 habit_name 习惯名。', { habit_name: str('习惯名称，如 跑步'), habit_id: num('习惯 id（可选）') }, []),
-  tool('create_capture', '用户说「记一下/帮我记/别忘了」随手记时调用，存进收集箱。', { content: str('要记的内容') }, ['content']),
+  tool('create_capture', '用户说「记一下/帮我记/别忘了」随手记时调用，存进收集箱。整句带日期时间（如「帮我记明天下午三点开会提前十分钟提醒」）时传 smart=true 直接智能安排。', { content: str('要记的内容'), smart: { type: 'boolean', description: 'true=智能安排（抽日期时间提醒直接落库），默认只收集' } }, ['content']),
   tool('create_record', '用户要新建计划/笔记/备忘时调用。page_type: plan 计划、note 笔记、memo 备忘。', { title: str('标题'), content: str('正文（可选）'), page_type: str('plan/note/memo，默认 memo') }, ['title']),
-  tool('schedule_task', '用户说「提醒我/安排/明天三点开会」排日程时调用。date 可用「明天」或 2026-12-24，time 可用「下午3点」或 15:00。', { title: str('事情'), date: str('日期：今天/明天/2026-12-24'), time: str('时间：15:00 或 下午3点'), duration_minutes: num('时长分钟，默认60'), reminder_minutes_before: num('提前提醒分钟数，如10') }, ['title']),
+  tool('schedule_task', '用户说「提醒我/安排/明天三点开会」排日程时调用。date 可用「明天」或 2026-12-24，time 可用「下午3点」或 15:00。', { title: str('事情；也可直接传整句如「明天下午三点开会提前十分钟提醒我」'), text: str('自然语言整句（可选，与 title 二选一）'), date: str('日期：今天/明天/2026-12-24'), time: str('时间：15:00 或 下午3点'), duration_minutes: num('时长分钟，默认60'), reminder_minutes_before: num('提前提醒分钟数，如10') }, []),
   tool('complete_task', '用户说「做完了/完成了某事」时调用，传 title 事情名。', { title: str('完成的事情名'), schedule_block_id: num('日程 id（可选）') }, []),
   tool('set_top3', '用户要定「今天最重要的三件事」时调用。', { items: { type: 'array', items: { type: 'string' }, description: '三件事，最多3条' } }, ['items']),
   tool('search', '用户在习知里找东西时调用，搜记录/收集/复习卡/习惯。', { q: str('关键词') }, ['q'], true),
