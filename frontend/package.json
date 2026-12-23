@@ -1,6 +1,6 @@
 {
   "name": "habit-learner",
-  "version": "1.9.39",
+  "version": "1.9.40",
   "description": "HabitLearner - 习惯追踪与微学习应用",
   "type": "module",
   "scripts": {

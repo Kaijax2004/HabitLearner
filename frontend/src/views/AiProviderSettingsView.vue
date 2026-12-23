@@ -268,7 +268,7 @@
               <div v-if="!provider.is_official_default" class="provider-actions">
                 <button type="button" class="ghost-button" @click="editAiProvider(provider)">编辑</button>
                 <button type="button" class="ghost-button" :disabled="isTestingAiProvider" @click="testAiProviderConfig(provider.id)">测试</button>
-                <button type="button" class="ghost-button danger" @click="disableAiProvider(provider)">停用</button>
+                <button type="button" class="ghost-button danger" @click="disableAiProvider(provider)">删除</button>
               </div>
             </article>
           </div>
@@ -672,18 +672,18 @@ const testAiProviderConfig = async (providerId) => {
 }
 
 const disableAiProvider = async (provider) => {
-  if (!provider?.id || !await confirmDialog(`确定停用“${provider.name || '该供应商'}”吗？`)) return
+  if (!provider?.id || !await confirmDialog(`确定删除“${provider.name || '该供应商'}”吗？`)) return
 
   try {
     const response = await deleteAiProvider(provider.id)
     if (!response?.success) {
       throw response
     }
-    success('供应商已停用')
+    success('供应商已删除，默认回落小安')
     await loadAiProviders()
     resetAiProviderForm()
   } catch (err) {
-    showError('停用模型引擎失败', {
+    showError('删除供应商失败', {
       description: getErrorDescription(err, '请稍后重试。')
     })
   }

@@ -79,7 +79,7 @@ const saveProvider = async (req, res) => {
       entityType: 'workspace_ai_provider',
       entityId: provider.id,
       action: req.body.id ? 'update' : 'create',
-      after: sanitizeProvider(provider),
+      after: null,
       payload: redactPayload(req.body),
       riskLevel: 'medium'
     });
@@ -106,29 +106,33 @@ const updateProvider = async (req, res, next) => {
 
 const deleteProvider = async (req, res, next) => {
   try {
+    if (isDefaultAiProviderId(req.params.id)) {
+      return res.status(400).json({ success: false, error: '默认供应商「小安」不可删除。', code: 400 });
+    }
     const provider = await WorkspaceAiProvider.findOne({ where: { id: req.params.id, user_id: req.userId } });
     if (!provider) {
       return res.status(404).json({ success: false, error: '小安 模型引擎配置不存在。', code: 404 });
     }
 
     const before = sanitizeProvider(provider);
-    await provider.update({ status: 'disabled', is_default: false });
+    const wasDefault = !!provider.is_default;
+    await provider.destroy(); // 真删除；删的是默认供应商时不提升其它 BYOK，默认回落官方小安（listProviders 逻辑）
     await recordWorkspaceEvent({
       userId: req.userId,
-      eventType: 'workspace.ai_provider.disable',
+      eventType: 'workspace.ai_provider.delete',
       entityType: 'workspace_ai_provider',
       entityId: provider.id,
-      action: 'disable',
+      action: 'delete',
       before,
-      after: sanitizeProvider(provider),
+      after: null,
       payload: {},
       riskLevel: 'medium'
     });
 
     res.json({
       success: true,
-      data: sanitizeProvider(provider),
-      message: '模型引擎配置已停用',
+      data: { id: before.id, deleted: true, wasDefault, defaultFallback: wasDefault ? 'official-default' : null },
+      message: wasDefault ? '供应商已删除，默认已回落小安' : '供应商已删除',
       code: 200
     });
   } catch (error) {
