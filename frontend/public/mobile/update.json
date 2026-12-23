@@ -1,13 +1,13 @@
 {
-  "version": "0.10.52",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.52.apk",
+  "version": "0.10.53",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.53.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.52.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.52.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.52.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.53.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.53.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.53.apk"
   ],
-  "notes": "黑白去铜色，小组件整块可点",
+  "notes": "修复v0.10.52闪退",
   "force": false,
-  "sha256": "c800a62b260de730bfcffa4c9d2667d297209b3bb12d1f760de49856862ae1ab",
-  "size": 7529313
+  "sha256": "0ecce9388e7be69f5bb222cde0db7bbdbb818e01d1dc932c17a3c55cb3a376b6",
+  "size": 7871175
 }
