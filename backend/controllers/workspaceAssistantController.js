@@ -177,7 +177,31 @@ const buildContextIndex = (context = {}) => {
 const normalizeAssistantActionType = (value) => {
   const type = String(value || '').trim();
   if (type === 'backend_action' || type === 'execute' || type === 'action') return 'assistant_action';
+  // 模型常把 type 写成动作名本身（如 type:"fill_plan_outline"），按后端动作处理
+  if (ASSISTANT_BACKEND_ACTIONS.has(type)) return 'assistant_action';
   return ASSISTANT_CLIENT_TYPES.has(type) ? type : '';
+};
+
+// 回复防 JSON 外露：reply 本身是 JSON 信封时只取内层 reply；
+// 解析失败但像 JSON 时降级为纯文本提示，绝不把 actions 原文展示给用户。
+const sanitizeAssistantReply = (value, fallback = '') => {
+  let text = String(value || '').trim();
+  for (let depth = 0; depth < 3; depth += 1) {
+    if (!text.startsWith('{') && !text.startsWith('```')) break;
+    const parsed = parseAssistantJson(text);
+    if (!parsed) break;
+    const inner = String(parsed.reply || parsed.answer || parsed.message || '').trim();
+    if (!inner || inner === text) break;
+    text = inner;
+  }
+  if (/^\{/.test(text) && /"(actions|reply|payload|blocks)"/.test(text)) {
+    const match = text.match(/"reply"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    if (match) {
+      try { return trimText(JSON.parse(`"${match[1]}"`), 4000); } catch (_e) { /* fallthrough */ }
+    }
+    return fallback || '已生成计划大纲，见下方卡片。';
+  }
+  return trimText(text, 4000);
 };
 
 const normalizeAssistantAction = (item = {}, contextIndex, planContext = null) => {
@@ -500,7 +524,7 @@ const normalizeAssistantActionPlan = (parsed, context = {}, planContext = null) 
   return {
     version: 1,
     source: 'ai_structured',
-    reply: trimText(parsed?.reply || parsed?.answer || parsed?.message, 4000),
+    reply: sanitizeAssistantReply(parsed?.reply || parsed?.answer || parsed?.message),
     actions,
     rejectedCount: Math.max(0, sourceActions.length - actions.length)
   };
@@ -802,7 +826,7 @@ exports.chat = async (req, res, next) => {
         : {
             version: 1,
             source: 'ai_unstructured',
-            reply: trimText(remote.content, 4000),
+            reply: sanitizeAssistantReply(remote.content, 'AI 返回了结构化内容，已整理为下方卡片。'),
             actions: [],
             rejectedCount: 0,
             parseError: true
@@ -842,7 +866,8 @@ exports.chat = async (req, res, next) => {
       const actionPlan = enrichMentorXActionPlan(normalizedActionPlan, mentorXKernel);
       // 确认轮模型刚产出的填充卡也直接执行，不让用户再点一次确认
       let executedAction = null;
-      if (confirmFill) {
+      // 计划页内生成大纲直接插入当前计划（回执即确认，可撤销），不再等二次确认
+      if (confirmFill || planContext?.planId) {
         const fillAction = actionPlan.actions.find((a) => a.action === 'fill_plan_outline');
         if (fillAction) {
           const result = await executeAssistantAction(req.userId, 'fill_plan_outline', fillAction.payload);
@@ -860,7 +885,7 @@ exports.chat = async (req, res, next) => {
       const citations = buildCitations(context);
       const actualModel = remote.model || remote.routing?.model || model || '已配置模型';
       const sourceLabel = `${remote.routing?.providerName || '小安'} · ${actualModel}${remote.routing?.fallbackFrom ? '（已降级）' : ''}${remote.routing?.webSearch ? ' · 联网' : ''}${remote.routing?.thinking ? ' · 深度思考' : ''}`;
-      const assistantReply = executedAction?.message || actionPlan.reply || trimText(remote.content, 4000) || '我已经看过当前工作台，但这次没有整理出可确认动作。';
+      const assistantReply = executedAction?.message || sanitizeAssistantReply(actionPlan.reply) || sanitizeAssistantReply(remote.content, '已生成计划大纲，见下方卡片。') || '我已经看过当前工作台，但这次没有整理出可确认动作。';
 
       await safeRecordEvent({
         userId: req.userId,

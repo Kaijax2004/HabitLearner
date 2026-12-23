@@ -169,7 +169,7 @@ const PLAN_OUTLINE_INTENT = /(制定|生成|做|写|给我|帮我).{0,12}(计划
 
 // 用户确认填充意图：「确认直接填入新计划吧」「直接填进去」「就这样执行」等。
 // 这类话不是新生成请求，而是对上一轮大纲的确认，必须直接落库，不能再回文本。
-const CONFIRM_FILL_INTENT = /(确认|直接|就这样|好的?|行|可以|没问题|ok|OK).{0,10}(填|写入|落库|执行|填充)|填入|填进去|直接填|确认填充|确认执行/;
+const CONFIRM_FILL_INTENT = /(确认|直接|就这样|好的?|行|可以|没问题|ok|OK).{0,12}(填|写入|落库|执行|填充|插入|加到|加进|追加|放到|放进)|填入|填进去|直接填|确认填充|确认执行|插入(到|进)?(当前)?计划|加到(当前)?计划|追加到(当前)?计划|放到(当前)?计划/;
 const isConfirmFillIntent = (message) => CONFIRM_FILL_INTENT.test(String(message || '').trim());
 
 const isPlanOutlineIntent = (message) => PLAN_OUTLINE_INTENT.test(String(message || ''));

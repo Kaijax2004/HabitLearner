@@ -101,7 +101,7 @@
                 :class="message.role === 'user' ? 'ai-chat-message-user' : 'ai-chat-message-assistant'"
               >
                 <div class="ai-chat-message-role">{{ message.role === 'user' ? '你' : '小安' }}</div>
-                <div class="ai-chat-message-content">{{ message.content }}</div>
+                <div class="ai-chat-message-content">{{ displayMessageContent(message) }}</div>
                 <div v-if="message.actions?.length" class="ai-chat-actions">
                   <button
                     v-for="(action, actionIndex) in message.actions"
@@ -599,6 +599,26 @@ const closeAiPanel = actionRef('closeAiPanel')
 const openAiPanel = actionRef('openAiPanel')
 const runAiWorkspaceChat = actionRef('runAiWorkspaceChat')
 const runAiChatAction = (message, action) => props.actions?.runAiChatAction?.(message, action)
+// 防 JSON 外露：历史/异常消息 content 若是 {reply,actions} 信封，只显示 reply 纯文本
+const displayMessageContent = (message = {}) => {
+  let text = String(message.content || '')
+  for (let depth = 0; depth < 3; depth += 1) {
+    const trimmed = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim()
+    if (!trimmed.startsWith('{')) break
+    try {
+      const parsed = JSON.parse(trimmed)
+      const inner = String(parsed.reply || parsed.answer || parsed.message || '').trim()
+      if (!inner || inner === text) break
+      text = inner
+    } catch { break }
+  }
+  if (/^\s*\{/.test(text) && /"(actions|payload|blocks)"/.test(text)) {
+    const match = text.match(/"reply"\s*:\s*"((?:\\.|[^"\\])*)"/)
+    if (match) { try { return JSON.parse(`"${match[1]}"`) } catch { /* ignore */ } }
+    return message.actions?.length ? '已生成计划大纲，见下方卡片。' : '已生成内容，见下方卡片。'
+  }
+  return text
+}
 const outlinePreviewLines = (action = {}) => {
   const blocks = Array.isArray(action.payload?.blocks) ? action.payload.blocks : []
   if (!blocks.length) return []
