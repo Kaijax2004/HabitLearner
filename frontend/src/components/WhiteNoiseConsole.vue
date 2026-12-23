@@ -161,6 +161,7 @@
               <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                 <div>
                   <p class="text-sm font-medium text-zinc-950 dark:text-white">声场浏览</p>
+                  <p class="mt-1 text-xs text-muted-foreground">环境音来源 Moodist（MIT / Pixabay / CC0）</p>
                   <p class="mt-1 text-xs text-muted-foreground">{{ browseDescription }}</p>
                 </div>
                 <p class="text-xs font-medium uppercase tracking-label text-muted-foreground">{{ browseTitle }}</p>
