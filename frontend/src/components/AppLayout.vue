@@ -573,7 +573,7 @@ export default {
 .app-sidebar {
   z-index: 30;
   width: var(--app-sidebar-width);
-  transition: width var(--motion-base) ease;
+  transition: width var(--motion-card) var(--ease-out);
 }
 .app-sidebar-surface {
   border-right: 1px solid var(--workbench-border);
@@ -600,7 +600,7 @@ export default {
 }
 
 .app-content-offset {
-  transition: padding-left var(--motion-base) ease;
+  transition: padding-left var(--motion-card) var(--ease-out);
 }
 
 .app-main {
@@ -850,14 +850,18 @@ export default {
   line-height: 1.45;
 }
 
-.mobile-workspace-enter-active,
+.mobile-workspace-enter-active {
+  transition: opacity var(--motion-panel) var(--ease-out);
+}
 .mobile-workspace-leave-active {
-  transition: opacity var(--motion-base) var(--workbench-ease);
+  transition: opacity var(--motion-exit) var(--ease-in);
 }
 
-.mobile-workspace-enter-active .mobile-workspace-drawer,
+.mobile-workspace-enter-active .mobile-workspace-drawer {
+  transition: transform var(--motion-panel) var(--ease-out), opacity var(--motion-panel) var(--ease-out);
+}
 .mobile-workspace-leave-active .mobile-workspace-drawer {
-  transition: transform var(--motion-base) var(--workbench-ease), opacity var(--motion-base) var(--workbench-ease);
+  transition: transform var(--motion-exit) var(--ease-in), opacity var(--motion-exit) var(--ease-in);
 }
 
 .mobile-workspace-enter-from,

@@ -119,7 +119,7 @@ onUnmounted(() => {
 /* 常驻底部栏预留安全距：正文滚到底不被遮挡 */
 #app { padding-bottom: calc(var(--site-footer-h) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
 .route-page-enter-active {
-  transition: opacity 80ms ease;
+  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
 }
 
 .route-page-leave-active {
@@ -128,11 +128,12 @@ onUnmounted(() => {
 
 .route-page-enter-from {
   opacity: 0;
+  transform: translateY(8px);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .route-page-enter-active {
-    transition: none;
+    transition: opacity 150ms ease-out;
   }
 
   .route-page-enter-from {

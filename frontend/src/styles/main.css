@@ -42,10 +42,16 @@
     --shadow-1: 0 1px 2px rgb(24 24 27 / .05);
     --shadow-2: 0 1px 3px rgb(24 24 27 / .06), 0 4px 12px rgb(24 24 27 / .05);
     --shadow-3: 0 2px 6px rgb(24 24 27 / .06), 0 12px 28px rgb(24 24 27 / .08);
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    --duration-fast: 150ms; --duration-normal: 220ms;
-    /* Impeccable 收口（2026-12-20）：动效三档 / 圆角四档 / 硬编码色收编 */
-    --motion-fast: 150ms; --motion-base: 220ms; --motion-slow: 320ms;
+    /* 动效参数表（ui-motion-design-v1，2026-12-23）：轻提示快、大面板慢，只动 transform/opacity。
+       旧名保留别名：--motion-slow→card、--duration-*→fast/base、--workbench-* 见下方别名。 */
+    --motion-fast: 220ms; --motion-base: 300ms; --motion-card: 380ms; --motion-panel: 650ms;
+    --motion-exit: 200ms; --motion-press: 80ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --stagger: 40ms; --follow: 70ms;
+    --motion-slow: var(--motion-card);
+    --duration-fast: var(--motion-fast); --duration-normal: var(--motion-base);
     --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
     --ink: #18181b; --ink-soft: #52525b; --accent-strong: #18181b; --accent-soft: #52525b;
     --accent-on-dark: #fafafa; --accent-soft-bg: #f4f4f5; --paper: #ffffff; --paper-soft: #f4f4f5; --paper-white: #fafafa;
@@ -71,11 +77,11 @@
     --workbench-content-width: 1760px;
     --workbench-backdrop-blur: 0px; /* sample: glass only nav/dialog/focus/login */
     --workbench-background-dim: 0.18;
-    --workbench-motion-duration: 200ms;
+    --workbench-motion-duration: var(--motion-base);
     --workbench-motion-distance: 2px;
     --touch-target: 2.75rem;
     --workbench-custom-bg: none;
-    --workbench-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --workbench-ease: var(--ease-out);
   }
 
   html.dark {
@@ -119,8 +125,15 @@
   }
   button, [role="button"], summary { -webkit-tap-highlight-color: transparent; }
   button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
-  /* 状态反馈（Impeccable polish）：按压即时反馈 + 骨架屏替代转圈 */
-  button:not(:disabled):active, [role="button"]:active { transform: scale(0.98); }
+  /* 状态反馈：按压蓄力 scale(.97) 80ms 内到位，松开走 spring 轻回弹一次（小元素）+ 骨架屏替代转圈。
+     base 层优先级最低，组件自带 transition/transform 的不受影响；密码显隐钮靠 translate 定位，排除。 */
+  button:not(:disabled):not(.password-toggle), [role="button"] {
+    transition: transform var(--motion-fast) var(--ease-spring);
+  }
+  button:not(:disabled):not(.password-toggle):active, [role="button"]:active {
+    transform: scale(0.97);
+    transition: transform var(--motion-press) var(--ease-in);
+  }
   .skeleton { position: relative; overflow: hidden; background: var(--muted, #eee); border-radius: var(--radius-md); }
   .skeleton::after { content: ""; position: absolute; inset: 0;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
@@ -240,7 +253,7 @@
 
   .workbench-primary:active,
   .workbench-secondary:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 
   .workbench-secondary {
@@ -349,7 +362,7 @@
 
   .btn-apple {
     @apply inline-flex min-h-touch items-center justify-center gap-2 px-4 py-2.5 rounded-apple font-medium transition-colors duration-150 ease-out;
-    @apply active:scale-[0.98];
+    @apply active:scale-[0.97];
     @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-950/70 dark:focus-visible:ring-white/70;
   }
 
@@ -483,7 +496,7 @@
     @apply inline-flex min-h-touch items-center justify-center rounded-apple border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-700 transition-colors duration-150;
     @apply hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-white;
     @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950/70 dark:focus-visible:ring-white/70;
-    @apply active:scale-[0.98];
+    @apply active:scale-[0.97];
   }
 
   .btn-control-active {
@@ -522,19 +535,20 @@
 
 @layer utilities {
   .animate-fade-in {
-    animation: fadeIn var(--motion-base) ease-out;
+    animation: fadeIn var(--motion-base) var(--ease-out) backwards;
   }
 
   .animate-slide-up {
-    animation: slideUp var(--motion-base) var(--ease-out);
+    animation: slideUp var(--motion-base) var(--ease-out) backwards;
   }
 
   .animate-scale-in {
-    animation: scaleIn var(--motion-base) ease-out;
+    animation: scaleIn var(--motion-base) var(--ease-out) backwards;
   }
 
+  /* 轻弹一次（spring overshoot），不循环 */
   .animate-bounce-gentle {
-    animation: scaleIn var(--motion-base) ease-out;
+    animation: scaleIn var(--motion-card) var(--ease-spring) backwards;
   }
 
   .text-surface-muted {
@@ -604,12 +618,39 @@
   @apply bg-transparent;
 }
 
+/* 减动效（ui-motion-design-v1 §4）：关错峰/回弹/呼吸/位移，只保留淡入 150ms。
+   全局压时长与延迟；带位移的入场选择器（enhanced-ui 动效层）统一换成纯淡入。 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 150ms !important;
+    transition-duration: 150ms !important;
     animation-iteration-count: 1 !important;
-    transition: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .animate-slide-up, .animate-scale-in, .animate-bounce-gentle,
+  .animate-page-enter, .animate-stagger-1, .animate-stagger-2,
+  .animate-stagger-3, .animate-stagger-4, .animate-bounce-in,
+  .animate-slide-in-left, .animate-slide-in-right, .animate-slide-in-up,
+  .animate-zoom-in, .animate-fade-in-up, .animate-fade-in-down, .animate-elastic,
+  .dashboard-priority-chip, .dashboard-habit-row, .dashboard-timeline-item,
+  .wb-cand, .wb-card, .bb-blocks > *,
+  .xiaoan-panel, .xiaoan-msg, .xiaoan-card, .xiaoan-chips button,
+  .xiaoan-card-ops button, .xiaoan-head .xiaoan-avatar, .xiaoan-avatar.large,
+  .ai-session-chip, .voice-smart-receipt, .voice-smart-actions button,
+  .capture-card, .capture-suggestion, .capture-conversion-panel,
+  .capture-suggestion button, .capture-bulk-bar,
+  .sidebar-nav-group, .plan-editor-workbench > .ai-panel {
+    animation: fadeIn 150ms ease-out backwards !important;
+  }
+  .plan-editor-left-rail {
+    transition: opacity 150ms ease-out, visibility 150ms !important;
+  }
+  button:not(:disabled):active, [role="button"]:active,
+  .dashboard-priority-chip:hover { transform: none !important; }
+  .skeleton::after, .skeleton, .animate-pulse-soft, .xiaoan-typing i {
+    animation: none !important;
   }
 }
 

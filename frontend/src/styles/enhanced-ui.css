@@ -36,10 +36,12 @@
 
 .btn-enhanced {
   @apply relative min-h-touch transition-colors duration-150 ease-out;
+  transition: transform var(--motion-fast) var(--ease-spring), color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 
 .btn-enhanced:active {
-  @apply scale-[0.98];
+  @apply scale-[0.97];
 }
 
 .card-enhanced {
@@ -64,23 +66,23 @@
 }
 
 .animate-page-enter {
-  animation: pageEnter var(--motion-slow) var(--ease-out);
+  animation: pageEnter var(--motion-card) var(--ease-out) backwards;
 }
 
 .animate-stagger-1 {
-  animation: staggerIn var(--motion-base) var(--ease-out) 40ms both;
+  animation: staggerIn var(--motion-base) var(--ease-out) var(--stagger) backwards;
 }
 
 .animate-stagger-2 {
-  animation: staggerIn var(--motion-base) var(--ease-out) 80ms both;
+  animation: staggerIn var(--motion-base) var(--ease-out) calc(var(--stagger) * 2) backwards;
 }
 
 .animate-stagger-3 {
-  animation: staggerIn var(--motion-base) var(--ease-out) var(--motion-fast) both;
+  animation: staggerIn var(--motion-base) var(--ease-out) calc(var(--stagger) * 3) backwards;
 }
 
 .animate-stagger-4 {
-  animation: staggerIn var(--motion-base) var(--ease-out) var(--motion-fast) both;
+  animation: staggerIn var(--motion-base) var(--ease-out) calc(var(--stagger) * 4) backwards;
 }
 
 .animate-float {
@@ -99,43 +101,43 @@
 }
 
 .animate-typewriter {
-  animation: fadeIn var(--motion-base) ease-out both;
+  animation: fadeIn var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-bounce-in {
-  animation: zoomIn var(--motion-base) ease-out both;
+  animation: zoomIn var(--motion-card) var(--ease-spring) backwards;
 }
 
 .animate-slide-in-left {
-  animation: slideInLeft var(--motion-base) var(--ease-out);
+  animation: slideInLeft var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-slide-in-right {
-  animation: slideInRight var(--motion-base) var(--ease-out);
+  animation: slideInRight var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-slide-in-up {
-  animation: slideInUp var(--motion-base) var(--ease-out);
+  animation: slideInUp var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-zoom-in {
-  animation: zoomIn var(--motion-base) ease-out;
+  animation: zoomIn var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-rotate-in {
-  animation: fadeIn var(--motion-base) ease-out;
+  animation: fadeIn var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp var(--motion-base) var(--ease-out);
+  animation: fadeInUp var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-fade-in-down {
-  animation: fadeInDown var(--motion-base) var(--ease-out);
+  animation: fadeInDown var(--motion-base) var(--ease-out) backwards;
 }
 
 .animate-elastic {
-  animation: zoomIn var(--motion-base) ease-out;
+  animation: zoomIn var(--motion-card) var(--ease-spring) backwards;
 }
 
 .brand-gradient {
@@ -267,13 +269,166 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition: 0.01ms !important;
-  }
+/* ============================================================
+   动效层（ui-motion-design-v1 落地，2026-12-23）
+   参数见 main.css :root；只动 transform/opacity；入场一律 backwards
+   （播完不留 fill，hover/按压 transform 不被动画终帧压住）。
+   错峰 stagger 40ms/项、上限 8 项；附属元素 follow 70ms 晚半拍。
+   减动效统一在 main.css 的 prefers-reduced-motion 块（只淡入 150ms）。
+   ============================================================ */
+@keyframes hl-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes hl-rise-sm { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes hl-slide-x { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes hl-panel-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+/* 回执卡轻弹一次：scale 1.03 -> 1，不循环 */
+@keyframes hl-pop-once {
+  0% { opacity: 0; transform: translateY(8px) scale(0.98); }
+  60% { opacity: 1; transform: translateY(0) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
+/* 勾选/打卡完成轻弹一次（spring overshoot） */
+@keyframes hl-check-pop { from { transform: scale(0.92); } to { transform: scale(1); } }
+
+/* ---- P0 今日：三件事勾选 / 习惯打卡 / 时间线错峰 ---- */
+.dashboard-priority-chip,
+.dashboard-habit-row,
+.dashboard-timeline-item,
+.wb-cand, .wb-card, .bb-blocks > li {
+  animation: hl-rise-sm var(--motion-base) var(--ease-out) backwards;
+}
+/* 习惯点阵跟随：行先出，点晚 follow 半拍亮起 */
+.dashboard-habit-row .habit-preview-dot {
+  animation: hl-check-pop var(--motion-fast) var(--ease-spring) var(--follow) backwards;
+}
+.dashboard-check-button.is-completed {
+  animation: hl-check-pop var(--motion-fast) var(--ease-spring) backwards;
+}
+.dashboard-priority-chip.is-selected { transition: transform var(--motion-fast) var(--ease-spring), border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out); }
+
+/* ---- P0 小安聊天面板：消息入场 / 头像跟随 / 回执轻弹 / chips 错峰 ---- */
+/* 记录页抽屉 600ms 入场；宽度不加 transition，拖宽 1:1 跟手（松手无惯性动画，避免拖拽滞后） */
+.xiaoan-panel { animation: hl-panel-in 600ms var(--ease-out) backwards; transition: none; }
+.xiaoan-scrim { animation: fadeIn var(--motion-base) var(--ease-out) backwards; }
+.xiaoan-msg { animation: hl-rise var(--motion-base) var(--ease-out) backwards; }
+/* 消息无独立头像 DOM：角色名作跟随元素；面板头/空状态头像晚 follow 跟上 */
+.xiaoan-msg-role { animation: fadeIn var(--motion-base) var(--ease-out) var(--follow) backwards; }
+.xiaoan-head .xiaoan-avatar,
+.xiaoan-avatar.large { animation: hl-rise-sm var(--motion-base) var(--ease-out) var(--follow) backwards; }
+.xiaoan-card { animation: hl-pop-once var(--motion-card) var(--ease-out) backwards; }
+.xiaoan-card-ops > button { animation: hl-rise-sm var(--motion-fast) var(--ease-out) backwards; }
+.xiaoan-chips > button { animation: hl-slide-x var(--motion-base) var(--ease-out) backwards; }
+.ai-session-chip { animation: hl-slide-x var(--motion-base) var(--ease-out) backwards; }
+.ai-session-chips > .ai-session-chip:nth-child(2) { animation-delay: var(--stagger); }
+
+/* ---- P1 收集：语音回执轻弹 + 按钮错峰；AI 整理建议卡 / 转换面板入场 ---- */
+.voice-smart-receipt { animation: hl-pop-once var(--motion-card) var(--ease-out) backwards; }
+.voice-smart-badge { animation: fadeIn var(--motion-base) var(--ease-out) var(--follow) backwards; }
+.voice-smart-actions > button { animation: hl-rise-sm var(--motion-fast) var(--ease-out) backwards; }
+.capture-suggestion, .capture-conversion-panel {
+  animation: hl-rise-sm var(--motion-card) var(--ease-out) backwards;
+}
+.capture-suggestion button { animation: hl-rise-sm var(--motion-fast) var(--ease-out) var(--follow) backwards; }
+.capture-bulk-bar { animation: hl-rise-sm var(--motion-base) var(--ease-out) backwards; }
+.capture-card { animation: hl-rise-sm var(--motion-base) var(--ease-out) backwards; }
+
+/* ---- P1 记录抽屉 / 侧栏：内容淡入上移 ---- */
+.plan-editor-workbench > .ai-panel { animation: hl-panel-in 600ms var(--ease-out) backwards; }
+.sidebar-nav-group { animation: hl-rise-sm var(--motion-base) var(--ease-out) backwards; }
+.sidebar-brand-row { animation: fadeIn var(--motion-base) var(--ease-out) backwards; }
+
+/* ---- 错峰延迟（40ms/项，上限 8 项后同延迟） ---- */
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(2),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(2),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(2),
+.wb-morning > .wb-cand:nth-child(2),
+.wb-cards > .wb-card:nth-child(2),
+.bb-blocks > li:nth-child(2),
+.xiaoan-chips > button:nth-child(2),
+.xiaoan-card-ops > button:nth-child(2),
+.voice-smart-actions > button:nth-child(2),
+.sidebar-nav > .sidebar-nav-group:nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(3),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(3),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(3),
+.wb-morning > .wb-cand:nth-child(3),
+.wb-cards > .wb-card:nth-child(3),
+.bb-blocks > li:nth-child(3),
+.xiaoan-chips > button:nth-child(3),
+.xiaoan-card-ops > button:nth-child(3),
+.voice-smart-actions > button:nth-child(3),
+.sidebar-nav > .sidebar-nav-group:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(4),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(4),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(4),
+.wb-morning > .wb-cand:nth-child(4),
+.wb-cards > .wb-card:nth-child(4),
+.bb-blocks > li:nth-child(4),
+.xiaoan-chips > button:nth-child(4),
+.xiaoan-card-ops > button:nth-child(4),
+.voice-smart-actions > button:nth-child(4),
+.sidebar-nav > .sidebar-nav-group:nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(5),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(5),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(5),
+.wb-morning > .wb-cand:nth-child(5),
+.wb-cards > .wb-card:nth-child(5),
+.bb-blocks > li:nth-child(5),
+.xiaoan-chips > button:nth-child(5),
+.xiaoan-card-ops > button:nth-child(5),
+.voice-smart-actions > button:nth-child(5),
+.sidebar-nav > .sidebar-nav-group:nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(6),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(6),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(6),
+.wb-morning > .wb-cand:nth-child(6),
+.wb-cards > .wb-card:nth-child(6),
+.bb-blocks > li:nth-child(6),
+.xiaoan-chips > button:nth-child(6),
+.xiaoan-card-ops > button:nth-child(6),
+.voice-smart-actions > button:nth-child(6),
+.sidebar-nav > .sidebar-nav-group:nth-child(6) { animation-delay: calc(var(--stagger) * 5); }
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(7),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(7),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(7),
+.wb-morning > .wb-cand:nth-child(7),
+.wb-cards > .wb-card:nth-child(7),
+.bb-blocks > li:nth-child(7),
+.xiaoan-chips > button:nth-child(7),
+.xiaoan-card-ops > button:nth-child(7),
+.voice-smart-actions > button:nth-child(7),
+.sidebar-nav > .sidebar-nav-group:nth-child(7) { animation-delay: calc(var(--stagger) * 6); }
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(8),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(8),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(8),
+.wb-morning > .wb-cand:nth-child(8),
+.wb-cards > .wb-card:nth-child(8),
+.bb-blocks > li:nth-child(8),
+.xiaoan-chips > button:nth-child(8),
+.xiaoan-card-ops > button:nth-child(8),
+.voice-smart-actions > button:nth-child(8),
+.sidebar-nav > .sidebar-nav-group:nth-child(8) { animation-delay: calc(var(--stagger) * 7); }
+.dashboard-priority-list > .dashboard-priority-chip:nth-child(n+9),
+.dashboard-habit-list > .dashboard-habit-row:nth-child(n+9),
+.dashboard-timeline > .dashboard-timeline-item:nth-child(n+9),
+.wb-morning > .wb-cand:nth-child(n+9),
+.wb-cards > .wb-card:nth-child(n+9),
+.bb-blocks > li:nth-child(n+9),
+.xiaoan-chips > button:nth-child(n+9),
+.xiaoan-card-ops > button:nth-child(n+9),
+.voice-smart-actions > button:nth-child(n+9),
+.sidebar-nav > .sidebar-nav-group:nth-child(n+9) { animation-delay: calc(var(--stagger) * 7); }
+
+/* 收集卡片错峰（父容器为通用 space-y-3，按卡片自身 nth-child 计） */
+.capture-card:nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+.capture-card:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+.capture-card:nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+.capture-card:nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+.capture-card:nth-child(6) { animation-delay: calc(var(--stagger) * 5); }
+.capture-card:nth-child(7) { animation-delay: calc(var(--stagger) * 6); }
+.capture-card:nth-child(8) { animation-delay: calc(var(--stagger) * 7); }
+.capture-card:nth-child(n+9) { animation-delay: calc(var(--stagger) * 7); }
+
+/* prefers-reduced-motion 见 main.css（只淡入 150ms），此处不再重复核弹式关闭。 */
 
 @media (max-width: 768px) {
   .btn-enhanced:hover,

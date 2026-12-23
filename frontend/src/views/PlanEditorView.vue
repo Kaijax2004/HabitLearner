@@ -5486,7 +5486,7 @@ onBeforeUnmount(() => {
     opacity: 0;
     visibility: hidden;
     transform: translateX(calc(-100% - 1rem));
-    transition: transform var(--motion-base) ease, opacity var(--motion-base) ease, visibility var(--motion-base);
+    transition: transform 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 600ms;
   }
 
   .dark .plan-editor-left-rail {
@@ -5543,7 +5543,7 @@ onBeforeUnmount(() => {
 
   @media (prefers-reduced-motion: reduce) {
     .plan-editor-left-rail {
-      transition: none;
+      transition: opacity 150ms ease-out, visibility 150ms;
     }
   }
 }

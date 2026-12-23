@@ -43,9 +43,10 @@ const store = useWorkspaceAiStore()
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-spring);
 }
 .ai-session-chip:hover { transform: translateY(-1px); }
+.ai-session-chip:active { transform: scale(0.97); transition-duration: var(--motion-press); }
 .ai-session-chip.active {
   background: var(--ink, #18181b);
   border-color: transparent;
