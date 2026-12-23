@@ -254,7 +254,7 @@ const normalizeAssistantAction = (item = {}, contextIndex, planContext = null) =
   }
 
   if (type !== 'assistant_action') return null;
-  const action = trimText(source.action, 80);
+  const action = trimText(source.action, 80) || (ASSISTANT_BACKEND_ACTIONS.has(String(source.type||'')) ? String(source.type) : '');
   if (!ASSISTANT_BACKEND_ACTIONS.has(action)) return null;
 
   if (action === 'complete_today_schedule_block') {
@@ -863,6 +863,16 @@ exports.chat = async (req, res, next) => {
           }
         }
       }
+      // 模型只回「正在插入」文本、没给动作时强制重试一次，只许返回结构化动作
+      if (!normalizedActionPlan.actions.some((a)=>a.action==='fill_plan_outline') && isPlanOutlineIntent(message)
+        && (/正在插入|已生成|插入当前计划/.test(String(normalizedActionPlan.reply||'')) || /周期|分钟|体重|斤/.test(previousMessages.map((m)=>m.content).join(' ')))) {
+        try {
+          const retry = await requestChatCompletion({ userId:req.userId, providerId, model, thinking, webSearch, scene:'plan', timeoutMs:WORKSPACE_AI_TIMEOUT_MS,
+            messages:[{role:'system',content:mentorXKernel.systemPrompt},...previousMessages,{role:'user',content:`用户问题：${message}\n上一轮你只回了文本没给动作。立刻只返回 JSON：{"reply":"已生成大纲","actions":[{"type":"assistant_action","action":"fill_plan_outline","label":"一键填充到计划","title":"计划大纲","payload":{"title":"计划大纲","blocks":[{"type":"heading","text":"第一阶段","level":2},{"type":"todo","text":"具体行动","level":2}]},"reason":"直接插入","confidence":0.9}]}，blocks 8-30个，结合历史信息，禁止只回文本、禁止说正在插入。`}] });
+          const rp = parseAssistantJson(retry.content);
+          if (rp) { const rn = normalizeAssistantActionPlan(rp, context, planContext); if (rn.actions.some((a)=>a.action==='fill_plan_outline')) { normalizedActionPlan.actions = rn.actions; normalizedActionPlan.reply = rn.reply; } }
+        } catch (_e) { /* 重试失败走诚实回执 */ }
+      }
       const actionPlan = enrichMentorXActionPlan(normalizedActionPlan, mentorXKernel);
       // 确认轮模型刚产出的填充卡也直接执行，不让用户再点一次确认
       let executedAction = null;
@@ -885,6 +895,9 @@ exports.chat = async (req, res, next) => {
       const citations = buildCitations(context);
       const actualModel = remote.model || remote.routing?.model || model || '已配置模型';
       const sourceLabel = `${remote.routing?.providerName || '小安'} · ${actualModel}${remote.routing?.fallbackFrom ? '（已降级）' : ''}${remote.routing?.webSearch ? ' · 联网' : ''}${remote.routing?.thinking ? ' · 深度思考' : ''}`;
+      if (!executedAction && /正在插入|正在填充|插入当前计划页/.test(String(actionPlan.reply||'')) && !actionPlan.actions.some((a)=>a.action==='fill_plan_outline')) {
+        actionPlan.reply = '这次模型只回了说明、没产出可插入的大纲块，所以还没插入。你再说一次「生成后直接插入当前计划页」，我会重新生成并落库。';
+      }
       const assistantReply = executedAction?.message || sanitizeAssistantReply(actionPlan.reply) || sanitizeAssistantReply(remote.content, '已生成计划大纲，见下方卡片。') || '我已经看过当前工作台，但这次没有整理出可确认动作。';
 
       await safeRecordEvent({
