@@ -1,13 +1,13 @@
 {
-  "version": "0.10.57",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.57.apk",
+  "version": "0.10.58",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-0.10.58.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.57.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.57.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-0.10.57.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-0.10.58.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-0.10.58.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-0.10.58.apk"
   ],
-  "notes": "语音删录音提示文字，录音结果可删除",
+  "notes": "UI动效",
   "force": false,
-  "sha256": "4967fb3571299232e27fd81b101bcae87c863be2331994e385ac44d51ee60a40",
-  "size": 7699143
+  "sha256": "b82d88e4aeb8efdac8ab9a84613a7f35041215c2e9a92b41ab7f61110096bca9",
+  "size": 7703239
 }
