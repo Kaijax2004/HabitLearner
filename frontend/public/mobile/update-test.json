@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-1.0.0.apk",
+  "apkUrls": [
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-1.0.0.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-1.0.0.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-1.0.0.apk"
+  ],
+  "notes": "测试通道初始化：与正式版 1.0 相同，后续新版先发测试通道，测过再发正式。",
+  "force": false,
+  "channel": "test",
+  "sha256": "07093b3db8ad963c07819f4ed3cc1e0a6d5eb377b318ea4d19b0d4933d7b764c",
+  "size": 7707335
+}
