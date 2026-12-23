@@ -1,14 +1,14 @@
 {
-  "version": "1.0.0",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-1.0.0.apk",
+  "version": "1.0.1",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-1.0.1.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-1.0.0.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-1.0.0.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-1.0.0.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-1.0.1.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-1.0.1.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-1.0.1.apk"
   ],
-  "notes": "正式版 1.0：小安内置智能体、语音说完就落、双通道更新。注意：正式签名与旧测试版不同，需卸载旧版后安装，账号重新登录。",
+  "notes": "快捷登录提速：回跳先进App、头像定位后台收尾",
   "force": false,
   "channel": "stable",
-  "sha256": "07093b3db8ad963c07819f4ed3cc1e0a6d5eb377b318ea4d19b0d4933d7b764c",
+  "sha256": "166f9a9b29c8b76b9b60095589c7d7989b50478b7c8eff7d2e3a0acd84730092",
   "size": 7707335
 }
