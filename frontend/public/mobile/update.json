@@ -1,14 +1,14 @@
 {
-  "version": "1.0.1",
-  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-1.0.1.apk",
+  "version": "1.0.2",
+  "apkUrl": "https://habitlearner.cn/mobile/HabitLearner-1.0.2.apk",
   "apkUrls": [
-    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-1.0.1.apk",
-    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-1.0.1.apk",
-    "https://habitlearner.cn/mobile/HabitLearner-1.0.1.apk"
+    "https://gcore.jsdelivr.net/gh/Kaijax2004/HabitLearner@main/frontend/public/mobile/HabitLearner-1.0.2.apk",
+    "https://raw.githubusercontent.com/Kaijax2004/HabitLearner/main/frontend/public/mobile/HabitLearner-1.0.2.apk",
+    "https://habitlearner.cn/mobile/HabitLearner-1.0.2.apk"
   ],
-  "notes": "快捷登录提速：回跳先进App、头像定位后台收尾",
+  "notes": "环境音来源署名（Moodist MIT / Pixabay / CC0）",
   "force": false,
   "channel": "stable",
-  "sha256": "166f9a9b29c8b76b9b60095589c7d7989b50478b7c8eff7d2e3a0acd84730092",
+  "sha256": "c63445ac34bc2dd442bcbacfc4d03c69fdcd2a2c2ad16420fe020dfd6593ce2a",
   "size": 7707335
 }
