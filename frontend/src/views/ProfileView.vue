@@ -1049,6 +1049,10 @@
               <span class="text-zinc-950 dark:text-white">习惯 / 计划 / 学习 / AI</span>
             </div>
             <div class="flex items-center justify-between">
+              <span>APP备案号</span>
+              <a class="text-zinc-950 underline underline-offset-2 dark:text-white" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2025144366号-4A</a>
+            </div>
+            <div class="flex items-center justify-between">
               <span>登录恢复</span>
               <span class="text-zinc-950 dark:text-white">Token + Profile</span>
             </div>
@@ -1097,7 +1101,7 @@ import BaseCard from '@/components/BaseCard.vue'
 import Logo from '@/components/Logo.vue'
 import OpenApiPanel from '@/components/OpenApiPanel.vue'
 
-const appVersion = '1.7.0'
+const appVersion = '1.9.52'
 const MAX_ADMIN_MAIL_ASSET_BYTES = 28 * 1024 * 1024
 
 const ModalHeader = defineComponent({
